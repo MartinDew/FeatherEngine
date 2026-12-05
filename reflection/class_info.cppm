@@ -446,7 +446,9 @@ constexpr ClassInfo ClassInfo::create_from_type() {
 		}
 	}
 
-	std::apply([&info](const auto&... desc) { (reflection_detail::add_property<T>(info, desc), ...); }, Desc::properties);
+	std::apply(
+			[&info](const auto&... desc) { (reflection_detail::add_property<T>(info, desc), ...); }, Desc::properties
+	);
 	std::apply([&info](const auto&... desc) { (reflection_detail::add_method<T>(info, desc), ...); }, Desc::methods);
 	return info;
 }

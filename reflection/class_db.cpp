@@ -21,7 +21,7 @@ std::string_view _get_kind_name(ClassInfo info) {
 	return "implementation";
 }
 
-}
+} //namespace
 
 FSINGLETON_INSTANCE(ClassDB);
 
