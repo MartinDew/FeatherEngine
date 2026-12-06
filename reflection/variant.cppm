@@ -218,7 +218,7 @@ class FEATHER_REFLECTION_API Variant {
 	bool _walk(TVisit&& visit) const;
 
 	[[nodiscard]] Variant _get_property(std::string_view key, bool enforce_public) const;
-	void _set_property(std::string_view key, const Variant& value, bool enforce_public);
+	bool _set_property(std::string_view key, const Variant& value, bool enforce_public);
 
 	// enforce_public denies non-Public members; the *_internal entry points pass false.
 	[[nodiscard]] Variant _internal_call(std::string_view method_name, std::span<Variant> args, bool enforce_public);
@@ -288,13 +288,12 @@ public:
 	struct Instance {
 		void* data = nullptr;
 		const ClassInfo* info = nullptr;
+		// Keeps `info` alive when it was built for this call (a built-in's) rather than owned by ClassDB.
+		std::shared_ptr<const ClassInfo> owned = nullptr;
 	};
 	// The held instance and its class, the same way for an object, a boxed value and a built-in (Vector3...); both
 	// null when the held type has no members. An object's data is its Reflected*.
 	Instance get_instance() const;
-
-	// The ClassInfo of a built-in (Vector3...), which ClassDB never registers; null for any other type.
-	static const ClassInfo* get_builtin_class_info(VariantType type);
 
 	// A copy of a value type's or built-in's instance; `src` null makes a default-constructed one. NIL for an object
 	// class, or one that can't be copied (default-constructed for a null `src`).
@@ -421,9 +420,10 @@ public:
 	std::string get_name() const;
 
 	// Script-facing: only AccessLevel::Public members are reachable (get/call
-	// return NIL, set is ignored otherwise).
+	// return NIL, set returns false otherwise).
 	Variant get(std::string_view key) const;
-	void set(std::string_view key, const Variant& value);
+	// False when the property is missing, unreachable, read-only or of another type; the value is then unchanged.
+	bool set(std::string_view key, const Variant& value);
 	// Object method call
 	Variant call(std::string_view method_name);
 	template <class... TArgs>
@@ -432,7 +432,7 @@ public:
 	// Privileged access for trusted engine systems (e.g. editor inspector);
 	// bypasses accessibility checks. Do not expose to scripts.
 	Variant get_internal(std::string_view key) const;
-	void set_internal(std::string_view key, const Variant& value);
+	bool set_internal(std::string_view key, const Variant& value);
 	Variant call_internal(std::string_view method_name);
 	template <class... TArgs>
 	Variant call_internal(std::string_view method_name, TArgs&&... args);

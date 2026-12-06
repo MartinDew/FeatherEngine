@@ -38,3 +38,4 @@ logs/
 
 # Python bytecode from tools/codegen (also runs from downstream project builds)
 __pycache__/
+.venv/

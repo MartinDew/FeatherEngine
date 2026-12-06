@@ -116,7 +116,7 @@ jobs:
         shell: pwsh
         run: |
           $ProgressPreference = "SilentlyContinue"
-          $version = "23.1.4"
+          $version = "22.1.8"
           $dest = "C:\Program Files\LLVM"
           Invoke-WebRequest "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/clang+llvm-$version-x86_64-pc-windows-msvc.tar.xz" -OutFile llvm.tar.xz
           if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }

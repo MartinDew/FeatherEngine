@@ -281,7 +281,8 @@ __CRT_UUID_DECL(IDxcUtils, 0x4605C4CB,0x2019,0x492A,0xAD,0xA4,0x65,0xF2,0x0B,0xB
 __CRT_UUID_DECL(IDxcResult, 0x58346CDA,0xDDE7,0x4497,0x94,0x61,0x6F,0x87,0xAF,0x5E,0x06,0x59)
 __CRT_UUID_DECL(IDxcCompiler3, 0x228B4687,0x5A6A,0x4730,0x90,0x0C,0x97,0x02,0xB2,0x20,0x3F,0x54)
 ]])
-            table.insert(configs, "-DCMAKE_CXX_FLAGS=-include " .. uuid_shim)
+            -- CMake reads backslashes in flag strings as escapes.
+            table.insert(configs, "-DCMAKE_CXX_FLAGS=-include " .. (uuid_shim:gsub("\\", "/")))
         end
         import("package.tools.cmake").install(package, configs, {
             builddir        = builddir,

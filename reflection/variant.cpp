@@ -155,15 +155,6 @@ bool visit_builtin_type(VariantType type, TVisit&& visit) {
 
 } // namespace
 
-const ClassInfo* Variant::get_builtin_class_info(VariantType type) {
-	const ClassInfo* info = nullptr;
-	visit_builtin_type(type, [&]<class T>(std::type_identity<T>) {
-		static const ClassInfo builtin = ClassDB::_describe_builtin<T>();
-		info = &builtin;
-	});
-	return info;
-}
-
 Variant Variant::from_value(const ClassInfo& info, const void* src) {
 	Variant result;
 	if (visit_builtin_type(
@@ -370,7 +361,7 @@ std::string Variant::get_name() const {
 namespace {
 
 template <class T>
-concept has_builtin_ftype = requires { FType<T>::properties; };
+concept has_builtin_ftype = has_ftype<T>;
 
 } // namespace
 
@@ -385,7 +376,8 @@ Variant::Instance Variant::get_instance() const {
 					return { const_cast<void*>(value.get()), value.get() ? value.get_class_info() : nullptr };
 				}
 				else if constexpr (has_builtin_ftype<T>) {
-					return { const_cast<T*>(&value), get_builtin_class_info(get_variant_type<T>()) };
+					auto info = std::make_shared<const ClassInfo>(ClassInfo::create_from_type<T>());
+					return { const_cast<T*>(&value), info.get(), info };
 				}
 				else {
 					return {};
@@ -417,18 +409,20 @@ Variant Variant::_get_property(std::string_view key, bool enforce_public) const 
 	return result;
 }
 
-void Variant::_set_property(std::string_view key, const Variant& value, bool enforce_public) {
+bool Variant::_set_property(std::string_view key, const Variant& value, bool enforce_public) {
+	bool applied = false;
 	_walk([&](const ClassInfo& info, void* object) {
 		for (auto& property : info.properties) {
 			if (property.name == key) {
 				if (property.setter && (!enforce_public || property.setter_access == AccessLevel::Public)) {
-					property.setter(object, value);
+					applied = property.setter(object, value);
 				}
 				return true;
 			}
 		}
 		return false;
 	});
+	return applied;
 }
 
 Variant Variant::get(std::string_view key) const {
@@ -441,14 +435,14 @@ Variant Variant::get_internal(std::string_view key) const {
 	return _get_property(key, false);
 }
 
-void Variant::set(std::string_view key, const Variant& value) {
+bool Variant::set(std::string_view key, const Variant& value) {
 	fassert(_is_reflectable(), "Variant has no properties or methods");
-	_set_property(key, value, true);
+	return _set_property(key, value, true);
 }
 
-void Variant::set_internal(std::string_view key, const Variant& value) {
+bool Variant::set_internal(std::string_view key, const Variant& value) {
 	fassert(_is_reflectable(), "Variant has no properties or methods");
-	_set_property(key, value, false);
+	return _set_property(key, value, false);
 }
 
 Variant Variant::call(std::string_view method_name) {

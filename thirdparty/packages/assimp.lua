@@ -220,3 +220,7 @@
 
 -- COMMENT THE LINE BELOW IF USING THE MANUAL CONFIG
 add_requireconfs("assimp.minizip", {system=false})
+-- minizip's CMake cannot locate an MSYS2 system zlib, so xmake has to build it.
+if (is_plat("mingw")) then
+    add_requireconfs("**.zlib", {system=false})
+end

@@ -1,5 +1,5 @@
 -- SDL3 custom package (VIDEO subsystem only). Remove if xrepo gains a per-subsystem sdl3 package.
-package("sdl3_feather")
+package("sdl3")
     set_kind("library")
     set_homepage("https://libsdl.org")
     set_urls("https://github.com/libsdl-org/SDL.git", {branch = "release-3.4.x"})
