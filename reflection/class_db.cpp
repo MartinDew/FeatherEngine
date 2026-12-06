@@ -8,21 +8,6 @@ import std;
 
 namespace feather {
 
-namespace {
-
-std::string_view _get_kind_name(ClassInfo info) {
-	if (info.is_abstract)
-		return "abstract";
-	if (info.is_singleton)
-		return "singleton";
-	if (info.is_value_type)
-		return "value type";
-
-	return "implementation";
-}
-
-} //namespace
-
 FSINGLETON_INSTANCE(ClassDB);
 
 ClassDB::ClassDB() {
@@ -74,8 +59,7 @@ const EnumInfo* ClassDB::get_enum(StaticString name) {
 }
 
 void ClassDB::_insert(ClassInfo info) {
-	std::string_view kind_name = _get_kind_name(info);
-	std::println("Registering class '{}' as {} object", info.name, kind_name);
+	std::println("Registering class '{}'", info.name);
 
 	ClassDB& instance = *get();
 	// Registering a class again (an extension reloaded without clear()) keeps the subclasses already linked to it.

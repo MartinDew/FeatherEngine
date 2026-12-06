@@ -288,12 +288,13 @@ public:
 	struct Instance {
 		void* data = nullptr;
 		const ClassInfo* info = nullptr;
-		// Keeps `info` alive when it was built for this call (a built-in's) rather than owned by ClassDB.
-		std::shared_ptr<const ClassInfo> owned = nullptr;
 	};
 	// The held instance and its class, the same way for an object, a boxed value and a built-in (Vector3...); both
 	// null when the held type has no members. An object's data is its Reflected*.
 	Instance get_instance() const;
+
+	// The ClassInfo of a built-in (Vector3...), built once and never registered in ClassDB; null for any other type.
+	static const ClassInfo* get_builtin_class_info(VariantType type);
 
 	// A copy of a value type's or built-in's instance; `src` null makes a default-constructed one. NIL for an object
 	// class, or one that can't be copied (default-constructed for a null `src`).
@@ -423,6 +424,7 @@ public:
 	// return NIL, set returns false otherwise).
 	Variant get(std::string_view key) const;
 	// False when the property is missing, unreachable, read-only or of another type; the value is then unchanged.
+	// Like get and call, asserts when the Variant holds a type with no members.
 	bool set(std::string_view key, const Variant& value);
 	// Object method call
 	Variant call(std::string_view method_name);
