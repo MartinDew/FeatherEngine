@@ -72,7 +72,7 @@ function load(target)
     local dir = target:scriptdir()
     target:set("enabled", enabled(name))
 
-    local shared = get_config("module_kind") == "shared"
+    local shared = not has_config("static_modules")
     target:set("kind", shared and "shared" or "static")
     target:set("group", "modules")
     if shared then
