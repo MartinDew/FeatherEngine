@@ -10,7 +10,7 @@ import feather.reflection;
 
 export namespace feather {
 
-// Where a value comes from, lowest precedence first; the effective value is the highest layer that has one.
+// Where a value comes from, lowest precedence first; a setting takes its value from the highest layer that has one.
 enum class SettingSource {
 	Default,
 	Project,
@@ -71,9 +71,9 @@ private:
 	Delegate<std::string_view>::id_t _class_hook = 0;
 
 	static std::expected<void, std::string> _validate(const SettingInfo& info, const Variant& value);
-	static SettingSource _get_effective_source(const Entry& entry);
-	static const Variant& _get_effective_value(const Entry& entry) {
-		return *entry.layers[std::to_underlying(_get_effective_source(entry))];
+	static SettingSource _get_current_source(const Entry& entry);
+	static const Variant& _get_current_value(const Entry& entry) {
+		return *entry.layers[std::to_underlying(_get_current_source(entry))];
 	}
 	static std::expected<void, std::string> _check_source(const SettingInfo& info, SettingSource source);
 	static SettingSource _get_source_for_scope(SettingScope scope);
