@@ -63,6 +63,8 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 	// ImplicitValueFlag derives from ValueFlag, so toggles and valued flags share one owner.
 	std::map<std::string, std::unique_ptr<args::Group>, std::less<>> groups;
 	std::vector<std::pair<std::string, std::unique_ptr<args::ValueFlag<std::string>>>> flags;
+	std::set<std::string> known_long { "help", "set", "list-settings" };
+	std::set<char> known_short { 'h' };
 
 	for (const std::string& name : settings.get_setting_names()) {
 		const SettingInfo info = *settings.get_setting_info(name);
@@ -97,9 +99,31 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 					*group->second, placeholder, get_setting_help(info), std::move(matcher)
 			);
 		flags.emplace_back(name, std::move(flag));
+		known_long.insert(info.cli_long);
+		if (info.cli_short)
+			known_short.insert(info.cli_short);
 	}
 
-	parser.ParseCLI(argc, argv);
+	// Flags for settings no one registered (yet) are skipped; one that takes a separate value leaves it behind.
+	std::vector<std::string> kept;
+	for (int i = 1; i < argc; ++i) {
+		const std::string_view arg = argv[i];
+		if (arg == "--") {
+			kept.insert(kept.end(), argv + i, argv + argc);
+			break;
+		}
+		const bool is_long = arg.starts_with("--");
+		const bool is_flag = is_long || (arg.size() > 1 && arg[0] == '-');
+		const bool known = !is_flag ||
+				(is_long ? known_long.contains(std::string(arg.substr(2, arg.find('=') - 2)))
+						 : known_short.contains(arg[1]));
+		if (known)
+			kept.emplace_back(arg);
+		else
+			std::println(std::cerr, "warning: ignoring unknown flag '{}'", arg);
+	}
+
+	parser.ParseArgs(kept);
 
 	switch (parser.GetError()) {
 	case args::Error::None:
