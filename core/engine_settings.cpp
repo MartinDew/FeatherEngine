@@ -19,7 +19,7 @@ std::string_view SettingInfo::get_key() const {
 }
 
 // Parses `text` as a BOOL (true/false/1/0/on/off/yes/no), INT, FLOAT, STRING or PATH; other types are an error.
-static std::expected<Variant, std::string> parse_value(VariantType type, std::string_view text) {
+static std::expected<Variant, std::string> _setting_string_to_variant(VariantType type, std::string_view text) {
 	const auto parse_number = [text]<class T>(T& out) -> bool {
 		const char* end = text.data() + text.size();
 		auto [ptr, ec] = std::from_chars(text.data(), end, out);
@@ -212,7 +212,7 @@ std::expected<void, std::string> EngineSettings::set_setting_from_string(std::st
 		type = it->second.info.get_type();
 	}
 
-	auto value = parse_value(type, text);
+	auto value = _setting_string_to_variant(type, text);
 	if (!value)
 		return std::unexpected(std::format("Setting '{}': {}", name, value.error()));
 	return _write_setting(name, *value);
