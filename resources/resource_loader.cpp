@@ -40,7 +40,7 @@ static std::string strip_extension(const Path& path) {
 
 std::shared_ptr<Resource> ResourceLoader::load(const Path& path) {
 	auto extension = strip_extension(path);
-	auto localized = ProjectSettings::get()->localize_path(path);
+	auto localized = Filesystem::get()->localize_path(path);
 
 	auto it = get()->_path_cache.find(path.string());
 	if (it != get()->_path_cache.end()) {
