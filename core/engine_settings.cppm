@@ -87,7 +87,8 @@ public:
 	void disconnect_changed(std::string_view name, std::size_t id);
 };
 
-// Typed name of a registered setting.
+// A setting's name paired with its C++ type, declared once by the owner and used to register and read it.
+// T must match the type of the registered default value, which is only checked when the value is read.
 template <VariantCompatible T>
 class Setting {
 	const std::string_view _name;
