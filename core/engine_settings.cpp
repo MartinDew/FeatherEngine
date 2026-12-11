@@ -1,35 +1,189 @@
+module;
+
+#include <framework/singleton_helpers.h>
+
 module feather.core;
 
-import std.compat;
+import std;
 
 namespace feather {
 
-EngineSettings* EngineSettings::_instance = nullptr;
-
-EngineSettings::EngineSettings() = default;
-
-EngineSettings& EngineSettings::get() {
-	if (!_instance) {
-		_instance = new EngineSettings();
-	}
-
-	return *_instance;
+std::string_view SettingInfo::get_category() const {
+	const std::size_t slash = name.find('/');
+	return slash == std::string::npos ? std::string_view {} : std::string_view(name).substr(0, slash);
 }
 
-void EngineSettings::_register_setting(std::string_view name, std::unique_ptr<ISettingStorage> storage) {
-	auto& _settings = get()._settings;
-	if (_settings.contains(name)) {
+std::string_view SettingInfo::get_key() const {
+	const std::size_t slash = name.find('/');
+	return slash == std::string::npos ? std::string_view(name) : std::string_view(name).substr(slash + 1);
+}
+
+FSINGLETON_INSTANCE(EngineSettings);
+
+EngineSettings::EngineSettings() { FSINGLETON_CONSTRUCT_INSTANCE() }
+
+EngineSettings::~EngineSettings() {
+	_instance = nullptr;
+}
+
+std::expected<void, std::string> EngineSettings::_validate(const SettingInfo& info, const Variant& value) {
+	if (value.get_type() != info.get_type()) {
+		return std::unexpected(
+				std::format(
+						"Setting '{}' expects a {}, got a {}",
+						info.name,
+						Variant::get_type_name(info.get_type()),
+						Variant::get_type_name(value.get_type())
+				)
+		);
+	}
+
+	// The default stays valid even when it's outside the list, e.g. an empty "pick automatically".
+	if (!info.get_allowed_values || value == info.default_value)
+		return {};
+
+	const std::vector<std::string> allowed = info.get_allowed_values();
+	if (std::ranges::contains(allowed, value.to_string()))
+		return {};
+
+	std::string list;
+	for (const std::string& option : allowed)
+		list += list.empty() ? option : ", " + option;
+	return std::unexpected(
+			std::format("'{}' is not a valid value for '{}' (expected one of: {})", value.to_string(), info.name, list)
+	);
+}
+
+std::expected<void, std::string> EngineSettings::_assign(std::string_view name, const Variant& value) {
+	std::vector<ChangedCallback> to_notify;
+	{
+		std::unique_lock lock(_mutex);
+		auto it = _settings.find(name);
+		if (it == _settings.end())
+			return std::unexpected(std::format("No setting named '{}'", name));
+
+		Entry& entry = it->second;
+		if (auto valid = _validate(entry.info, value); !valid)
+			return valid;
+
+		if (entry.value == value)
+			return {};
+
+		entry.value = value;
+		for (const auto& [id, callback] : entry.callbacks)
+			to_notify.push_back(callback);
+	}
+
+	for (const ChangedCallback& callback : to_notify)
+		callback(value);
+	return {};
+}
+
+void EngineSettings::register_setting(SettingInfo info) {
+	fassert(!info.default_value.is_nil(), std::format("Setting '{}' needs a default value", info.name));
+
+	const std::string name = info.name;
+	std::optional<std::string> pending;
+	{
+		std::unique_lock lock(_mutex);
+		fassert(!_settings.contains(name), std::format("Setting '{}' is already registered", name));
+
+		if (auto it = _pending.find(name); it != _pending.end()) {
+			pending = std::move(it->second);
+			_pending.erase(it);
+		}
+
+		Variant value = info.default_value;
+		_settings.emplace(name, Entry { std::move(info), std::move(value), {} });
+	}
+
+	if (pending) {
+		if (auto applied = set_setting_from_string(name, *pending); !applied)
+			std::println(std::cerr, "Ignoring override for '{}': {}", name, applied.error());
+	}
+}
+
+void EngineSettings::unregister_setting(std::string_view name) {
+	std::unique_lock lock(_mutex);
+	if (auto it = _settings.find(name); it != _settings.end())
+		_settings.erase(it);
+}
+
+bool EngineSettings::has_setting(std::string_view name) const {
+	std::shared_lock lock(_mutex);
+	return _settings.contains(name);
+}
+
+std::vector<std::string> EngineSettings::get_setting_names() const {
+	std::shared_lock lock(_mutex);
+	std::vector<std::string> names;
+	names.reserve(_settings.size());
+	for (const auto& [name, entry] : _settings)
+		names.push_back(name);
+	return names;
+}
+
+std::optional<SettingInfo> EngineSettings::get_setting_info(std::string_view name) const {
+	std::shared_lock lock(_mutex);
+	auto it = _settings.find(name);
+	if (it == _settings.end())
+		return std::nullopt;
+	return it->second.info;
+}
+
+Variant EngineSettings::get_setting(std::string_view name) const {
+	std::shared_lock lock(_mutex);
+	auto it = _settings.find(name);
+	fassert(it != _settings.end(), std::format("No setting named '{}'", name));
+	return it->second.value;
+}
+
+std::expected<void, std::string> EngineSettings::set_setting(std::string_view name, const Variant& value) {
+	return _assign(name, value);
+}
+
+std::expected<void, std::string> EngineSettings::set_setting_from_string(std::string_view name, std::string_view text) {
+	VariantType type;
+	{
+		std::unique_lock lock(_mutex);
+		auto it = _settings.find(name);
+		if (it == _settings.end()) {
+			_pending.insert_or_assign(std::string(name), std::string(text));
+			return {};
+		}
+		type = it->second.info.get_type();
+	}
+
+	auto value = Variant::from_string(type, text);
+	if (!value)
+		return std::unexpected(std::format("Setting '{}': {}", name, value.error()));
+	return _assign(name, *value);
+}
+
+std::vector<std::string> EngineSettings::get_unconsumed_overrides() const {
+	std::shared_lock lock(_mutex);
+	std::vector<std::string> names;
+	for (const auto& [name, text] : _pending)
+		names.push_back(name);
+	return names;
+}
+
+std::size_t EngineSettings::connect_changed(std::string_view name, ChangedCallback callback) {
+	std::unique_lock lock(_mutex);
+	auto it = _settings.find(name);
+	fassert(it != _settings.end(), std::format("No setting named '{}'", name));
+
+	const std::size_t id = _next_callback_id++;
+	it->second.callbacks.emplace_back(id, std::move(callback));
+	return id;
+}
+
+void EngineSettings::disconnect_changed(std::string_view name, std::size_t id) {
+	std::unique_lock lock(_mutex);
+	auto it = _settings.find(name);
+	if (it == _settings.end())
 		return;
-	}
-	_settings[name] = std::move(storage);
-}
-
-bool EngineSettings::has_setting(std::string_view name) {
-	return get()._settings.contains(name);
-}
-
-size_t EngineSettings::setting_count() {
-	return get()._settings.size();
+	std::erase_if(it->second.callbacks, [id](const auto& entry) { return entry.first == id; });
 }
 
 } //namespace feather

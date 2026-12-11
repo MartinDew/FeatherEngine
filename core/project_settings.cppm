@@ -24,7 +24,7 @@ class FEATHER_CORE_API ProjectSettings final : public Reflected {
 
 public:
 	ProjectSettings();
-	bool init();
+	bool init(const Path& project_path);
 
 	inline Path get_project_path() const { return _project_path; }
 	std::string get_project_name() const;

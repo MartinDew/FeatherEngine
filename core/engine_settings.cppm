@@ -1,215 +1,102 @@
 module;
 
-// Example usage:
-/*
-#include <memory>
-#include <string>
-
-// Forward declarations
-class Renderer;
-class OpenGLRenderer;
-class VulkanRenderer;
-
-// Static registration anywhere in your codebase
-namespace {
-	// Simple settings - automatically registered
-	feather::Setting<int> max_entities("max_entities", 1000);
-	feather::Setting<float> tick_rate("tick_rate", 60.0f);
-	feather::Setting<bool> vsync("vsync", true);
-
-	// Resolver setting - automatically registered
-	feather::ResolverSetting<std::string, std::unique_ptr<Renderer>>
-		renderer_setting("renderer", "opengl");
-}
-
-// Register resolvers in initialization code
-void init_settings() {
-	renderer_setting.register_resolver("opengl", []() {
-		return std::make_unique<OpenGLRenderer>();
-	});
-
-	renderer_setting.register_resolver("vulkan", []() {
-		return std::make_unique<VulkanRenderer>();
-	});
-}
-
-// Usage examples
-void game_loop() {
-	// Direct access
-	int max = max_entities.get();
-
-	// Assignment
-	max_entities = 2000;
-
-	// Implicit conversion
-	if (max_entities > 1500) {
-		// ...
-	}
-
-	// Resolver usage
-	auto renderer = renderer_setting.resolve();
-	// or
-	auto renderer2 = renderer_setting();
-
-	// Change renderer type
-	renderer_setting.set_key("vulkan");
-	auto vulkan_renderer = renderer_setting();
-}
-*/
+#include <framework/singleton_helpers.h>
 
 export module feather.core:engine_settings;
 
-import std.compat;
+import std;
 import feather.framework;
+import feather.reflection;
 
 export namespace feather {
 
-// Forward declaration
-class EngineSettings;
+struct SettingInfo {
+	// "category/key"; the category groups the setting in --help and --list-settings.
+	std::string name;
+	// Also fixes the setting's type: every later value must be of the same VariantType.
+	Variant default_value;
+	std::string description;
+	// Long and short command line flag; an empty cli_long exposes the setting only through --set.
+	std::string cli_long;
+	char cli_short = 0;
+	// Evaluated on use so it can list classes registered after the setting.
+	std::function<std::vector<std::string>()> get_allowed_values {};
+	// Read once at startup; changing it later has no effect until the engine restarts.
+	bool restart_required = true;
 
-// Base interface for type erasure
-class FEATHER_CORE_API ISettingStorage {
-public:
-	virtual ~ISettingStorage() = default;
+	std::string_view get_category() const;
+	std::string_view get_key() const;
+	VariantType get_type() const { return default_value.get_type(); }
 };
 
-// Simple setting that auto-registers itself
-template <typename T>
-class Setting {
-private:
-	struct Storage : ISettingStorage {
-		T value;
-		explicit Storage(T val) : value(std::move(val)) {}
-	};
-
-	std::string_view _name;
-	Storage* storage_;
-
-public:
-	Setting(std::string_view name, T default_val = {}) : _name(name) {
-		auto storage = std::make_unique<Storage>(std::move(default_val));
-		storage_ = storage.get();
-		register_self(std::move(storage));
-	}
-
-	T& get() { return storage_->value; }
-	const T& get() const { return storage_->value; }
-	void set(T new_val) { storage_->value = std::move(new_val); }
-
-	// Implicit conversion for convenient usage
-	operator T&() { return get(); }
-	operator const T&() const { return get(); }
-
-	Setting& operator=(T new_val) {
-		set(std::move(new_val));
-		return *this;
-	}
-
-private:
-	void register_self(std::unique_ptr<ISettingStorage> storage);
-};
-
-// Setting with resolver that auto-registers itself
-template <typename TKey, typename TResult>
-class ResolverSetting {
-private:
-	using ResolverFunc = std::function<TResult()>;
-
-	struct Storage : ISettingStorage {
-		TKey current_key;
-		std::unordered_map<TKey, ResolverFunc> resolvers;
-
-		explicit Storage(TKey key) : current_key(std::move(key)) {}
-	};
-
-	std::string_view _name {};
-	Storage* _storage;
-
-public:
-	ResolverSetting(std::string_view name, TKey default_key = {}) : _name(name) {
-		auto storage = std::make_unique<Storage>(std::move(default_key));
-		_storage = storage.get();
-		register_self(std::move(storage));
-	}
-
-	// Register a resolver function for a specific key
-	void register_resolver(TKey key, ResolverFunc func) { _storage->resolvers[std::move(key)] = std::move(func); }
-
-	// Set current key
-	void set_key(TKey key) {
-		if (!_storage->resolvers.contains(key)) {
-			throw std::invalid_argument("Key not registered");
-		}
-		_storage->current_key = std::move(key);
-	}
-
-	// Get current key
-	const TKey& get_key() const { return _storage->current_key; }
-
-	// Resolve and create object based on current key
-	TResult resolve() const {
-		auto it = _storage->resolvers.find(_storage->current_key);
-		if (it == _storage->resolvers.end()) {
-			fassert(false, "No resolver for current key");
-		}
-		return it->second();
-	}
-
-	// Resolve with specific key
-	TResult resolve(const TKey& key) const {
-		auto it = _storage->resolvers.find(key);
-		if (it == _storage->resolvers.end()) {
-			fassert(false, "Key not registered");
-		}
-		return it->second();
-	}
-
-	// Convenient call operator
-	TResult operator()() const { return resolve(); }
-	TResult operator()(const TKey& key) const { return resolve(key); }
-
-private:
-	void register_self(std::unique_ptr<ISettingStorage> storage);
-};
-
+// Every setting the engine and its modules expose, by name, holding its value as a Variant.
 class FEATHER_CORE_API EngineSettings {
-	static EngineSettings* _instance;
-	std::unordered_map<std::string_view, std::unique_ptr<ISettingStorage>> _settings;
-
-	template <typename T>
-	friend class Setting;
-
-	template <typename TKey, typename TResult>
-	friend class ResolverSetting;
-
-	// Private registration methods called by Setting/ResolverSetting constructors
-	static void _register_setting(std::string_view name, std::unique_ptr<ISettingStorage> storage);
-
-	EngineSettings();
+	FDECLARE_SINGLETON(EngineSettings)
 
 public:
-	// Deleted explicitly: an exported class otherwise instantiates a copy of its unique_ptr map.
-	EngineSettings(const EngineSettings&) = delete;
-	EngineSettings& operator=(const EngineSettings&) = delete;
+	using ChangedCallback = std::function<void(const Variant&)>;
 
-	// Check if setting exists
-	static bool has_setting(std::string_view name);
+private:
+	struct Entry {
+		SettingInfo info;
+		Variant value;
+		std::vector<std::pair<std::size_t, ChangedCallback>> callbacks;
+	};
 
-	// Get count of registered settings
-	static size_t setting_count();
+	mutable std::shared_mutex _mutex;
+	std::map<std::string, Entry, std::less<>> _settings;
+	// Values set before their setting was registered, e.g. --set for a project extension loaded later.
+	std::map<std::string, std::string, std::less<>> _pending;
+	std::size_t _next_callback_id = 1;
 
-	static EngineSettings& get();
+	static std::expected<void, std::string> _validate(const SettingInfo& info, const Variant& value);
+	// Takes the lock itself and runs callbacks after releasing it, so a callback may read settings.
+	std::expected<void, std::string> _assign(std::string_view name, const Variant& value);
+
+public:
+	EngineSettings();
+	~EngineSettings();
+
+	void register_setting(SettingInfo info);
+	void unregister_setting(std::string_view name);
+
+	bool has_setting(std::string_view name) const;
+	std::vector<std::string> get_setting_names() const;
+	std::optional<SettingInfo> get_setting_info(std::string_view name) const;
+
+	Variant get_setting(std::string_view name) const;
+
+	template <VariantCompatible T>
+	T get_setting_value(std::string_view name) const {
+		auto value = get_setting(name).as<T>();
+		fassert(value.has_value(),
+				std::format("Setting '{}' is not a {}", name, Variant::get_type_name(get_variant_type<T>())));
+		return *value;
+	}
+
+	std::expected<void, std::string> set_setting(std::string_view name, const Variant& value);
+	// An unregistered name is kept and applied when a setting of that name registers.
+	std::expected<void, std::string> set_setting_from_string(std::string_view name, std::string_view text);
+
+	std::vector<std::string> get_unconsumed_overrides() const;
+
+	std::size_t connect_changed(std::string_view name, ChangedCallback callback);
+	void disconnect_changed(std::string_view name, std::size_t id);
 };
 
-// Implementation of registration methods
-template <typename T>
-void Setting<T>::register_self(std::unique_ptr<ISettingStorage> storage) {
-	EngineSettings::_register_setting(_name, std::move(storage));
-}
+// Typed name of a registered setting.
+template <VariantCompatible T>
+class Setting {
+	std::string_view _name;
 
-template <typename TKey, typename TResult>
-void ResolverSetting<TKey, TResult>::register_self(std::unique_ptr<ISettingStorage> storage) {
-	EngineSettings::_register_setting(_name, std::move(storage));
-}
+public:
+	constexpr explicit Setting(std::string_view name) : _name(name) {}
+
+	constexpr std::string_view get_name() const { return _name; }
+	T get() const { return EngineSettings::get()->get_setting_value<T>(_name); }
+	std::expected<void, std::string> set(T value) const {
+		return EngineSettings::get()->set_setting(_name, Variant(std::move(value)));
+	}
+};
 
 } // namespace feather

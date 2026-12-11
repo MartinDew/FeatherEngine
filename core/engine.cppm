@@ -1,6 +1,7 @@
 export module feather.core:engine;
 
 import std;
+import :engine_settings;
 
 export namespace feather {
 
@@ -14,13 +15,20 @@ protected:
 	Engine();
 
 public:
+	// Registered only in editor builds (editor) and non-production builds (demo, dump_db).
+	static constexpr Setting<bool> editor_setting { "engine/editor" };
+	static constexpr Setting<bool> demo_setting { "engine/demo" };
+	static constexpr Setting<bool> dump_db_setting { "engine/dump_db" };
+
 	virtual ~Engine();
 
 	virtual bool run() = 0;
 
 	static Engine& get();
+	static void register_settings();
 
 	static bool is_editor();
+	static bool is_demo();
 
 	double get_current_delta_time() const;
 

@@ -7,26 +7,40 @@ namespace feather {
 
 struct Main {
 	ClassDB _class_db;
+	EngineSettings _engine_settings;
 	LaunchSettings _launch_settings;
 	ProjectSettings _project_settings;
 	ResourceLoader _resource_loader;
 
+	int exit_code = 0;
+
 	Main(int argc, char* argv[]);
 	~Main();
 	void setup_db();
+	int run(int argc, char* argv[]);
 };
 
-Main::Main(int argc, char* argv[]) : _class_db(), _launch_settings(std::move(argc), std::move(argv)) {
-	if (!_project_settings.init() && !_launch_settings.demo_mode.Get())
-		return;
-
+Main::Main(int argc, char* argv[]) {
 	setup_db();
+	exit_code = run(argc, argv);
+	unregister_modules();
+}
+
+int Main::run(int argc, char* argv[]) {
+	switch (_launch_settings.parse(argc, argv)) {
+	case LaunchSettings::ParseResult::Ok:
+		break;
+	case LaunchSettings::ParseResult::ExitSuccess:
+		return 0;
+	case LaunchSettings::ParseResult::ExitFailure:
+		return 2;
+	}
+
+	if (!_project_settings.init(_launch_settings.get_project_path()) && !Engine::is_demo())
+		return 1;
 
 	DefaultEngine engine;
-
-	engine.run();
-
-	unregister_modules();
+	return engine.run() ? 0 : 1;
 }
 
 Main::~Main() {
@@ -44,11 +58,15 @@ void Main::setup_db() {
 
 	// then register module types
 	register_modules();
+
+	DisplayServer::register_settings();
+	Engine::register_settings();
+	RenderingServer::register_settings();
 }
 
 int run(int argc, char* argv[]) {
 	Main fmain(argc, argv);
-	return 0;
+	return fmain.exit_code;
 }
 
 } //namespace feather

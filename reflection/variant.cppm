@@ -370,6 +370,8 @@ public:
 	// String conversion for debugging
 	std::string to_string() const;
 	static std::string_view get_type_name(VariantType type);
+	// Parses `text` as a BOOL (true/false/1/0/on/off/yes/no), INT, FLOAT, STRING or PATH; other types are an error.
+	static std::expected<Variant, std::string> from_string(VariantType type, std::string_view text);
 
 	// Evaluates `a op b`. Equal/NotEqual on unrelated types give false/true instead of an error; operator== above
 	// stays strict (same type and value).
