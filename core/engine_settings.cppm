@@ -48,10 +48,13 @@ private:
 	// Values set before their setting was registered, e.g. --set for a project extension loaded later.
 	std::map<std::string, std::string, std::less<>> _pending;
 	std::size_t _next_callback_id = 1;
+	Delegate<std::string_view>::id_t _class_hook = 0;
 
 	static std::expected<void, std::string> _validate(const SettingInfo& info, const Variant& value);
 	// Takes the lock itself and runs callbacks after releasing it, so a callback may read settings.
 	std::expected<void, std::string> _assign(std::string_view name, const Variant& value);
+	// Runs the class's own static _register_settings, if it declares one; inherited ones are skipped.
+	static void _register_class_settings(std::string_view class_name);
 
 public:
 	EngineSettings();

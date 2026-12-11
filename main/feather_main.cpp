@@ -58,10 +58,6 @@ void Main::setup_db() {
 
 	// then register module types
 	register_modules();
-
-	DisplayServer::register_settings();
-	Engine::register_settings();
-	RenderingServer::register_settings();
 }
 
 int run(int argc, char* argv[]) {

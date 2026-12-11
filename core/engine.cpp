@@ -19,7 +19,7 @@ Engine& Engine::get() {
 	return *_instance;
 }
 
-void Engine::register_settings() {
+void Engine::_register_settings() {
 	[[maybe_unused]] EngineSettings& settings = *EngineSettings::get();
 #if EDITOR_BUILD
 	settings.register_setting(

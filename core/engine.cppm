@@ -1,3 +1,11 @@
+module;
+
+#include <framework/reflection_macros.h>
+
+#ifndef FEATHER_REFLECTION_PARSER
+#include "engine.gen.h"
+#endif
+
 export module feather.core:engine;
 
 import std;
@@ -7,7 +15,12 @@ export namespace feather {
 
 // Engine-wide state every module can read. A concrete engine owns the servers and runs the loop.
 class FEATHER_CORE_API Engine {
+	FCLASS(novtable);
+
 	static Engine* _instance;
+
+	[[method]]
+	static void _register_settings();
 
 protected:
 	double _current_dt = 0.0;
@@ -25,7 +38,6 @@ public:
 	virtual bool run() = 0;
 
 	static Engine& get();
-	static void register_settings();
 
 	static bool is_editor();
 	static bool is_demo();

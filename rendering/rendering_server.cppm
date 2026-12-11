@@ -1,3 +1,11 @@
+module;
+
+#include <framework/reflection_macros.h>
+
+#ifndef FEATHER_REFLECTION_PARSER
+#include "rendering_server.gen.h"
+#endif
+
 export module feather.rendering:rendering_server;
 
 import std;
@@ -12,7 +20,12 @@ export namespace feather {
 class Renderer;
 
 class FEATHER_RENDERING_API RenderingServer {
+	FCLASS(novtable);
+
 	static RenderingServer* _instance;
+
+	[[method]]
+	static void _register_settings();
 
 	std::unique_ptr<Renderer> _renderer = nullptr;
 
@@ -38,8 +51,6 @@ class FEATHER_RENDERING_API RenderingServer {
 public:
 	static constexpr Setting<std::string> renderer_setting { "rendering/renderer" };
 	static constexpr Setting<bool> single_thread_setting { "rendering/single_thread" };
-
-	static void register_settings();
 
 	RenderingServer();
 	~RenderingServer();

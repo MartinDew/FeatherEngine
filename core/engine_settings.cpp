@@ -20,10 +20,27 @@ std::string_view SettingInfo::get_key() const {
 
 FSINGLETON_INSTANCE(EngineSettings);
 
-EngineSettings::EngineSettings() { FSINGLETON_CONSTRUCT_INSTANCE() }
+EngineSettings::EngineSettings() {
+	FSINGLETON_CONSTRUCT_INSTANCE()
+
+	for (const StaticString& name : ClassDB::get_class_names())
+		_register_class_settings(name.str());
+	_class_hook = ClassDB::on_class_registered(&EngineSettings::_register_class_settings);
+}
 
 EngineSettings::~EngineSettings() {
+	ClassDB::unregister_class_delegate(_class_hook);
 	_instance = nullptr;
+}
+
+void EngineSettings::_register_class_settings(std::string_view class_name) {
+	const ClassInfo* info = ClassDB::get_class_info(StaticString(class_name));
+	if (!info)
+		return;
+	for (const ClassInfo::Method& method : info->methods) {
+		if (method.is_static && method.name == "_register_settings")
+			method.invoke(nullptr, {});
+	}
 }
 
 std::expected<void, std::string> EngineSettings::_validate(const SettingInfo& info, const Variant& value) {

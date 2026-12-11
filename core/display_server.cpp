@@ -19,7 +19,7 @@ DisplayServer& DisplayServer::get() {
 	return *_instance;
 }
 
-void DisplayServer::register_settings() {
+void DisplayServer::_register_settings() {
 	EngineSettings::get()->register_setting(
 			{
 					.name = std::string(window_mode_setting.get_name()),

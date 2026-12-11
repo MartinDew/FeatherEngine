@@ -52,7 +52,7 @@ RenderingServer::~RenderingServer() {
 	_wait_cv.notify_all();
 }
 
-void RenderingServer::register_settings() {
+void RenderingServer::_register_settings() {
 	EngineSettings& settings = *EngineSettings::get();
 	settings.register_setting(
 			{
