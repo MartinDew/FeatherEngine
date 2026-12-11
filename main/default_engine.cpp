@@ -105,8 +105,9 @@ bool DefaultEngine::run() {
 	bool keep_running = true;
 
 	// initialization
-	EngineSettings::get()->mark_startup_complete();
 	ResourceLoader::get()->index_project();
+	// Extensions applied their pending values while registering; later changes to startup settings wait a launch.
+	EngineSettings::get()->mark_startup_complete();
 
 	// Project extensions register their settings while indexing, so a --set for anything else is a typo.
 	for (const std::string& name : EngineSettings::get()->get_unconsumed_overrides())
