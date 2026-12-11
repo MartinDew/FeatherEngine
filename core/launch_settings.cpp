@@ -65,21 +65,22 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 	};
 
 	// ImplicitValueFlag derives from ValueFlag, so toggles and valued flags share one owner.
-	std::map<std::string, std::unique_ptr<args::Group>, std::less<>> groups;
+	std::vector<std::pair<std::string, std::unique_ptr<args::Group>>> groups;
 	std::vector<std::pair<std::string, std::unique_ptr<args::ValueFlag<std::string>>>> flags;
-	std::set<std::string> known_long { "help", "set", "list-settings" };
-	std::set<char> known_short { 'h' };
+	std::vector<std::string> known_long { "help", "set", "list-settings" };
+	std::vector<char> known_short { 'h' };
 
 	for (const std::string& name : settings.get_setting_names()) {
 		const SettingInfo info = *settings.get_setting_info(name);
 		if (info.cli_long.empty())
 			continue;
 
-		auto group = groups.find(info.get_category());
+		const std::string category(info.get_category());
+		auto group = std::ranges::find(groups, category, &decltype(groups)::value_type::first);
 		if (group == groups.end()) {
-			const std::string category(info.get_category());
 			const std::string title = (category.empty() ? std::string("general") : category) + " settings";
-			group = groups.emplace(category, std::make_unique<args::Group>(parser, title)).first;
+			groups.emplace_back(category, std::make_unique<args::Group>(parser, title));
+			group = std::prev(groups.end());
 		}
 
 		std::vector<char> shorts;
@@ -103,9 +104,9 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 					*group->second, placeholder, get_setting_help(info), std::move(matcher)
 			);
 		flags.emplace_back(name, std::move(flag));
-		known_long.insert(info.cli_long);
+		known_long.push_back(info.cli_long);
 		if (info.cli_short)
-			known_short.insert(info.cli_short);
+			known_short.push_back(info.cli_short);
 	}
 
 	// Flags for settings no one registered (yet) are skipped; one that takes a separate value leaves it behind.
@@ -119,8 +120,8 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 		const bool is_long = arg.starts_with("--");
 		const bool is_flag = is_long || (arg.size() > 1 && arg[0] == '-');
 		const bool known = !is_flag ||
-				(is_long ? known_long.contains(std::string(arg.substr(2, arg.find('=') - 2)))
-						 : known_short.contains(arg[1]));
+				(is_long ? std::ranges::contains(known_long, arg.substr(2, arg.find('=') - 2))
+						 : std::ranges::contains(known_short, arg[1]));
 		if (known)
 			kept.emplace_back(arg);
 		else
