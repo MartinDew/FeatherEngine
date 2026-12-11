@@ -18,7 +18,7 @@ LaunchSettings::LaunchSettings()
 	_instance = nullptr;
 }
 
-static std::string describe_setting(const SettingInfo& info) {
+static std::string get_setting_help(const SettingInfo& info) {
 	std::vector<std::string> notes;
 	if (const std::string fallback = info.default_value.to_string(); !fallback.empty())
 		notes.push_back(std::format("default: {}", fallback));
@@ -41,7 +41,7 @@ static void print_settings(const EngineSettings& settings) {
 		std::println(
 				"{} : {} = {}", name, Variant::get_type_name(info.get_type()), settings.get_setting(name).to_string()
 		);
-		std::println("    {}", describe_setting(info));
+		std::println("    {}", get_setting_help(info));
 	}
 }
 
@@ -87,14 +87,14 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 			flag = std::make_unique<args::ImplicitValueFlag<std::string>>(
 					*group->second,
 					placeholder,
-					describe_setting(info),
+					get_setting_help(info),
 					std::move(matcher),
 					std::string("true"),
 					std::string()
 			);
 		else
 			flag = std::make_unique<args::ValueFlag<std::string>>(
-					*group->second, placeholder, describe_setting(info), std::move(matcher)
+					*group->second, placeholder, get_setting_help(info), std::move(matcher)
 			);
 		flags.emplace_back(name, std::move(flag));
 	}
