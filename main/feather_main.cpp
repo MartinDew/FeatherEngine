@@ -27,34 +27,23 @@ Main::Main(int argc, char* argv[]) {
 }
 
 int Main::run(int argc, char* argv[]) {
-	const LaunchSettings::ParseResult parsed = _launch_settings.parse(argc, argv);
-	if (parsed == LaunchSettings::ParseResult::ExitSuccess)
+	switch (_launch_settings.parse(argc, argv)) {
+	case LaunchSettings::ParseResult::Ok:
+		break;
+	case LaunchSettings::ParseResult::ExitSuccess:
 		return 0;
-	if (parsed == LaunchSettings::ParseResult::ExitFailure)
+	case LaunchSettings::ParseResult::ExitFailure:
 		return 2;
+	}
 
-	const bool has_project = _project_settings.init(_launch_settings.get_project_path());
-	if (!has_project && !Engine::is_demo() && parsed != LaunchSettings::ParseResult::ListSettings)
+	if (!_project_settings.init(_launch_settings.get_project_path()) && !Engine::is_demo())
 		return 1;
-
-	// Stores install and load before DefaultEngine, whose window and renderer read startup settings.
-	if (!Engine::is_demo()) {
-		for (SettingScope scope : { SettingScope::Machine, SettingScope::Roaming })
-			_engine_settings.load_user_settings(scope);
-	}
-
-	if (parsed == LaunchSettings::ParseResult::ListSettings) {
-		_launch_settings.print_settings();
-		return 0;
-	}
 
 	DefaultEngine engine;
 	return engine.run() ? 0 : 1;
 }
 
 Main::~Main() {
-	// A store may live in an extension's library, which unloads with _resource_loader.
-	_engine_settings.clear_stores();
 	ClassDB::clear();
 }
 
