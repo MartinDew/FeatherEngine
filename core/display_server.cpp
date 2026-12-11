@@ -28,6 +28,7 @@ void DisplayServer::_register_settings() {
 					.cli_long = "window-mode",
 					.cli_short = 'w',
 					.get_allowed_values = [] { return std::vector<std::string> { "windowed", "headless" }; },
+					.user_scope = SettingScope::Machine,
 			}
 	);
 }

@@ -61,6 +61,7 @@ void RenderingServer::_register_settings() {
 					.description = "The renderer backend; empty picks the first non-null one",
 					.cli_long = "renderer",
 					.get_allowed_values = &RenderingServer::_get_renderer_names,
+					.user_scope = SettingScope::Machine,
 			}
 	);
 	settings.register_setting(
