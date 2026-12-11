@@ -359,46 +359,6 @@ std::string Variant::to_string() const {
 	return "[Unknown]";
 }
 
-std::expected<Variant, std::string> Variant::from_string(VariantType type, std::string_view text) {
-	const auto parse_number = [text]<class T>(T& out) -> bool {
-		const char* end = text.data() + text.size();
-		auto [ptr, ec] = std::from_chars(text.data(), end, out);
-		return ec == std::errc {} && ptr == end;
-	};
-
-	switch (type) {
-	case VariantType::BOOL: {
-		std::string lower(text);
-		std::ranges::transform(lower, lower.begin(), [](unsigned char c) { return std::tolower(c); });
-		if (lower == "true" || lower == "1" || lower == "on" || lower == "yes")
-			return Variant(true);
-		if (lower == "false" || lower == "0" || lower == "off" || lower == "no")
-			return Variant(false);
-		break;
-	}
-	case VariantType::INT: {
-		int64_t value = 0;
-		if (parse_number(value))
-			return Variant(value);
-		break;
-	}
-	case VariantType::FLOAT: {
-		real_t value = 0;
-		if (parse_number(value))
-			return Variant(value);
-		break;
-	}
-	case VariantType::STRING:
-		return Variant(std::string(text));
-	case VariantType::PATH:
-		return Variant(Path(text));
-	default:
-		return std::unexpected(std::format("{} values can't be parsed from text", get_type_name(type)));
-	}
-
-	return std::unexpected(std::format("'{}' is not a valid {}", text, get_type_name(type)));
-}
-
 std::string Variant::get_name() const {
 	if (_type != VariantType::OBJECT) {
 		return to_string();

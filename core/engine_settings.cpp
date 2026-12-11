@@ -18,6 +18,47 @@ std::string_view SettingInfo::get_key() const {
 	return slash == std::string::npos ? std::string_view(name) : std::string_view(name).substr(slash + 1);
 }
 
+// Parses `text` as a BOOL (true/false/1/0/on/off/yes/no), INT, FLOAT, STRING or PATH; other types are an error.
+static std::expected<Variant, std::string> parse_value(VariantType type, std::string_view text) {
+	const auto parse_number = [text]<class T>(T& out) -> bool {
+		const char* end = text.data() + text.size();
+		auto [ptr, ec] = std::from_chars(text.data(), end, out);
+		return ec == std::errc {} && ptr == end;
+	};
+
+	switch (type) {
+	case VariantType::BOOL: {
+		std::string lower(text);
+		std::ranges::transform(lower, lower.begin(), [](unsigned char c) { return std::tolower(c); });
+		if (lower == "true" || lower == "1" || lower == "on" || lower == "yes")
+			return Variant(true);
+		if (lower == "false" || lower == "0" || lower == "off" || lower == "no")
+			return Variant(false);
+		break;
+	}
+	case VariantType::INT: {
+		int64_t value = 0;
+		if (parse_number(value))
+			return Variant(value);
+		break;
+	}
+	case VariantType::FLOAT: {
+		real_t value = 0;
+		if (parse_number(value))
+			return Variant(value);
+		break;
+	}
+	case VariantType::STRING:
+		return Variant(std::string(text));
+	case VariantType::PATH:
+		return Variant(Path(text));
+	default:
+		return std::unexpected(std::format("{} values can't be parsed from text", Variant::get_type_name(type)));
+	}
+
+	return std::unexpected(std::format("'{}' is not a valid {}", text, Variant::get_type_name(type)));
+}
+
 FSINGLETON_INSTANCE(EngineSettings);
 
 EngineSettings::EngineSettings() {
@@ -171,7 +212,7 @@ std::expected<void, std::string> EngineSettings::set_setting_from_string(std::st
 		type = it->second.info.get_type();
 	}
 
-	auto value = Variant::from_string(type, text);
+	auto value = parse_value(type, text);
 	if (!value)
 		return std::unexpected(std::format("Setting '{}': {}", name, value.error()));
 	return _write_setting(name, *value);
