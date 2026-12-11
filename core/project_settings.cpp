@@ -17,16 +17,18 @@ ProjectSettings::ProjectSettings() : _project_path(FileSystem::get_current_path(
 bool ProjectSettings::init(const Path& project_path) {
 	_project_path = project_path;
 
+	auto& fs = *FileSystem::get();
+
 	// Ensure the project path exists
-	if (!std::filesystem::exists(_project_path)) {
+	if (!fs.exists(_project_path)) {
 		std::cerr << "Project path does not exist: " << _project_path.string() << std::endl;
 		return false;
 	}
 
 	// Search for .fproj file
-	for (const auto& entry : std::filesystem::directory_iterator(_project_path)) {
-		if (entry.is_regular_file() && entry.path().extension() == ".fproj") {
-			_project_name = entry.path().stem().string();
+	for (const Path& entry : fs.list_directory(_project_path)) {
+		if (fs.is_file(entry) && entry.extension() == ".fproj") {
+			_project_name = entry.stem().string();
 			break;
 		}
 	}
