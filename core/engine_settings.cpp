@@ -112,7 +112,7 @@ std::expected<void, std::string> EngineSettings::_validate(const SettingInfo& in
 	);
 }
 
-SettingSource EngineSettings::_get_effective_source(const Entry& entry) {
+SettingSource EngineSettings::_get_current_source(const Entry& entry) {
 	for (std::size_t i = source_count; i-- > 0;) {
 		if (entry.layers[i])
 			return static_cast<SettingSource>(i);
@@ -150,7 +150,7 @@ std::expected<SettingSource, std::string> EngineSettings::_get_user_source(std::
 std::expected<void, std::string>
 EngineSettings::_write_setting(std::string_view name, const std::optional<Variant>& value, SettingSource source) {
 	std::vector<ChangedCallback> to_notify;
-	Variant effective;
+	Variant new_value;
 	{
 		std::unique_lock lock(_mutex);
 		auto it = _settings.find(name);
@@ -165,21 +165,14 @@ EngineSettings::_write_setting(std::string_view name, const std::optional<Varian
 				return valid;
 		}
 
-		// A value that is now applied replaces any text kept for it.
-		if (auto pending = _pending.find(name); pending != _pending.end()) {
-			pending->second.erase(source);
-			if (pending->second.empty())
-				_pending.erase(pending);
-		}
-
 		std::optional<Variant>& layer = entry.layers[std::to_underlying(source)];
 		if (layer == value)
 			return {};
 
-		const Variant before = _get_effective_value(entry);
+		const Variant old_value = _get_current_value(entry);
 		layer = value;
-		effective = _get_effective_value(entry);
-		if (before == effective)
+		new_value = _get_current_value(entry);
+		if (old_value == new_value)
 			return {};
 
 		for (const auto& [id, callback] : entry.callbacks)
@@ -187,7 +180,7 @@ EngineSettings::_write_setting(std::string_view name, const std::optional<Varian
 	}
 
 	for (const ChangedCallback& callback : to_notify)
-		callback(effective);
+		callback(new_value);
 	return {};
 }
 
@@ -250,14 +243,14 @@ Variant EngineSettings::get_setting(std::string_view name) const {
 	std::shared_lock lock(_mutex);
 	auto it = _settings.find(name);
 	fassert(it != _settings.end(), std::format("No setting named '{}'", name));
-	return _get_effective_value(it->second);
+	return _get_current_value(it->second);
 }
 
 SettingSource EngineSettings::get_setting_source(std::string_view name) const {
 	std::shared_lock lock(_mutex);
 	auto it = _settings.find(name);
 	fassert(it != _settings.end(), std::format("No setting named '{}'", name));
-	return _get_effective_source(it->second);
+	return _get_current_source(it->second);
 }
 
 std::expected<void, std::string>
