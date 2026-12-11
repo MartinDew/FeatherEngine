@@ -63,7 +63,7 @@ public:
 	using ChangedCallback = std::function<void(const Variant&)>;
 
 private:
-	static constexpr std::size_t source_count = 5;
+	static constexpr std::size_t source_count = std::to_underlying(SettingSource::CommandLine) + 1;
 
 	struct Entry {
 		SettingInfo info;
@@ -80,11 +80,20 @@ private:
 	std::atomic<bool> _startup_complete = false;
 	// Main thread only; indexed by SettingScope.
 	std::array<std::unique_ptr<ISettingsStore>, 2> _stores;
+	// A scope is saved only after its store loaded, so a failed or skipped load never overwrites the player's file.
+	std::array<bool, 2> _loaded {};
 	Delegate<std::string_view>::id_t _class_hook = 0;
 
 	static std::expected<void, std::string> _validate(const SettingInfo& info, const Variant& value);
-	static const Variant& _get_effective_value(const Entry& entry);
 	static SettingSource _get_effective_source(const Entry& entry);
+	static const Variant& _get_effective_value(const Entry& entry) {
+		return *entry.layers[std::to_underlying(_get_effective_source(entry))];
+	}
+	static bool _is_user_source(SettingSource source) {
+		return source == SettingSource::UserMachine || source == SettingSource::UserRoaming;
+	}
+	// Name and text of every value in a layer, including text that couldn't be applied.
+	std::vector<std::pair<std::string, std::string>> _get_layer_values(SettingSource source) const;
 	static std::expected<void, std::string> _check_source(const SettingInfo& info, SettingSource source);
 	static SettingSource _get_source_for_scope(SettingScope scope);
 	std::expected<SettingSource, std::string> _get_user_source(std::string_view name) const;
@@ -116,7 +125,21 @@ public:
 	}
 
 	SettingSource get_setting_source(std::string_view name) const;
-	static std::string_view get_source_name(SettingSource source);
+	static constexpr std::string_view get_source_name(SettingSource source) {
+		switch (source) {
+		case SettingSource::Default:
+			return "default";
+		case SettingSource::Project:
+			return "project";
+		case SettingSource::UserRoaming:
+			return "user_roaming";
+		case SettingSource::UserMachine:
+			return "user_machine";
+		case SettingSource::CommandLine:
+			return "command_line";
+		}
+		std::unreachable();
+	}
 
 	std::expected<void, std::string> set_setting(std::string_view name, const Variant& value, SettingSource source);
 	// An unregistered name is kept and applied when a setting of that name registers.
@@ -131,9 +154,6 @@ public:
 
 	// Command line overrides that never matched a setting.
 	std::vector<std::string> get_unconsumed_overrides() const;
-
-	// Name and text of every value in a layer, including text that couldn't be applied.
-	std::vector<std::pair<std::string, std::string>> get_layer_values(SettingSource source) const;
 
 	// Stores are main thread only; set_store doesn't load. Destroy them before their library unloads.
 	void set_store(SettingScope scope, std::unique_ptr<ISettingsStore> store);

@@ -37,7 +37,7 @@ int Main::run(int argc, char* argv[]) {
 	if (!has_project && !Engine::is_demo() && parsed != LaunchSettings::ParseResult::ListSettings)
 		return 1;
 
-	// Machine stores must be installed and loaded here: the window and renderer read their settings next.
+	// Stores install and load before DefaultEngine, whose window and renderer read startup settings.
 	if (!Engine::is_demo()) {
 		for (SettingScope scope : { SettingScope::Machine, SettingScope::Roaming })
 			_engine_settings.load_user_settings(scope);
