@@ -71,7 +71,7 @@ std::expected<void, std::string> EngineSettings::_validate(const SettingInfo& in
 	);
 }
 
-std::expected<void, std::string> EngineSettings::_assign(std::string_view name, const Variant& value) {
+std::expected<void, std::string> EngineSettings::_apply_value(std::string_view name, const Variant& value) {
 	std::vector<ChangedCallback> to_notify;
 	{
 		std::unique_lock lock(_mutex);
@@ -156,7 +156,7 @@ Variant EngineSettings::get_setting(std::string_view name) const {
 }
 
 std::expected<void, std::string> EngineSettings::set_setting(std::string_view name, const Variant& value) {
-	return _assign(name, value);
+	return _apply_value(name, value);
 }
 
 std::expected<void, std::string> EngineSettings::set_setting_from_string(std::string_view name, std::string_view text) {
@@ -174,7 +174,7 @@ std::expected<void, std::string> EngineSettings::set_setting_from_string(std::st
 	auto value = Variant::from_string(type, text);
 	if (!value)
 		return std::unexpected(std::format("Setting '{}': {}", name, value.error()));
-	return _assign(name, *value);
+	return _apply_value(name, *value);
 }
 
 std::vector<std::string> EngineSettings::get_unconsumed_overrides() const {
