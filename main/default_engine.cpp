@@ -107,8 +107,12 @@ bool DefaultEngine::run() {
 	// initialization
 	ResourceLoader::get()->index_project();
 
+	// Project extensions register their settings while indexing, so a --set for anything else is a typo.
+	for (const std::string& name : EngineSettings::get()->get_unconsumed_overrides())
+		std::println(std::cerr, "warning: --set {} matches no setting", name);
+
 #if BETA
-	if (LaunchSettings::get().dump_db.Get()) {
+	if (dump_db_setting.get()) {
 		ClassDB::get()->print_db();
 		return true;
 	}
@@ -117,7 +121,7 @@ bool DefaultEngine::run() {
 	_world_sim.init();
 
 #if BETA
-	if (LaunchSettings::get().demo_mode.Get()) {
+	if (is_demo()) {
 		_setup_demo_scene(_world_sim);
 	}
 #endif

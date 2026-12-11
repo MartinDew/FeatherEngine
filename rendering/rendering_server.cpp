@@ -52,12 +52,33 @@ RenderingServer::~RenderingServer() {
 	_wait_cv.notify_all();
 }
 
+void RenderingServer::_register_settings() {
+	EngineSettings& settings = *EngineSettings::get();
+	settings.register_setting(
+			{
+					.name = std::string(renderer_setting.get_name()),
+					.default_value = Variant(std::string()),
+					.description = "The renderer backend; empty picks the first non-null one",
+					.cli_long = "renderer",
+					.get_allowed_values = &RenderingServer::_get_renderer_names,
+			}
+	);
+	settings.register_setting(
+			{
+					.name = std::string(single_thread_setting.get_name()),
+					.default_value = Variant(false),
+					.description = "Render on the main thread instead of a render thread",
+					.cli_long = "single-thread",
+			}
+	);
+}
+
 void RenderingServer::init() {
-	// Use a null renderer in headless mode, otherwise use the renderer specified in the launch settings.
+	// Use a null renderer in headless mode, otherwise use the renderer specified in the settings.
 	// Eventually, it will be required to look into booting a renderer even if headless to support compute shaders among
 	// other things.
 	std::string renderer_name = DisplayServer::is_headless() ? std::string { NullRenderer::get_class_static().str() }
-															 : LaunchSettings::get().renderer.Get();
+															 : renderer_setting.get();
 	if (renderer_name.empty())
 		renderer_name = _get_default_renderer_name();
 
@@ -68,19 +89,30 @@ void RenderingServer::init() {
 		flag.store(true, std::memory_order_relaxed);
 	});
 
+	_single_thread = single_thread_setting.get();
+
 	// A render thread whose only job is to call a no-op isn't worth spawning.
-	if (!DisplayServer::is_headless() && !LaunchSettings::get().force_single_thread.Get())
+	if (!DisplayServer::is_headless() && !_single_thread)
 		_run();
 }
 
-std::string RenderingServer::_get_default_renderer_name() {
-	const StaticString null_name = NullRenderer::get_class_static();
+std::vector<std::string> RenderingServer::_get_renderer_names() {
+	std::vector<std::string> names;
 	for (const StaticString& name : ClassDB::get_children_names("Renderer"_ss)) {
 		const ClassInfo* info = ClassDB::get_class_info(name.str());
-		if (name != null_name && info && !info->is_abstract)
-			return std::string { name.str() };
+		if (info && !info->is_abstract)
+			names.emplace_back(name.str());
 	}
-	return std::string { null_name.str() };
+	return names;
+}
+
+std::string RenderingServer::_get_default_renderer_name() {
+	const std::string null_name { NullRenderer::get_class_static().str() };
+	for (std::string& name : _get_renderer_names()) {
+		if (name != null_name)
+			return name;
+	}
+	return null_name;
 }
 
 void RenderingServer::update(double dt) const {
@@ -136,7 +168,7 @@ void RenderingServer::commit_scene_frame() {
 		_dirty.store(true, std::memory_order_release);
 	}
 
-	if (LaunchSettings::get().force_single_thread.Get()) {
+	if (_single_thread) {
 		int read_idx = 1 - _write_idx.load(std::memory_order_acquire);
 		_renderer->_render_scene(_buffers[read_idx]);
 		_dirty.store(false, std::memory_order_relaxed);

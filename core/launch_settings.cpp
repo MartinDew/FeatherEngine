@@ -1,3 +1,7 @@
+module;
+
+#include <framework/singleton_helpers.h>
+
 module feather.core;
 
 import std;
@@ -5,58 +9,168 @@ import args;
 
 namespace feather {
 
-LaunchSettings* LaunchSettings::_instance = nullptr;
+FSINGLETON_INSTANCE(LaunchSettings);
 
 LaunchSettings::LaunchSettings()
-		: renderer { _parser,
-					 "renderer",
-					 std::format(
-							 "choice of the renderer backend, defaults to the first non-null one : ( {})",
-							 // Renderer lives in rendering, above core; it is looked up by name.
-							 ClassDB::get_children_names_string("Renderer"_ss)
-					 ),
-					 { "renderer" } } {
-	fassert(!_instance, "Attempt to create Launchsettings but it already exists");
+		: _project_path(FileSystem::current_path()) { FSINGLETON_CONSTRUCT_INSTANCE() }
+
+		LaunchSettings::~LaunchSettings() {
+	_instance = nullptr;
 }
 
-LaunchSettings::LaunchSettings(int argc, char* argv[]) : LaunchSettings() {
-	if (_instance)
-		throw std::runtime_error("LaunchSettings instance already exists!");
+static std::string get_setting_help(const SettingInfo& info) {
+	std::vector<std::string> notes;
+	if (const std::string fallback = info.default_value.to_string(); !fallback.empty())
+		notes.push_back(std::format("default: {}", fallback));
+	if (info.get_allowed_values) {
+		std::string list;
+		for (const std::string& option : info.get_allowed_values())
+			list += list.empty() ? option : ", " + option;
+		notes.push_back(std::format("one of: {}", list));
+	}
 
-	_instance = this;
+	std::string text = info.description;
+	for (std::size_t i = 0; i < notes.size(); ++i)
+		text += (i == 0 ? " (" : "; ") + notes[i];
+	return notes.empty() ? text : text + ")";
+}
 
-	_parser.ParseCLI(argc, argv);
-
-	switch (_parser.GetError()) {
-	case args::Error::Help:
-		std::cout << _parser;
-		std::terminate();
-		break;
-	default:
-		break;
+static void print_settings(const EngineSettings& settings) {
+	for (const std::string& name : settings.get_setting_names()) {
+		const SettingInfo info = *settings.get_setting_info(name);
+		std::println(
+				"{} : {} = {}", name, Variant::get_type_name(info.get_type()), settings.get_setting(name).to_string()
+		);
+		std::println("    {}", get_setting_help(info));
 	}
 }
 
-void LaunchSettings::init(int argc, char* argv[]) {
-	fassert(_instance, "LaunchSettings instance does not exists!");
+LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
+	EngineSettings& settings = *EngineSettings::get();
 
-	_parser.ParseCLI(argc, argv);
+	args::ArgumentParser parser { "Feather Engine" };
+	args::HelpFlag help { parser, "help", "Display this help menu", { 'h', "help" } };
+	args::Positional<std::string> project_path {
+		parser, "project path", "The path to the project directory", _project_path.string()
+	};
+	args::ValueFlagList<std::string> overrides {
+		parser, "key=value", "Set any setting by name; see --list-settings", { "set" }
+	};
+	args::Flag list_settings {
+		parser, "list settings", "Print every setting with its current value", { "list-settings" }
+	};
 
-	switch (_parser.GetError()) {
-	case args::Error::Help:
-		std::cout << _parser;
-		std::terminate();
-		break;
-	default:
-		break;
+	// ImplicitValueFlag derives from ValueFlag, so toggles and valued flags share one owner.
+	std::map<std::string, std::unique_ptr<args::Group>, std::less<>> groups;
+	std::vector<std::pair<std::string, std::unique_ptr<args::ValueFlag<std::string>>>> flags;
+	std::set<std::string> known_long { "help", "set", "list-settings" };
+	std::set<char> known_short { 'h' };
+
+	for (const std::string& name : settings.get_setting_names()) {
+		const SettingInfo info = *settings.get_setting_info(name);
+		if (info.cli_long.empty())
+			continue;
+
+		auto group = groups.find(info.get_category());
+		if (group == groups.end()) {
+			const std::string category(info.get_category());
+			const std::string title = (category.empty() ? std::string("general") : category) + " settings";
+			group = groups.emplace(category, std::make_unique<args::Group>(parser, title)).first;
+		}
+
+		std::vector<char> shorts;
+		if (info.cli_short)
+			shorts.push_back(info.cli_short);
+		args::Matcher matcher { shorts, std::vector<std::string> { info.cli_long } };
+
+		const std::string placeholder(info.get_key());
+		std::unique_ptr<args::ValueFlag<std::string>> flag;
+		if (info.get_type() == VariantType::BOOL)
+			flag = std::make_unique<args::ImplicitValueFlag<std::string>>(
+					*group->second,
+					placeholder,
+					get_setting_help(info),
+					std::move(matcher),
+					std::string("true"),
+					std::string()
+			);
+		else
+			flag = std::make_unique<args::ValueFlag<std::string>>(
+					*group->second, placeholder, get_setting_help(info), std::move(matcher)
+			);
+		flags.emplace_back(name, std::move(flag));
+		known_long.insert(info.cli_long);
+		if (info.cli_short)
+			known_short.insert(info.cli_short);
 	}
+
+	// Flags for settings no one registered (yet) are skipped; one that takes a separate value leaves it behind.
+	std::vector<std::string> kept;
+	for (int i = 1; i < argc; ++i) {
+		const std::string_view arg = argv[i];
+		if (arg == "--") {
+			kept.insert(kept.end(), argv + i, argv + argc);
+			break;
+		}
+		const bool is_long = arg.starts_with("--");
+		const bool is_flag = is_long || (arg.size() > 1 && arg[0] == '-');
+		const bool known = !is_flag ||
+				(is_long ? known_long.contains(std::string(arg.substr(2, arg.find('=') - 2)))
+						 : known_short.contains(arg[1]));
+		if (known)
+			kept.emplace_back(arg);
+		else
+			std::println(std::cerr, "warning: ignoring unknown flag '{}'", arg);
+	}
+
+	parser.ParseArgs(kept);
+
+	switch (parser.GetError()) {
+	case args::Error::None:
+		break;
+	case args::Error::Help:
+		std::cout << parser;
+		return ParseResult::ExitSuccess;
+	default:
+		std::println(std::cerr, "error: {}\nSee --help for usage.", parser.GetErrorMsg());
+		return ParseResult::ExitFailure;
+	}
+
+	_project_path = project_path.Get();
+
+	for (const auto& [name, flag] : flags) {
+		if (!*flag)
+			continue;
+		if (auto applied = settings.set_setting_from_string(name, flag->Get()); !applied) {
+			std::println(std::cerr, "error: {}", applied.error());
+			return ParseResult::ExitFailure;
+		}
+	}
+
+	for (const std::string& entry : overrides.Get()) {
+		const std::size_t equals = entry.find('=');
+		if (equals == std::string::npos) {
+			std::println(std::cerr, "error: --set expects key=value, got '{}'", entry);
+			return ParseResult::ExitFailure;
+		}
+		const std::string_view text(entry);
+		if (auto applied = settings.set_setting_from_string(text.substr(0, equals), text.substr(equals + 1)); !applied)
+		{
+			std::println(std::cerr, "error: {}", applied.error());
+			return ParseResult::ExitFailure;
+		}
+	}
+
+	if (list_settings) {
+		print_settings(settings);
+		return ParseResult::ExitSuccess;
+	}
+
+	return ParseResult::Ok;
 }
 
-LaunchSettings& LaunchSettings::get() {
-	if (!_instance)
-		_instance = new LaunchSettings();
-
-	return *_instance;
+const Path& LaunchSettings::get_project_path() const {
+	return _project_path;
 }
 
 } //namespace feather

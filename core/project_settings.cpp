@@ -24,8 +24,8 @@ ProjectSettings::ProjectSettings() : _project_path(FileSystem::current_path()) {
 	FSINGLETON_CONSTRUCT_INSTANCE()
 }
 
-bool ProjectSettings::init() {
-	_project_path = LaunchSettings::get().project_path.Get();
+bool ProjectSettings::init(const Path& project_path) {
+	_project_path = project_path;
 
 	// Ensure the project path exists
 	if (!std::filesystem::exists(_project_path)) {
@@ -53,44 +53,51 @@ std::string ProjectSettings::get_project_name() const {
 	return _project_name;
 }
 
-static void replace_all(std::string& path, const std::string& token, const std::string& replacement) {
-	size_t pos = 0;
-	while ((pos = path.find(token, pos)) != std::string::npos) {
-		path.replace(pos, token.length(), replacement);
-		pos += replacement.length();
-	}
+// Swaps the `scheme` prefix of `path` for `root`, joined by exactly one separator.
+static void replace_scheme(std::string& path, std::string_view scheme, std::string root) {
+	std::string_view rest = std::string_view(path).substr(scheme.size());
+	while (rest.starts_with('/') || rest.starts_with('\\'))
+		rest.remove_prefix(1);
+	if (!root.empty() && root.back() != '/' && root.back() != '\\')
+		root += '/';
+	path = root + std::string(rest);
 }
 
 Path ProjectSettings::localize_path(const Path& path) {
 	std::string new_path = path.string();
-	replace_all(new_path, "res://", get_project_path().string() + '/');
 
-	// The directory holding the feather executable; SDL's path already ends in a separator.
-	const char* engine_path = SDL_GetBasePath();
-	replace_all(new_path, "engine://", engine_path ? engine_path : FileSystem::current_path().string() + '/');
-
-#if defined(_WIN32) || defined(_WIN64)
-	char sys_root[MAX_PATH];
-	GetSystemWindowsDirectoryA(sys_root, MAX_PATH);
-	std::string root = std::string(1, sys_root[0]) + ":\\";
-#else
-	std::string root = "/";
-#endif
-	replace_all(new_path, "sys://", root);
-
-#if defined(_WIN32) || defined(_WIN64)
-	char home[MAX_PATH];
-	std::string home_path =
-			SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_PROFILE, NULL, 0, home)) ? std::string(home) + "\\" : "C:\\Users\\";
-#elif defined(__APPLE__) || defined(__linux__)
-	const char* home = std::getenv("HOME");
-	if (!home) {
-		struct passwd* pw = getpwuid(getuid());
-		home = pw->pw_dir;
+	if (new_path.starts_with("res://")) {
+		replace_scheme(new_path, "res://", get_project_path().string());
 	}
-	std::string home_path = std::string(home) + "/";
+	else if (new_path.starts_with("engine://")) {
+		// The directory holding the feather executable.
+		const char* engine_path = SDL_GetBasePath();
+		replace_scheme(new_path, "engine://", engine_path ? engine_path : FileSystem::current_path().string());
+	}
+	else if (new_path.starts_with("sys://")) {
+#if defined(_WIN32) || defined(_WIN64)
+		char sys_root[MAX_PATH];
+		GetSystemWindowsDirectoryA(sys_root, MAX_PATH);
+		replace_scheme(new_path, "sys://", std::string(1, sys_root[0]) + ":\\");
+#else
+		replace_scheme(new_path, "sys://", "/");
 #endif
-	replace_all(new_path, "home://", home_path);
+	}
+	else if (new_path.starts_with("home://")) {
+#if defined(_WIN32) || defined(_WIN64)
+		char home[MAX_PATH];
+		std::string home_path =
+				SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_PROFILE, NULL, 0, home)) ? std::string(home) : "C:\\Users";
+#elif defined(__APPLE__) || defined(__linux__)
+		const char* home = std::getenv("HOME");
+		if (!home) {
+			const struct passwd* pw = getpwuid(getuid());
+			home = pw ? pw->pw_dir : nullptr;
+		}
+		std::string home_path = home ? home : FileSystem::current_path().string();
+#endif
+		replace_scheme(new_path, "home://", home_path);
+	}
 
 	Path npath(new_path);
 	npath.make_preferred();

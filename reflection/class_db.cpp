@@ -59,8 +59,6 @@ const EnumInfo* ClassDB::get_enum(StaticString name) {
 }
 
 void ClassDB::_insert(ClassInfo info) {
-	std::println("Registering class '{}'", info.name);
-
 	ClassDB& instance = *get();
 	// Registering a class again (an extension reloaded without clear()) keeps the subclasses already linked to it.
 	ClassInfo& stored = instance._class_infos[info.name];
