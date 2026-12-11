@@ -25,15 +25,6 @@ enum class SettingScope {
 	Roaming
 };
 
-// Persists one scope's user values as name and text pairs, the text being Variant's string form.
-class ISettingsStore {
-public:
-	virtual ~ISettingsStore() = default;
-
-	virtual std::expected<std::vector<std::pair<std::string, std::string>>, std::string> load() = 0;
-	virtual std::expected<void, std::string> save(std::span<const std::pair<std::string, std::string>> values) = 0;
-};
-
 struct SettingInfo {
 	// "category/key"; the category groups the setting in --help and --list-settings.
 	std::string name;
@@ -45,9 +36,9 @@ struct SettingInfo {
 	char cli_short = 0;
 	// Evaluated on use so it can list classes registered after the setting.
 	std::function<std::vector<std::string>()> get_allowed_values {};
-	// Read once at startup; a later change shows in get_setting but only applies at the next launch.
+	// Read once at startup; changing it later has no effect until the engine restarts.
 	bool restart_required = true;
-	// The scope the player may set it in and that it is saved to; empty means command line only.
+	// The user layer the player may set it in; empty means only the engine and command line can.
 	std::optional<SettingScope> user_scope {};
 
 	std::string_view get_category() const;
@@ -74,14 +65,9 @@ private:
 
 	mutable std::shared_mutex _mutex;
 	std::map<std::string, Entry, std::less<>> _settings;
-	// Text set before its setting registered, or that failed validation; user entries are saved back as is.
+	// Text set before its setting registered, e.g. --set for a project extension loaded later.
 	std::map<std::string, std::map<SettingSource, std::string>, std::less<>> _pending;
 	std::size_t _next_callback_id = 1;
-	std::atomic<bool> _startup_complete = false;
-	// Main thread only; indexed by SettingScope.
-	std::array<std::unique_ptr<ISettingsStore>, 2> _stores;
-	// A scope is saved only after its store loaded, so a failed or skipped load never overwrites the player's file.
-	std::array<bool, 2> _loaded {};
 	Delegate<std::string_view>::id_t _class_hook = 0;
 
 	static std::expected<void, std::string> _validate(const SettingInfo& info, const Variant& value);
@@ -89,11 +75,6 @@ private:
 	static const Variant& _get_effective_value(const Entry& entry) {
 		return *entry.layers[std::to_underlying(_get_effective_source(entry))];
 	}
-	static bool _is_user_source(SettingSource source) {
-		return source == SettingSource::UserMachine || source == SettingSource::UserRoaming;
-	}
-	// Name and text of every value in a layer, including text that couldn't be applied.
-	std::vector<std::pair<std::string, std::string>> _get_layer_values(SettingSource source) const;
 	static std::expected<void, std::string> _check_source(const SettingInfo& info, SettingSource source);
 	static SettingSource _get_source_for_scope(SettingScope scope);
 	std::expected<SettingSource, std::string> _get_user_source(std::string_view name) const;
@@ -154,15 +135,6 @@ public:
 
 	// Command line overrides that never matched a setting.
 	std::vector<std::string> get_unconsumed_overrides() const;
-
-	// Stores are main thread only; set_store doesn't load. Destroy them before their library unloads.
-	void set_store(SettingScope scope, std::unique_ptr<ISettingsStore> store);
-	void load_user_settings(SettingScope scope);
-	void save_user_settings();
-	void clear_stores();
-
-	// After this, a change to a restart_required setting warns that it applies at the next launch.
-	void mark_startup_complete();
 
 	std::size_t connect_changed(std::string_view name, ChangedCallback callback);
 	void disconnect_changed(std::string_view name, std::size_t id);

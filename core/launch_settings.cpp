@@ -35,8 +35,7 @@ static std::string get_setting_help(const SettingInfo& info) {
 	return notes.empty() ? text : text + ")";
 }
 
-void LaunchSettings::print_settings() const {
-	const EngineSettings& settings = *EngineSettings::get();
+static void print_settings(const EngineSettings& settings) {
 	for (const std::string& name : settings.get_setting_names()) {
 		const SettingInfo info = *settings.get_setting_info(name);
 		std::println(
@@ -169,8 +168,10 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 		}
 	}
 
-	if (list_settings)
-		return ParseResult::ListSettings;
+	if (list_settings) {
+		print_settings(settings);
+		return ParseResult::ExitSuccess;
+	}
 
 	return ParseResult::Ok;
 }

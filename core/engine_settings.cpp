@@ -128,7 +128,8 @@ std::expected<void, std::string> EngineSettings::_check_source(const SettingInfo
 	if (source == SettingSource::Default)
 		return std::unexpected("The default value can't be changed");
 
-	if (_is_user_source(source) && (!info.user_scope || _get_source_for_scope(*info.user_scope) != source)) {
+	const bool is_user = source == SettingSource::UserMachine || source == SettingSource::UserRoaming;
+	if (is_user && (!info.user_scope || _get_source_for_scope(*info.user_scope) != source)) {
 		return std::unexpected(
 				std::format("Setting '{}' can't be set in the {} layer", info.name, get_source_name(source))
 		);
@@ -150,7 +151,6 @@ std::expected<void, std::string>
 EngineSettings::_write_setting(std::string_view name, const std::optional<Variant>& value, SettingSource source) {
 	std::vector<ChangedCallback> to_notify;
 	Variant effective;
-	bool restart_warning = false;
 	{
 		std::unique_lock lock(_mutex);
 		auto it = _settings.find(name);
@@ -182,13 +182,10 @@ EngineSettings::_write_setting(std::string_view name, const std::optional<Varian
 		if (before == effective)
 			return {};
 
-		restart_warning = entry.info.restart_required && _startup_complete;
 		for (const auto& [id, callback] : entry.callbacks)
 			to_notify.push_back(callback);
 	}
 
-	if (restart_warning)
-		std::println(std::cerr, "Setting '{}' changed; it takes effect at the next launch", name);
 	for (const ChangedCallback& callback : to_notify)
 		callback(effective);
 	return {};
@@ -278,25 +275,13 @@ EngineSettings::set_setting_from_string(std::string_view name, std::string_view 
 			_pending[std::string(name)].insert_or_assign(source, std::string(text));
 			return {};
 		}
-		if (auto allowed = _check_source(it->second.info, source); !allowed)
-			return allowed;
 		type = it->second.info.get_type();
 	}
 
-	std::expected<void, std::string> result;
-	if (auto value = _setting_string_to_variant(type, text))
-		result = _write_setting(name, *value, source);
-	else
-		result = std::unexpected(std::format("Setting '{}': {}", name, value.error()));
-
-	// A player's value that can't apply yet, e.g. a renderer from a not yet loaded extension, is kept.
-	if (!result && _is_user_source(source)) {
-		std::unique_lock lock(_mutex);
-		auto it = _settings.find(name);
-		if (it == _settings.end() || !it->second.layers[std::to_underlying(source)])
-			_pending[std::string(name)].insert_or_assign(source, std::string(text));
-	}
-	return result;
+	auto value = _setting_string_to_variant(type, text);
+	if (!value)
+		return std::unexpected(std::format("Setting '{}': {}", name, value.error()));
+	return _write_setting(name, *value, source);
 }
 
 std::expected<void, std::string> EngineSettings::set_user_setting(std::string_view name, const Variant& value) {
@@ -325,66 +310,6 @@ std::vector<std::string> EngineSettings::get_unconsumed_overrides() const {
 			names.push_back(name);
 	}
 	return names;
-}
-
-std::vector<std::pair<std::string, std::string>> EngineSettings::_get_layer_values(SettingSource source) const {
-	std::shared_lock lock(_mutex);
-	std::map<std::string, std::string> values;
-	for (const auto& [name, entry] : _settings) {
-		if (const auto& layer = entry.layers[std::to_underlying(source)])
-			values.emplace(name, layer->to_string());
-	}
-	for (const auto& [name, layers] : _pending) {
-		if (auto text = layers.find(source); text != layers.end())
-			values.emplace(name, text->second);
-	}
-	return { values.begin(), values.end() };
-}
-
-void EngineSettings::set_store(SettingScope scope, std::unique_ptr<ISettingsStore> store) {
-	_stores[std::to_underlying(scope)] = std::move(store);
-	_loaded[std::to_underlying(scope)] = false;
-}
-
-void EngineSettings::load_user_settings(SettingScope scope) {
-	ISettingsStore* store = _stores[std::to_underlying(scope)].get();
-	if (!store)
-		return;
-
-	auto values = store->load();
-	if (!values) {
-		std::println(std::cerr, "Couldn't load user settings: {}", values.error());
-		return;
-	}
-
-	const SettingSource source = _get_source_for_scope(scope);
-	for (const auto& [name, text] : *values) {
-		if (auto applied = set_setting_from_string(name, text, source); !applied)
-			std::println(std::cerr, "Ignoring {} value for '{}': {}", get_source_name(source), name, applied.error());
-	}
-	_loaded[std::to_underlying(scope)] = true;
-}
-
-void EngineSettings::save_user_settings() {
-	for (SettingScope scope : { SettingScope::Machine, SettingScope::Roaming }) {
-		ISettingsStore* store = _stores[std::to_underlying(scope)].get();
-		if (!store || !_loaded[std::to_underlying(scope)])
-			continue;
-
-		const auto values = _get_layer_values(_get_source_for_scope(scope));
-		if (auto saved = store->save(values); !saved)
-			std::println(std::cerr, "Couldn't save user settings: {}", saved.error());
-	}
-}
-
-void EngineSettings::clear_stores() {
-	for (auto& store : _stores)
-		store.reset();
-	_loaded = {};
-}
-
-void EngineSettings::mark_startup_complete() {
-	_startup_complete = true;
 }
 
 std::size_t EngineSettings::connect_changed(std::string_view name, ChangedCallback callback) {
