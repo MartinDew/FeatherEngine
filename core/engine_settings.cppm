@@ -52,7 +52,7 @@ private:
 
 	static std::expected<void, std::string> _validate(const SettingInfo& info, const Variant& value);
 	// Takes the lock itself and runs callbacks after releasing it, so a callback may read settings.
-	std::expected<void, std::string> _apply_value(std::string_view name, const Variant& value);
+	std::expected<void, std::string> _write_setting(std::string_view name, const Variant& value);
 	// Runs the class's own static _register_settings, if it declares one; inherited ones are skipped.
 	static void _register_class_settings(std::string_view class_name);
 
