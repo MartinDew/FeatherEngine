@@ -90,7 +90,7 @@ public:
 // Typed name of a registered setting.
 template <VariantCompatible T>
 class Setting {
-	std::string_view _name;
+	const std::string_view _name;
 
 public:
 	constexpr explicit Setting(std::string_view name) : _name(name) {}
