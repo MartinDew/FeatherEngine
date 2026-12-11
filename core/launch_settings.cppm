@@ -19,7 +19,9 @@ public:
 	enum class ParseResult {
 		Ok,
 		ExitSuccess,
-		ExitFailure
+		ExitFailure,
+		// --list-settings was given; the caller prints once it has loaded every settings layer.
+		ListSettings
 	};
 
 	LaunchSettings();
@@ -29,6 +31,8 @@ public:
 	ParseResult parse(int argc, char* argv[]);
 
 	const Path& get_project_path() const;
+
+	void print_settings() const;
 };
 
 } //namespace feather

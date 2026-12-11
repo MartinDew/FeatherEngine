@@ -105,6 +105,7 @@ bool DefaultEngine::run() {
 	bool keep_running = true;
 
 	// initialization
+	EngineSettings::get()->mark_startup_complete();
 	ResourceLoader::get()->index_project();
 
 	// Project extensions register their settings while indexing, so a --set for anything else is a typo.
@@ -156,6 +157,7 @@ bool DefaultEngine::run() {
 	}
 
 	_rendering_server.stop();
+	EngineSettings::get()->save_user_settings();
 
 	return true;
 }

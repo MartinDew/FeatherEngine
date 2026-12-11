@@ -35,11 +35,16 @@ static std::string get_setting_help(const SettingInfo& info) {
 	return notes.empty() ? text : text + ")";
 }
 
-static void print_settings(const EngineSettings& settings) {
+void LaunchSettings::print_settings() const {
+	const EngineSettings& settings = *EngineSettings::get();
 	for (const std::string& name : settings.get_setting_names()) {
 		const SettingInfo info = *settings.get_setting_info(name);
 		std::println(
-				"{} : {} = {}", name, Variant::get_type_name(info.get_type()), settings.get_setting(name).to_string()
+				"{} : {} = {} [{}]",
+				name,
+				Variant::get_type_name(info.get_type()),
+				settings.get_setting(name).to_string(),
+				EngineSettings::get_source_name(settings.get_setting_source(name))
 		);
 		std::println("    {}", get_setting_help(info));
 	}
@@ -141,7 +146,7 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 	for (const auto& [name, flag] : flags) {
 		if (!*flag)
 			continue;
-		if (auto applied = settings.set_setting_from_string(name, flag->Get()); !applied) {
+		if (auto applied = settings.set_setting_from_string(name, flag->Get(), SettingSource::CommandLine); !applied) {
 			std::println(std::cerr, "error: {}", applied.error());
 			return ParseResult::ExitFailure;
 		}
@@ -154,17 +159,18 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 			return ParseResult::ExitFailure;
 		}
 		const std::string_view text(entry);
-		if (auto applied = settings.set_setting_from_string(text.substr(0, equals), text.substr(equals + 1)); !applied)
+		if (auto applied = settings.set_setting_from_string(
+					text.substr(0, equals), text.substr(equals + 1), SettingSource::CommandLine
+			);
+			!applied)
 		{
 			std::println(std::cerr, "error: {}", applied.error());
 			return ParseResult::ExitFailure;
 		}
 	}
 
-	if (list_settings) {
-		print_settings(settings);
-		return ParseResult::ExitSuccess;
-	}
+	if (list_settings)
+		return ParseResult::ListSettings;
 
 	return ParseResult::Ok;
 }
