@@ -120,31 +120,13 @@ SettingSource EngineSettings::_get_current_source(const Entry& entry) {
 	std::unreachable();
 }
 
-SettingSource EngineSettings::_get_source_for_scope(SettingScope scope) {
-	return scope == SettingScope::Machine ? SettingSource::UserMachine : SettingSource::UserRoaming;
-}
-
 std::expected<void, std::string> EngineSettings::_check_source(const SettingInfo& info, SettingSource source) {
 	if (source == SettingSource::Default)
 		return std::unexpected("The default value can't be changed");
 
-	const bool is_user = source == SettingSource::UserMachine || source == SettingSource::UserRoaming;
-	if (is_user && (!info.user_scope || _get_source_for_scope(*info.user_scope) != source)) {
-		return std::unexpected(
-				std::format("Setting '{}' can't be set in the {} layer", info.name, get_source_name(source))
-		);
-	}
+	if (source == SettingSource::User && !info.user_scope)
+		return std::unexpected(std::format("Setting '{}' can't be set by the player", info.name));
 	return {};
-}
-
-std::expected<SettingSource, std::string> EngineSettings::_get_user_source(std::string_view name) const {
-	std::shared_lock lock(_mutex);
-	auto it = _settings.find(name);
-	if (it == _settings.end())
-		return std::unexpected(std::format("No setting named '{}'", name));
-	if (!it->second.info.user_scope)
-		return std::unexpected(std::format("Setting '{}' can't be set by the player", name));
-	return _get_source_for_scope(*it->second.info.user_scope);
 }
 
 std::expected<void, std::string>
@@ -188,7 +170,7 @@ void EngineSettings::register_setting(SettingInfo info) {
 	fassert(!info.default_value.is_nil(), std::format("Setting '{}' needs a default value", info.name));
 
 	const std::string name = info.name;
-	std::map<SettingSource, std::string> pending;
+	std::array<std::optional<std::string>, source_count> pending;
 	{
 		std::unique_lock lock(_mutex);
 		fassert(!_settings.contains(name), std::format("Setting '{}' is already registered", name));
@@ -203,8 +185,11 @@ void EngineSettings::register_setting(SettingInfo info) {
 		_settings.emplace(name, std::move(entry));
 	}
 
-	for (const auto& [source, text] : pending) {
-		if (auto applied = set_setting_from_string(name, text, source); !applied)
+	for (std::size_t i = 0; i < source_count; ++i) {
+		if (!pending[i])
+			continue;
+		const auto source = static_cast<SettingSource>(i);
+		if (auto applied = set_setting_from_string(name, *pending[i], source); !applied)
 			std::println(
 					std::cerr, "Ignoring {} override for '{}': {}", get_source_name(source), name, applied.error()
 			);
@@ -265,7 +250,7 @@ EngineSettings::set_setting_from_string(std::string_view name, std::string_view 
 		std::unique_lock lock(_mutex);
 		auto it = _settings.find(name);
 		if (it == _settings.end()) {
-			_pending[std::string(name)].insert_or_assign(source, std::string(text));
+			_pending[std::string(name)][std::to_underlying(source)] = std::string(text);
 			return {};
 		}
 		type = it->second.info.get_type();
@@ -277,29 +262,15 @@ EngineSettings::set_setting_from_string(std::string_view name, std::string_view 
 	return _write_setting(name, *value, source);
 }
 
-std::expected<void, std::string> EngineSettings::set_user_setting(std::string_view name, const Variant& value) {
-	auto source = _get_user_source(name);
-	if (!source)
-		return std::unexpected(source.error());
-	return _write_setting(name, value, *source);
-}
-
 std::expected<void, std::string> EngineSettings::clear_setting(std::string_view name, SettingSource source) {
 	return _write_setting(name, std::nullopt, source);
-}
-
-std::expected<void, std::string> EngineSettings::clear_user_setting(std::string_view name) {
-	auto source = _get_user_source(name);
-	if (!source)
-		return std::unexpected(source.error());
-	return _write_setting(name, std::nullopt, *source);
 }
 
 std::vector<std::string> EngineSettings::get_unconsumed_overrides() const {
 	std::shared_lock lock(_mutex);
 	std::vector<std::string> names;
 	for (const auto& [name, layers] : _pending) {
-		if (layers.contains(SettingSource::CommandLine))
+		if (layers[std::to_underlying(SettingSource::CommandLine)])
 			names.push_back(name);
 	}
 	return names;

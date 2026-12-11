@@ -14,8 +14,7 @@ export namespace feather {
 enum class SettingSource {
 	Default,
 	Project,
-	UserRoaming,
-	UserMachine,
+	User,
 	CommandLine
 };
 
@@ -38,7 +37,7 @@ struct SettingInfo {
 	std::function<std::vector<std::string>()> get_allowed_values {};
 	// Read once at startup; changing it later has no effect until the engine restarts.
 	bool restart_required = true;
-	// The user layer the player may set it in; empty means only the engine and command line can.
+	// Set when the player may change it, saying whether their value stays on this machine or may roam.
 	std::optional<SettingScope> user_scope {};
 
 	std::string_view get_category() const;
@@ -66,7 +65,7 @@ private:
 	mutable std::shared_mutex _mutex;
 	std::map<std::string, Entry, std::less<>> _settings;
 	// Text set before its setting registered, e.g. --set for a project extension loaded later.
-	std::map<std::string, std::map<SettingSource, std::string>, std::less<>> _pending;
+	std::map<std::string, std::array<std::optional<std::string>, source_count>, std::less<>> _pending;
 	std::size_t _next_callback_id = 1;
 	Delegate<std::string_view>::id_t _class_hook = 0;
 
@@ -76,8 +75,6 @@ private:
 		return *entry.layers[std::to_underlying(_get_current_source(entry))];
 	}
 	static std::expected<void, std::string> _check_source(const SettingInfo& info, SettingSource source);
-	static SettingSource _get_source_for_scope(SettingScope scope);
-	std::expected<SettingSource, std::string> _get_user_source(std::string_view name) const;
 	// Sets or, given nullopt, clears a layer. Takes the lock itself and runs callbacks after releasing it.
 	std::expected<void, std::string>
 	_write_setting(std::string_view name, const std::optional<Variant>& value, SettingSource source);
@@ -112,10 +109,8 @@ public:
 			return "default";
 		case SettingSource::Project:
 			return "project";
-		case SettingSource::UserRoaming:
-			return "user_roaming";
-		case SettingSource::UserMachine:
-			return "user_machine";
+		case SettingSource::User:
+			return "user";
 		case SettingSource::CommandLine:
 			return "command_line";
 		}
@@ -126,12 +121,9 @@ public:
 	// An unregistered name is kept and applied when a setting of that name registers.
 	std::expected<void, std::string>
 	set_setting_from_string(std::string_view name, std::string_view text, SettingSource source);
-	// Writes the layer matching the setting's user_scope; fails for command line only settings.
-	std::expected<void, std::string> set_user_setting(std::string_view name, const Variant& value);
 
 	// Drops a layer so a lower one shows through. The Default layer can't be cleared.
 	std::expected<void, std::string> clear_setting(std::string_view name, SettingSource source);
-	std::expected<void, std::string> clear_user_setting(std::string_view name);
 
 	// Command line overrides that never matched a setting.
 	std::vector<std::string> get_unconsumed_overrides() const;
@@ -152,9 +144,9 @@ public:
 	constexpr std::string_view get_name() const { return _name; }
 	T get() const { return EngineSettings::get()->get_setting_value<T>(_name); }
 	SettingSource get_source() const { return EngineSettings::get()->get_setting_source(_name); }
-	// The player's value, in the layer the setting's user_scope names.
+	// The player's value; fails for a setting without a user_scope.
 	std::expected<void, std::string> set(T value) const {
-		return EngineSettings::get()->set_user_setting(_name, Variant(std::move(value)));
+		return EngineSettings::get()->set_setting(_name, Variant(std::move(value)), SettingSource::User);
 	}
 	std::expected<void, std::string> set(T value, SettingSource source) const {
 		return EngineSettings::get()->set_setting(_name, Variant(std::move(value)), source);
