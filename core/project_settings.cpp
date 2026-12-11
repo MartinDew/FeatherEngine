@@ -10,7 +10,7 @@ namespace feather {
 
 FSINGLETON_INSTANCE(ProjectSettings);
 
-ProjectSettings::ProjectSettings() : _project_path(FileSystem::current_path()) {
+ProjectSettings::ProjectSettings() : _project_path(FileSystem::get_current_path()) {
 	FSINGLETON_CONSTRUCT_INSTANCE()
 }
 

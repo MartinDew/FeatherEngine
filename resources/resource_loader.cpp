@@ -40,9 +40,10 @@ static std::string strip_extension(const Path& path) {
 
 std::shared_ptr<Resource> ResourceLoader::load(const Path& path) {
 	auto extension = strip_extension(path);
-	auto localized = Filesystem::get()->localize_path(path);
+	auto localized = FileSystem::get()->localize_path(path);
+	auto key = FileSystem::get()->globalize_path(localized).string();
 
-	auto it = get()->_path_cache.find(path.string());
+	auto it = get()->_path_cache.find(key);
 	if (it != get()->_path_cache.end()) {
 		auto res = it->second;
 		if (!res->is_loaded()) {
@@ -68,7 +69,7 @@ std::shared_ptr<Resource> ResourceLoader::load(const Path& path) {
 				return nullptr;
 			res->_rid = generate_rid();
 			get()->_cache[res->_rid] = res;
-			get()->_path_cache[path.string()] = res;
+			get()->_path_cache[key] = res;
 			loader->load(res, localized);
 			return res;
 		}
@@ -91,19 +92,20 @@ void ResourceLoader::remove_resource_format_loader(std::shared_ptr<ResourceForma
 }
 
 void ResourceLoader::index_project() {
-	auto project_path = ProjectSettings::get()->get_project_path();
-	if (project_path.empty() || !std::filesystem::exists(project_path))
+	auto& fs = *FileSystem::get();
+	const Path project_root("res://");
+	if (!fs.is_directory(project_root))
 		return;
 
 	auto& self = *get();
 	size_t count = 0;
 
-	for (const auto& entry : std::filesystem::recursive_directory_iterator(project_path)) {
-		if (!entry.is_regular_file())
+	for (const Path& path : fs.list_directory(project_root, true)) {
+		if (!fs.is_file(path))
 			continue;
 
-		Path path = entry.path();
-		if (self._path_cache.contains(path.string()))
+		auto key = fs.globalize_path(path).string();
+		if (self._path_cache.contains(key))
 			continue;
 
 		auto extension = strip_extension(path);
@@ -118,7 +120,7 @@ void ResourceLoader::index_project() {
 
 			res->_rid = generate_rid();
 			self._cache[res->_rid] = res;
-			self._path_cache[path.string()] = res;
+			self._path_cache[key] = res;
 			++count;
 
 			if (loader->requires_immediate_load()) {
