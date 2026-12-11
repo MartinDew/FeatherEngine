@@ -31,7 +31,7 @@ target("feather")
     end)
     -- Linked here, not in the modules: one copy of their process-global state.
     add_packages("flecs", "assimp", "sdl3")
-    if is_config("module_kind", "shared") then
+    if not has_config("static_modules") then
         add_files(path.join(os.projectdir(), "framework", "alloc_overrides.cpp"))
     end
     add_rules("feather.deploy_shaders", "feather.deploy_shared_deps")

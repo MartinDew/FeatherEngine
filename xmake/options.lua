@@ -8,9 +8,24 @@ option("static_cpp")
     set_description("Link the C++ standard library statically")
 option_end()
 
+option("link_mode")
+    set_default("static")
+    set_values("static", "shared")
+    set_description("Default linking for modules and dependencies (sets the static_modules and static_deps defaults)")
+option_end()
+
+option("static_modules")
+    add_deps("link_mode")
+    after_check("feather_link_option")
+    set_description("Link the feather modules into the executable; off builds them as shared libraries")
+option_end()
+
+-- Consumers read this as has_config("static_deps") and has_config("static_modules"): shared
+-- modules force shared dependencies, and a command-line value cannot be overridden after the fact.
 option("static_deps")
-    set_default(true)
-    set_description("Build all third-party dependencies as static libraries")
+    add_deps("link_mode")
+    after_check("feather_link_option")
+    set_description("Build all third-party dependencies as static libraries (always off without static_modules)")
 option_end()
 
 option("production")
@@ -38,8 +53,3 @@ option("double_precision")
     set_description("Use double precision for real_t and the default vector/quaternion types (FEATHER_DOUBLE_PRECISION)")
 option_end()
 
-option("module_kind")
-    set_default("static")
-    set_values("static", "shared")
-    set_description("Build the feather modules into the executable (static) or as shared libraries (shared)")
-option_end()

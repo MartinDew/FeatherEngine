@@ -9,13 +9,14 @@ if is_mode("debug") then
     add_requireconfs("*", {debug = true})
 end
 
--- Forced shared regardless of static_deps on windows/mingw (no -rdynamic there) and with shared
--- modules: a static flecs would duplicate ecs_os_api per binary.
--- local FEATHER_FORCE_SHARED_DEPS = is_plat("windows", "mingw") or is_config("module_kind", "shared")
+-- Shared modules force shared deps: a static flecs would duplicate ecs_os_api per binary.
+local FEATHER_STATIC_DEPS = has_config("static_deps") and has_config("static_modules")
+-- Forced shared regardless of static_deps on windows/mingw (no -rdynamic there).
+-- local FEATHER_FORCE_SHARED_DEPS = is_plat("windows", "mingw")
 add_requires("flecs 4.2.0", {
     system = false,
     alias  = "flecs",
-    configs = {shared = not has_config("static_deps")},
+    configs = {shared = not FEATHER_STATIC_DEPS},
 })
 
 -- Local package (packages/assimp.lua) builds assimp's bundled minizip instead of
@@ -24,7 +25,7 @@ add_requires("assimp 6.0.5", {
     system = false,
     alias  = "assimp",
     configs = {
-        shared    = not has_config("static_deps"),
+        shared    = not FEATHER_STATIC_DEPS,
         no_export = true,
         debug     = false, -- assimp's CMakeLists has a PDB bug in debug
     },
@@ -34,7 +35,7 @@ add_requires("assimp 6.0.5", {
 -- through it while staying plain structs the engine reflects.
 add_requires("rtm v2.3.1", {system = false, alias = "rtm"})
 -- SDL3 owns process-global state too; same reasoning as flecs above.
-add_requires("libsdl3 3.4.x", {system = false, alias = "sdl3", configs = {shared = FEATHER_FORCE_SHARED_DEPS or not has_config("static_deps")}})
+add_requires("libsdl3 3.4.x", {system = false, alias = "sdl3", configs = {shared = FEATHER_FORCE_SHARED_DEPS or not FEATHER_STATIC_DEPS}})
 
 -- Only requested with the vex_renderer module (enable_vex_renderer, off on Apple).
 if has_config("enable_vex_renderer") and not is_plat("macosx") then
