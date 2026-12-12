@@ -55,7 +55,7 @@ public:
 
 	[[nodiscard]] static Path get_home();
 	[[nodiscard]] static Path get_pref(std::string_view app_name = "Feather");
-	[[nodiscard]] static Path get_current_path() { return std::filesystem::current_path(); };
+	[[nodiscard]] static Path get_current_path();
 };
 
 } //namespace feather
