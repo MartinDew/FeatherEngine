@@ -224,10 +224,6 @@ std::vector<Path> FileSystem::list_directory(const Path& path, bool recursive) c
 	return result;
 }
 
-Path FileSystem::get_current_path() {
-	return std::filesystem::current_path();
-}
-
 Path FileSystem::get_home() {
 #if defined(_WIN32) || defined(_WIN64)
 	char home[MAX_PATH];
