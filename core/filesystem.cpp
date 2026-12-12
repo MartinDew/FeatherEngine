@@ -146,7 +146,8 @@ bool FileSystem::remove(const Path& path) const {
 bool FileSystem::copy(const Path& from, const Path& to, bool overwrite) const {
 	std::error_code ec;
 	auto options = std::filesystem::copy_options::recursive;
-	options |= overwrite ? std::filesystem::copy_options::overwrite_existing : std::filesystem::copy_options::skip_existing;
+	options |= overwrite ? std::filesystem::copy_options::overwrite_existing
+						 : std::filesystem::copy_options::skip_existing;
 	std::filesystem::copy(localize_path(from), localize_path(to), options, ec);
 	return !ec;
 }
