@@ -29,7 +29,9 @@ public:
 	[[method]] [[nodiscard]] bool is_file(const Path& path) const;
 	[[method]] [[nodiscard]] bool is_directory(const Path& path) const;
 
-	std::optional<std::vector<Byte>> read_bytes(const Path& path) const;
+	[[method]]
+	std::optional<ByteArray> read_bytes(const Path& path) const;
+	[[method]]
 	std::optional<std::string> read_text(const Path& path) const;
 
 	bool write_bytes(const Path& path, std::span<const Byte> data) const;
@@ -39,8 +41,11 @@ public:
 	[[method]]
 	bool write_text(const Path& path, std::string_view text) const;
 
+	[[method]]
 	std::optional<size_t> file_size(const Path& path) const;
-	std::optional<std::filesystem::file_time_type> last_write_time(const Path& path) const;
+	// Seconds since the Unix epoch.
+	[[method]]
+	std::optional<std::int64_t> last_write_time(const Path& path) const;
 
 	[[method]]
 	bool create_directories(const Path& path) const;

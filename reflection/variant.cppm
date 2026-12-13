@@ -239,6 +239,13 @@ public:
 	// String literal constructor
 	inline Variant(const char* str) : _data(std::string(str)), _type(VariantType::STRING) {}
 
+	// An empty optional is NIL.
+	template <VariantCompatible T>
+	Variant(std::optional<T> value) : Variant() {
+		if (value)
+			*this = Variant(std::move(*value));
+	}
+
 	// Generic constructor with concept constraint
 	template <VariantCompatible T>
 		requires(!std::is_base_of_v<Reflected, T> && !std::is_same_v<T, Variant>)
@@ -524,7 +531,8 @@ struct VariantParam {
 };
 
 template <class R, class... A>
-concept VariantBindable = VariantCompatible<std::decay_t<R>> && (VariantCompatible<std::decay_t<A>> && ...);
+concept VariantBindable =
+		(std::is_void_v<R> || std::is_constructible_v<Variant, R>) && (VariantCompatible<std::decay_t<A>> && ...);
 
 // Calls `function` with `params` converted to A..., and wraps its result.
 template <class R, class... A, class F>

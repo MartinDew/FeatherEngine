@@ -82,7 +82,7 @@ bool FileSystem::is_directory(const Path& path) const {
 	return std::filesystem::is_directory(localize_path(path), ec);
 }
 
-std::optional<std::vector<std::byte>> FileSystem::read_bytes(const Path& path) const {
+std::optional<ByteArray> FileSystem::read_bytes(const Path& path) const {
 	std::ifstream file(localize_path(path), std::ios::binary | std::ios::ate);
 	if (!file)
 		return std::nullopt;
@@ -92,7 +92,7 @@ std::optional<std::vector<std::byte>> FileSystem::read_bytes(const Path& path) c
 		return std::nullopt;
 	file.seekg(0);
 
-	std::vector<std::byte> data(static_cast<size_t>(size));
+	ByteArray data(static_cast<size_t>(size));
 	if (size > 0 && !file.read(reinterpret_cast<char*>(data.data()), size))
 		return std::nullopt;
 	return data;
@@ -129,12 +129,13 @@ std::optional<std::uintmax_t> FileSystem::file_size(const Path& path) const {
 	return size;
 }
 
-std::optional<std::filesystem::file_time_type> FileSystem::last_write_time(const Path& path) const {
+std::optional<std::int64_t> FileSystem::last_write_time(const Path& path) const {
 	std::error_code ec;
 	auto time = std::filesystem::last_write_time(localize_path(path), ec);
 	if (ec)
 		return std::nullopt;
-	return time;
+	auto system_time = std::chrono::clock_cast<std::chrono::system_clock>(time);
+	return std::chrono::floor<std::chrono::seconds>(system_time).time_since_epoch().count();
 }
 
 bool FileSystem::create_directories(const Path& path) const {
