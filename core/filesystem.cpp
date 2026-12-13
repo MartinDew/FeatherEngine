@@ -25,13 +25,45 @@ FileSystem::FileSystem() {
 namespace {
 
 // Swaps the `scheme` prefix of `path` for `root`, joined by exactly one separator.
-static void replace_scheme(std::string& path, std::string_view scheme, std::string root) {
+void replace_scheme(std::string& path, std::string_view scheme, std::string root) {
 	std::string_view rest = std::string_view(path).substr(scheme.size());
 	while (rest.starts_with('/') || rest.starts_with('\\'))
 		rest.remove_prefix(1);
 	if (!root.empty() && root.back() != '/' && root.back() != '\\')
 		root += '/';
 	path = root + std::string(rest);
+}
+
+// Whether `path` is `root` or below it; both must already be canonical.
+bool is_under(const Path& path, const Path& root) {
+	Path relative = path.lexically_relative(root);
+	return !relative.empty() && *relative.begin() != "..";
+}
+
+// One path component SDL can create as-is: no separators, reserved characters or dot names.
+bool is_folder_name(std::string_view name) {
+	if (name.empty() || name == "." || name == "..")
+		return false;
+	return std::ranges::none_of(name, [](char c) {
+		return static_cast<unsigned char>(c) < 0x20 || std::string_view(R"(/\:*?"<>|)").contains(c);
+	});
+}
+
+std::string checked_folder_name(const std::string& name, std::string_view label, std::string_view fallback) {
+	if (is_folder_name(name))
+		return name;
+	std::println(std::cerr, "{} '{}' is not a valid folder name, using '{}'", label, name, fallback);
+	return std::string(fallback);
+}
+
+// Absolute, with symlinks and `..` resolved as far as the path exists; empty on failure.
+Path resolve(const Path& path) {
+	std::error_code ec;
+	Path absolute = std::filesystem::absolute(path, ec);
+	if (ec)
+		return {};
+	Path resolved = std::filesystem::weakly_canonical(absolute, ec);
+	return ec ? Path() : resolved;
 }
 
 } //namespace
@@ -47,19 +79,8 @@ Path FileSystem::localize_path(const Path& path) const {
 		const char* engine_path = SDL_GetBasePath();
 		replace_scheme(new_path, "engine://", engine_path ? engine_path : std::filesystem::current_path().string());
 	}
-	else if (new_path.starts_with("sys://")) {
-#ifdef _WIN32
-		const char* drive = SDL_getenv("SystemDrive");
-		replace_scheme(new_path, "sys://", std::string(drive ? drive : "C:") + "\\");
-#else
-		replace_scheme(new_path, "sys://", "/");
-#endif
-	}
 	else if (new_path.starts_with("user://")) {
-		replace_scheme(new_path, "user://", get_pref().string());
-	}
-	else if (new_path.starts_with("home://")) {
-		replace_scheme(new_path, "home://", get_home().string());
+		replace_scheme(new_path, "user://", get_user_data_path().string());
 	}
 
 	Path npath(new_path);
@@ -83,7 +104,12 @@ bool FileSystem::is_directory(const Path& path) const {
 }
 
 std::optional<ByteArray> FileSystem::read_bytes(const Path& path) const {
-	std::ifstream file(localize_path(path), std::ios::binary | std::ios::ate);
+	Path localized = localize_path(path);
+	std::error_code ec;
+	if (!std::filesystem::is_regular_file(localized, ec))
+		return std::nullopt;
+
+	std::ifstream file(localized, std::ios::binary | std::ios::ate);
 	if (!file)
 		return std::nullopt;
 
@@ -121,7 +147,7 @@ bool FileSystem::write_text(const Path& path, std::string_view text) const {
 	return write_bytes(path, std::as_bytes(std::span(text)));
 }
 
-std::optional<std::uintmax_t> FileSystem::file_size(const Path& path) const {
+std::optional<uintmax_t> FileSystem::file_size(const Path& path) const {
 	std::error_code ec;
 	auto size = std::filesystem::file_size(localize_path(path), ec);
 	if (ec)
@@ -129,7 +155,7 @@ std::optional<std::uintmax_t> FileSystem::file_size(const Path& path) const {
 	return size;
 }
 
-std::optional<std::int64_t> FileSystem::last_write_time(const Path& path) const {
+std::optional<int64_t> FileSystem::last_write_time(const Path& path) const {
 	std::error_code ec;
 	auto time = std::filesystem::last_write_time(localize_path(path), ec);
 	if (ec)
@@ -146,7 +172,8 @@ bool FileSystem::create_directories(const Path& path) const {
 
 bool FileSystem::remove(const Path& path) const {
 	std::error_code ec;
-	return std::filesystem::remove(localize_path(path), ec);
+	std::filesystem::remove(localize_path(path), ec);
+	return !ec;
 }
 
 bool FileSystem::copy(const Path& from, const Path& to, bool overwrite) const {
@@ -170,48 +197,62 @@ bool FileSystem::remove_all(const Path& path) const {
 	return !ec;
 }
 
-// Whether `path` is `root` or below it, compared component-wise after resolving both.
-static bool is_under(const Path& path, const Path& root) {
-	std::error_code ec;
-	Path resolved_root = std::filesystem::weakly_canonical(root, ec);
-	if (ec || resolved_root.empty())
-		return false;
-	Path resolved = std::filesystem::weakly_canonical(path, ec);
-	if (ec)
-		return false;
+Path FileSystem::get_user_data_path() const {
+	const ProjectSettings& project = *ProjectSettings::get();
+	std::string organization = project.get_organization();
+	std::string application = project.get_application_name();
 
-	Path relative = resolved.lexically_relative(resolved_root);
-	return !relative.empty() && *relative.begin() != "..";
+	std::lock_guard lock(_cache_mutex);
+	if (!_user_root || _user_root->organization != organization || _user_root->application != application) {
+		// TODO: reject organization "feather" with application "editor": that pair is get_editor_data_path().
+		Path path = get_pref(
+				checked_folder_name(organization, "Organization", "feather"),
+				checked_folder_name(application, "Application name", "untitled")
+		);
+		_user_root = UserRoot { std::move(organization), std::move(application), std::move(path) };
+	}
+	return _user_root->path;
+}
+
+Path FileSystem::get_editor_data_path() {
+	return get_pref("feather", "editor");
+}
+
+std::array<FileSystem::SchemeRoot, 3> FileSystem::_get_scheme_roots() const {
+	Path user_root = get_user_data_path();
+	Path project_path = ProjectSettings::get()->get_project_path();
+
+	std::lock_guard lock(_cache_mutex);
+	if (_scheme_roots_key != std::pair(project_path, user_root)) {
+		auto resolve_root = [](const Path& root) { return root.empty() ? Path() : resolve(root); };
+		_scheme_roots = {
+			SchemeRoot { "res://", resolve_root(project_path) },
+			SchemeRoot { "user://", resolve_root(user_root) },
+			SchemeRoot { "engine://", resolve_root(localize_path("engine://")) },
+		};
+		_scheme_roots_key = std::pair(std::move(project_path), std::move(user_root));
+	}
+	return _scheme_roots;
 }
 
 Path FileSystem::globalize_path(const Path& path) const {
-	if (!path.is_absolute())
+	Path resolved = resolve(path);
+	if (resolved.empty())
 		return path;
 
-	// Most specific root first: the project and user directories commonly sit under home.
-	const std::pair<std::string_view, Path> roots[] = {
-		{ "res://", ProjectSettings::get()->get_project_path() },
-		{ "user://", get_pref() },
-		{ "engine://", localize_path("engine://") },
-		{ "home://", get_home() },
-	};
-
-	std::error_code ec;
-	Path resolved = std::filesystem::weakly_canonical(path, ec);
-	if (ec)
-		return path;
-
-	for (const auto& [scheme, root] : roots) {
+	for (const auto& [scheme, root] : _get_scheme_roots()) {
 		if (root.empty() || !is_under(resolved, root))
 			continue;
-		Path relative = resolved.lexically_relative(std::filesystem::weakly_canonical(root, ec));
+		Path relative = resolved.lexically_relative(root);
 		return Path(std::string(scheme) + (relative == "." ? std::string() : relative.generic_string()));
 	}
-	return path;
+	return resolved;
 }
 
 bool FileSystem::is_within_project(const Path& path) const {
-	return is_under(localize_path(path), ProjectSettings::get()->get_project_path());
+	Path resolved = resolve(localize_path(path));
+	Path root = resolve(ProjectSettings::get()->get_project_path());
+	return !resolved.empty() && !root.empty() && is_under(resolved, root);
 }
 
 std::vector<Path> FileSystem::list_directory(const Path& path, bool recursive) const {
@@ -243,9 +284,8 @@ Path FileSystem::get_home() {
 	return home ? Path(reinterpret_cast<const char8_t*>(home)) : get_current_path();
 }
 
-// SDL creates the per-user directory on demand; an empty Path means the platform has none.
-Path FileSystem::get_pref(std::string_view app_name) {
-	char* pref = SDL_GetPrefPath("feather", std::string(app_name).c_str());
+Path FileSystem::get_pref(std::string_view organization, std::string_view application) {
+	char* pref = SDL_GetPrefPath(std::string(organization).c_str(), std::string(application).c_str());
 	if (!pref)
 		return {};
 	Path result(pref);
