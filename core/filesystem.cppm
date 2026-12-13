@@ -42,10 +42,10 @@ public:
 	bool write_text(const Path& path, std::string_view text) const;
 
 	[[method]]
-	std::optional<std::uintmax_t> file_size(const Path& path) const;
+	std::optional<uint64_t> file_size(const Path& path) const;
 	// Seconds since the Unix epoch.
 	[[method]]
-	std::optional<std::int64_t> last_write_time(const Path& path) const;
+	std::optional<int64_t> last_write_time(const Path& path) const;
 
 	[[method]]
 	bool create_directories(const Path& path) const;
