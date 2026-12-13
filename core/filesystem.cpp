@@ -79,19 +79,8 @@ Path FileSystem::localize_path(const Path& path) const {
 		const char* engine_path = SDL_GetBasePath();
 		replace_scheme(new_path, "engine://", engine_path ? engine_path : std::filesystem::current_path().string());
 	}
-	else if (new_path.starts_with("sys://")) {
-#ifdef _WIN32
-		const char* drive = SDL_getenv("SystemDrive");
-		replace_scheme(new_path, "sys://", std::string(drive ? drive : "C:") + "\\");
-#else
-		replace_scheme(new_path, "sys://", "/");
-#endif
-	}
 	else if (new_path.starts_with("user://")) {
 		replace_scheme(new_path, "user://", get_user_data_path().string());
-	}
-	else if (new_path.starts_with("home://")) {
-		replace_scheme(new_path, "home://", get_home().string());
 	}
 
 	Path npath(new_path);
@@ -229,7 +218,7 @@ Path FileSystem::get_editor_data_path() {
 	return get_pref("feather", "editor");
 }
 
-std::array<FileSystem::SchemeRoot, 4> FileSystem::_get_scheme_roots() const {
+std::array<FileSystem::SchemeRoot, 3> FileSystem::_get_scheme_roots() const {
 	Path user_root = get_user_data_path();
 	Path project_path = ProjectSettings::get()->get_project_path();
 
@@ -240,7 +229,6 @@ std::array<FileSystem::SchemeRoot, 4> FileSystem::_get_scheme_roots() const {
 			SchemeRoot { "res://", resolve_root(project_path) },
 			SchemeRoot { "user://", resolve_root(user_root) },
 			SchemeRoot { "engine://", resolve_root(localize_path("engine://")) },
-			SchemeRoot { "home://", resolve_root(get_home()) },
 		};
 		_scheme_roots_key = std::pair(std::move(project_path), std::move(user_root));
 	}
@@ -258,7 +246,7 @@ Path FileSystem::globalize_path(const Path& path) const {
 		Path relative = resolved.lexically_relative(root);
 		return Path(std::string(scheme) + (relative == "." ? std::string() : relative.generic_string()));
 	}
-	return path;
+	return resolved;
 }
 
 bool FileSystem::is_within_project(const Path& path) const {

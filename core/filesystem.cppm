@@ -15,7 +15,7 @@ import feather.reflection;
 
 export namespace feather {
 
-// All disk access goes through here. Paths may start with a scheme (res://, engine://, sys://, home://, user://),
+// All disk access goes through here. Paths may start with a scheme (res://, user://, engine://),
 // which localize_path swaps for the real directory; every disk operation localizes first.
 class FEATHER_CORE_API FileSystem final : public Reflected {
 	FCLASS(singleton);
@@ -59,8 +59,8 @@ public:
 	[[method]]
 	bool remove_all(const Path& path) const;
 
-	// Inverse of localize_path: a path (relative ones against the working directory) under a scheme root becomes
-	// `scheme://rest`, anything else is returned unchanged. Two spellings of one file under a root globalize alike.
+	// Inverse of localize_path: `scheme://rest` under a scheme root, else the resolved absolute path (unchanged if it
+	// can't be resolved). Every spelling of one file globalizes to the same string, so it works as a cache key.
 	Path globalize_path(const Path& path) const;
 	// True when `path` resolves (symlinks and `..` included) to somewhere inside the project directory.
 	bool is_within_project(const Path& path) const;
@@ -90,15 +90,15 @@ private:
 		Path path;
 	};
 
-	// Canonical roots, most specific first: the project and user directories commonly sit under home.
+	// Canonical roots, most specific first: a project can sit inside the engine directory.
 	// Rebuilt only when the project path or the user directory changes.
-	mutable std::array<SchemeRoot, 4> _scheme_roots;
+	mutable std::array<SchemeRoot, 3> _scheme_roots;
 	mutable std::optional<std::pair<Path, Path>> _scheme_roots_key;
 	// SDL_GetPrefPath creates the directory on every call, so it is asked again only when a name changes.
 	mutable std::optional<UserRoot> _user_root;
 	mutable std::mutex _cache_mutex;
 
-	std::array<SchemeRoot, 4> _get_scheme_roots() const;
+	std::array<SchemeRoot, 3> _get_scheme_roots() const;
 };
 
 } //namespace feather
