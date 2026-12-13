@@ -215,6 +215,7 @@ Path FileSystem::get_user_data_path() const {
 
 	std::lock_guard lock(_cache_mutex);
 	if (!_user_root || _user_root->organization != organization || _user_root->application != application) {
+		// TODO: reject organization "feather" with application "editor": that pair is get_editor_data_path().
 		Path path = get_pref(
 				checked_folder_name(organization, "Organization", "feather"),
 				checked_folder_name(application, "Application name", "untitled")
