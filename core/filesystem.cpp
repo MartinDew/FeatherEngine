@@ -22,6 +22,8 @@ FileSystem::FileSystem() {
 	FSINGLETON_CONSTRUCT_INSTANCE()
 }
 
+namespace {
+
 // Swaps the `scheme` prefix of `path` for `root`, joined by exactly one separator.
 static void replace_scheme(std::string& path, std::string_view scheme, std::string root) {
 	std::string_view rest = std::string_view(path).substr(scheme.size());
@@ -31,6 +33,8 @@ static void replace_scheme(std::string& path, std::string_view scheme, std::stri
 		root += '/';
 	path = root + std::string(rest);
 }
+
+} //namespace
 
 Path FileSystem::localize_path(const Path& path) const {
 	std::string new_path = path.string();
