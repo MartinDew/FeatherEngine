@@ -14,6 +14,10 @@ bool Callable::is_valid() const {
 	return _function != nullptr;
 }
 
+bool Callable::operator==(const Callable& other) const {
+	return _function == other._function && _param_amount == other._param_amount;
+}
+
 Variant Callable::call(std::span<Variant> params) const {
 	if (!is_valid()) {
 		std::println(std::cout, "Attempting to call an invalid Callable");

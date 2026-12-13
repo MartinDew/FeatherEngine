@@ -32,10 +32,11 @@ public:
 	template <class... TArgs>
 	Variant call(TArgs&&... args) const;
 
-	// Out of line: instantiating code on the function type here makes GCC fail importers with "recursive lazy load".
+	// Both defined out of line: comparing the function here instantiates std::span<Variant> while Variant is
+	// incomplete, which GCC modules and MSVC's STL reject.
 	bool is_valid() const;
 	// Equal when one is a copy of the other, or both are invalid.
-	bool operator==(const Callable& other) const = default;
+	bool operator==(const Callable& other) const;
 };
 
 } // namespace feather
