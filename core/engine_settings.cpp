@@ -112,8 +112,27 @@ std::expected<void, std::string> EngineSettings::_validate(const SettingInfo& in
 	);
 }
 
-std::expected<void, std::string> EngineSettings::_write_setting(std::string_view name, const Variant& value) {
+SettingSource EngineSettings::_get_current_source(const Entry& entry) {
+	for (std::size_t i = source_count; i-- > 0;) {
+		if (entry.layers[i])
+			return static_cast<SettingSource>(i);
+	}
+	std::unreachable();
+}
+
+std::expected<void, std::string> EngineSettings::_check_source(const SettingInfo& info, SettingSource source) {
+	if (source == SettingSource::Default)
+		return std::unexpected("The default value can't be changed");
+
+	if (source == SettingSource::User && !info.user_scope)
+		return std::unexpected(std::format("Setting '{}' can't be set by the player", info.name));
+	return {};
+}
+
+std::expected<void, std::string>
+EngineSettings::_write_setting(std::string_view name, const std::optional<Variant>& value, SettingSource source) {
 	std::vector<ChangedCallback> to_notify;
+	Variant new_value;
 	{
 		std::unique_lock lock(_mutex);
 		auto it = _settings.find(name);
@@ -121,19 +140,29 @@ std::expected<void, std::string> EngineSettings::_write_setting(std::string_view
 			return std::unexpected(std::format("No setting named '{}'", name));
 
 		Entry& entry = it->second;
-		if (auto valid = _validate(entry.info, value); !valid)
-			return valid;
+		if (auto allowed = _check_source(entry.info, source); !allowed)
+			return allowed;
+		if (value) {
+			if (auto valid = _validate(entry.info, *value); !valid)
+				return valid;
+		}
 
-		if (entry.value == value)
+		std::optional<Variant>& layer = entry.layers[std::to_underlying(source)];
+		if (layer == value)
 			return {};
 
-		entry.value = value;
+		const Variant old_value = _get_current_value(entry);
+		layer = value;
+		new_value = _get_current_value(entry);
+		if (old_value == new_value)
+			return {};
+
 		for (const auto& [id, callback] : entry.callbacks)
 			to_notify.push_back(callback);
 	}
 
 	for (const ChangedCallback& callback : to_notify)
-		callback(value);
+		callback(new_value);
 	return {};
 }
 
@@ -141,7 +170,7 @@ void EngineSettings::register_setting(SettingInfo info) {
 	fassert(!info.default_value.is_nil(), std::format("Setting '{}' needs a default value", info.name));
 
 	const std::string name = info.name;
-	std::optional<std::string> pending;
+	std::array<std::optional<std::string>, source_count> pending;
 	{
 		std::unique_lock lock(_mutex);
 		fassert(!_settings.contains(name), std::format("Setting '{}' is already registered", name));
@@ -151,13 +180,19 @@ void EngineSettings::register_setting(SettingInfo info) {
 			_pending.erase(it);
 		}
 
-		Variant value = info.default_value;
-		_settings.emplace(name, Entry { std::move(info), std::move(value), {} });
+		Entry entry { std::move(info), {}, {} };
+		entry.layers[std::to_underlying(SettingSource::Default)] = entry.info.default_value;
+		_settings.emplace(name, std::move(entry));
 	}
 
-	if (pending) {
-		if (auto applied = set_setting_from_string(name, *pending); !applied)
-			std::println(std::cerr, "Ignoring override for '{}': {}", name, applied.error());
+	for (std::size_t i = 0; i < source_count; ++i) {
+		if (!pending[i])
+			continue;
+		const auto source = static_cast<SettingSource>(i);
+		if (auto applied = set_setting_from_string(name, *pending[i], source); !applied)
+			std::println(
+					std::cerr, "Ignoring {} override for '{}': {}", get_source_name(source), name, applied.error()
+			);
 	}
 }
 
@@ -193,20 +228,29 @@ Variant EngineSettings::get_setting(std::string_view name) const {
 	std::shared_lock lock(_mutex);
 	auto it = _settings.find(name);
 	fassert(it != _settings.end(), std::format("No setting named '{}'", name));
-	return it->second.value;
+	return _get_current_value(it->second);
 }
 
-std::expected<void, std::string> EngineSettings::set_setting(std::string_view name, const Variant& value) {
-	return _write_setting(name, value);
+SettingSource EngineSettings::get_setting_source(std::string_view name) const {
+	std::shared_lock lock(_mutex);
+	auto it = _settings.find(name);
+	fassert(it != _settings.end(), std::format("No setting named '{}'", name));
+	return _get_current_source(it->second);
 }
 
-std::expected<void, std::string> EngineSettings::set_setting_from_string(std::string_view name, std::string_view text) {
+std::expected<void, std::string>
+EngineSettings::set_setting(std::string_view name, const Variant& value, SettingSource source) {
+	return _write_setting(name, value, source);
+}
+
+std::expected<void, std::string>
+EngineSettings::set_setting_from_string(std::string_view name, std::string_view text, SettingSource source) {
 	VariantType type;
 	{
 		std::unique_lock lock(_mutex);
 		auto it = _settings.find(name);
 		if (it == _settings.end()) {
-			_pending.insert_or_assign(std::string(name), std::string(text));
+			_pending[std::string(name)][std::to_underlying(source)] = std::string(text);
 			return {};
 		}
 		type = it->second.info.get_type();
@@ -215,14 +259,20 @@ std::expected<void, std::string> EngineSettings::set_setting_from_string(std::st
 	auto value = _setting_string_to_variant(type, text);
 	if (!value)
 		return std::unexpected(std::format("Setting '{}': {}", name, value.error()));
-	return _write_setting(name, *value);
+	return _write_setting(name, *value, source);
+}
+
+std::expected<void, std::string> EngineSettings::clear_setting(std::string_view name, SettingSource source) {
+	return _write_setting(name, std::nullopt, source);
 }
 
 std::vector<std::string> EngineSettings::get_unconsumed_overrides() const {
 	std::shared_lock lock(_mutex);
 	std::vector<std::string> names;
-	for (const auto& [name, text] : _pending)
-		names.push_back(name);
+	for (const auto& [name, layers] : _pending) {
+		if (layers[std::to_underlying(SettingSource::CommandLine)])
+			names.push_back(name);
+	}
 	return names;
 }
 
