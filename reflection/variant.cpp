@@ -262,6 +262,8 @@ std::string_view Variant::get_type_name(VariantType type) {
 		return "Object";
 	case VariantType::VALUE:
 		return "Value";
+	case VariantType::CALLABLE:
+		return "Callable";
 	case VariantType::INVALID:
 		break;
 	}
@@ -296,6 +298,9 @@ bool Variant::booleanize() const {
 				}
 				else if constexpr (std::is_same_v<T, RID>) {
 					return value != RID {};
+				}
+				else if constexpr (std::is_same_v<T, Callable>) {
+					return value.is_valid();
 				}
 				else {
 					// Math values: anything but the default (zero vector, identity quaternion/matrix/transform).
@@ -358,6 +363,8 @@ std::string Variant::to_string() const {
 		const ValueBox& box = std::get<ValueBox>(_data);
 		return box.get_class_info() ? std::format("[{}]", box.get_class_info()->name.str()) : "[Value]";
 	}
+	case VariantType::CALLABLE:
+		return "[Callable]";
 	case VariantType::INVALID:
 		return "[Invalid]";
 	}

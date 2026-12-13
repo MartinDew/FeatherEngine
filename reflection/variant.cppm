@@ -3,6 +3,7 @@ export module feather.reflection:variant;
 import std.compat;
 import feather.framework;
 import :variant_array;
+export import :callable;
 import :reflected;
 import :reflection_utils;
 import feather.math;
@@ -33,6 +34,7 @@ enum class VariantType : uint8_t {
 	OBJECT,
 	// A reflected value type owned by the Variant
 	VALUE,
+	CALLABLE,
 	// Invalid
 	INVALID
 };
@@ -71,6 +73,8 @@ enum class VariantOperator : uint8_t {
 	In,
 	MAX
 };
+
+class Callable;
 
 #define VARIANT_TYPE_OPTION(class_name, variant_name)                                                                  \
 	else if constexpr (std::is_same_v<T, class_name>) {                                                                \
@@ -122,6 +126,7 @@ consteval VariantType get_variant_type() {
 	VARIANT_TYPE_OPTION(RID, RID)
 	VARIANT_TYPE_OPTION(Path, PATH)
 	VARIANT_TYPE_OPTION(ByteArray, BYTE_ARRAY)
+	VARIANT_TYPE_OPTION(Callable, CALLABLE)
 	// object
 	else if constexpr (
 			(std::is_pointer_v<T> && std::is_base_of_v<Reflected, std::remove_pointer_t<T>>) ||
@@ -204,7 +209,8 @@ class FEATHER_REFLECTION_API Variant {
 			RID,
 			ByteArray,
 			Reflected*,
-			ValueBox>;
+			ValueBox,
+			Callable>;
 
 	InternalVariant _data;
 	VariantType _type;

@@ -12,6 +12,8 @@ Callable::Callable(std::function<Variant(std::span<Variant>)> func, uint8_t para
 		: _internal_func { std::move(func) }
 		, _param_amount { param_amount } {}
 
+Callable::~Callable() = default;
+
 Variant Callable::call(std::span<Variant> params) const {
 	if (!is_valid()) {
 		std::println(std::cout, "Attempting to call an invalid Callable");
@@ -31,6 +33,10 @@ Variant Callable::call(std::span<Variant> params) const {
 
 bool Callable::is_valid() const {
 	return _internal_func != nullptr;
+}
+
+bool Callable::operator==(const Callable& other) const {
+	return !is_valid() && !other.is_valid();
 }
 
 } //namespace feather
