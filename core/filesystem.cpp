@@ -25,13 +25,29 @@ FileSystem::FileSystem() {
 namespace {
 
 // Swaps the `scheme` prefix of `path` for `root`, joined by exactly one separator.
-static void replace_scheme(std::string& path, std::string_view scheme, std::string root) {
+void replace_scheme(std::string& path, std::string_view scheme, std::string root) {
 	std::string_view rest = std::string_view(path).substr(scheme.size());
 	while (rest.starts_with('/') || rest.starts_with('\\'))
 		rest.remove_prefix(1);
 	if (!root.empty() && root.back() != '/' && root.back() != '\\')
 		root += '/';
 	path = root + std::string(rest);
+}
+
+// Whether `path` is `root` or below it; both must already be canonical.
+bool is_under(const Path& path, const Path& root) {
+	Path relative = path.lexically_relative(root);
+	return !relative.empty() && *relative.begin() != "..";
+}
+
+// Absolute, with symlinks and `..` resolved as far as the path exists; empty on failure.
+Path resolve(const Path& path) {
+	std::error_code ec;
+	Path absolute = std::filesystem::absolute(path, ec);
+	if (ec)
+		return {};
+	Path resolved = std::filesystem::weakly_canonical(absolute, ec);
+	return ec ? Path() : resolved;
 }
 
 } //namespace
@@ -56,7 +72,7 @@ Path FileSystem::localize_path(const Path& path) const {
 #endif
 	}
 	else if (new_path.starts_with("user://")) {
-		replace_scheme(new_path, "user://", get_pref().string());
+		replace_scheme(new_path, "user://", _get_user_root().string());
 	}
 	else if (new_path.starts_with("home://")) {
 		replace_scheme(new_path, "home://", get_home().string());
@@ -83,7 +99,12 @@ bool FileSystem::is_directory(const Path& path) const {
 }
 
 std::optional<ByteArray> FileSystem::read_bytes(const Path& path) const {
-	std::ifstream file(localize_path(path), std::ios::binary | std::ios::ate);
+	Path localized = localize_path(path);
+	std::error_code ec;
+	if (!std::filesystem::is_regular_file(localized, ec))
+		return std::nullopt;
+
+	std::ifstream file(localized, std::ios::binary | std::ios::ate);
 	if (!file)
 		return std::nullopt;
 
@@ -146,7 +167,8 @@ bool FileSystem::create_directories(const Path& path) const {
 
 bool FileSystem::remove(const Path& path) const {
 	std::error_code ec;
-	return std::filesystem::remove(localize_path(path), ec);
+	std::filesystem::remove(localize_path(path), ec);
+	return !ec;
 }
 
 bool FileSystem::copy(const Path& from, const Path& to, bool overwrite) const {
@@ -170,48 +192,49 @@ bool FileSystem::remove_all(const Path& path) const {
 	return !ec;
 }
 
-// Whether `path` is `root` or below it, compared component-wise after resolving both.
-static bool is_under(const Path& path, const Path& root) {
-	std::error_code ec;
-	Path resolved_root = std::filesystem::weakly_canonical(root, ec);
-	if (ec || resolved_root.empty())
-		return false;
-	Path resolved = std::filesystem::weakly_canonical(path, ec);
-	if (ec)
-		return false;
+const Path& FileSystem::_get_user_root() const {
+	std::lock_guard lock(_cache_mutex);
+	if (!_user_root)
+		_user_root = get_pref();
+	return *_user_root;
+}
 
-	Path relative = resolved.lexically_relative(resolved_root);
-	return !relative.empty() && *relative.begin() != "..";
+std::array<FileSystem::SchemeRoot, 4> FileSystem::_get_scheme_roots() const {
+	const Path& user_root = _get_user_root();
+	Path project_path = ProjectSettings::get()->get_project_path();
+
+	std::lock_guard lock(_cache_mutex);
+	if (_scheme_roots_project != project_path) {
+		auto resolve_root = [](const Path& root) { return root.empty() ? Path() : resolve(root); };
+		_scheme_roots = {
+			SchemeRoot { "res://", resolve_root(project_path) },
+			SchemeRoot { "user://", resolve_root(user_root) },
+			SchemeRoot { "engine://", resolve_root(localize_path("engine://")) },
+			SchemeRoot { "home://", resolve_root(get_home()) },
+		};
+		_scheme_roots_project = project_path;
+	}
+	return _scheme_roots;
 }
 
 Path FileSystem::globalize_path(const Path& path) const {
-	if (!path.is_absolute())
+	Path resolved = resolve(path);
+	if (resolved.empty())
 		return path;
 
-	// Most specific root first: the project and user directories commonly sit under home.
-	const std::pair<std::string_view, Path> roots[] = {
-		{ "res://", ProjectSettings::get()->get_project_path() },
-		{ "user://", get_pref() },
-		{ "engine://", localize_path("engine://") },
-		{ "home://", get_home() },
-	};
-
-	std::error_code ec;
-	Path resolved = std::filesystem::weakly_canonical(path, ec);
-	if (ec)
-		return path;
-
-	for (const auto& [scheme, root] : roots) {
+	for (const auto& [scheme, root] : _get_scheme_roots()) {
 		if (root.empty() || !is_under(resolved, root))
 			continue;
-		Path relative = resolved.lexically_relative(std::filesystem::weakly_canonical(root, ec));
+		Path relative = resolved.lexically_relative(root);
 		return Path(std::string(scheme) + (relative == "." ? std::string() : relative.generic_string()));
 	}
 	return path;
 }
 
 bool FileSystem::is_within_project(const Path& path) const {
-	return is_under(localize_path(path), ProjectSettings::get()->get_project_path());
+	Path resolved = resolve(localize_path(path));
+	Path root = resolve(ProjectSettings::get()->get_project_path());
+	return !resolved.empty() && !root.empty() && is_under(resolved, root);
 }
 
 std::vector<Path> FileSystem::list_directory(const Path& path, bool recursive) const {

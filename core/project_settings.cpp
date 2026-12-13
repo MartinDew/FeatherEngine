@@ -15,9 +15,13 @@ ProjectSettings::ProjectSettings() : _project_path(FileSystem::get_current_path(
 }
 
 bool ProjectSettings::init(const Path& project_path) {
-	_project_path = project_path;
-
 	auto& fs = *FileSystem::get();
+
+	// Absolute, so res:// paths and the resource cache keys built from them survive a working-directory change.
+	std::error_code ec;
+	_project_path = std::filesystem::absolute(fs.localize_path(project_path), ec).lexically_normal();
+	if (ec)
+		_project_path = project_path;
 
 	// Ensure the project path exists
 	if (!fs.exists(_project_path)) {
