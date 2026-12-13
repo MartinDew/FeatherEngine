@@ -25,13 +25,11 @@ private:
 		T* data;
 		size_t size;
 		size_t capacity;
-		mutable size_t ref_count;
 
 		buffer(size_t cap = 0)
 				: data(cap > 0 ? static_cast<T*>(aligned_alloc(alignof(T), sizeof(T) * cap)) : nullptr)
 				, size(0)
-				, capacity(cap)
-				, ref_count(1) {}
+				, capacity(cap) {}
 
 		~buffer() {
 			if (data) {
@@ -50,41 +48,41 @@ private:
 		buffer& operator=(buffer&&) = delete;
 	};
 
-	mutable std::shared_ptr<buffer> buf_;
+	std::shared_ptr<buffer> _buf;
 
 	// Ensure we have a unique copy of the buffer
 	void ensure_unique() {
-		if (!buf_ || buf_.use_count() > 1) {
-			auto new_buf = std::make_shared<buffer>(buf_ ? std::max(buf_->capacity, buf_->size) : 0);
-			if (buf_ && buf_->size > 0) {
-				new_buf->size = buf_->size;
+		if (!_buf || _buf.use_count() > 1) {
+			auto new_buf = std::make_shared<buffer>(_buf ? std::max(_buf->capacity, _buf->size) : 0);
+			if (_buf && _buf->size > 0) {
+				new_buf->size = _buf->size;
 				// Copy construct elements
-				for (size_t i = 0; i < buf_->size; ++i) {
-					new (new_buf->data + i) T(buf_->data[i]);
+				for (size_t i = 0; i < _buf->size; ++i) {
+					new (new_buf->data + i) T(_buf->data[i]);
 				}
 			}
-			buf_ = new_buf;
+			_buf = new_buf;
 		}
 	}
 
 	void ensure_capacity(size_t min_cap) {
 		ensure_unique();
-		if (buf_->capacity < min_cap) {
-			size_t new_cap = std::max(min_cap, buf_->capacity * 2);
+		if (_buf->capacity < min_cap) {
+			size_t new_cap = std::max(min_cap, _buf->capacity * 2);
 			if (new_cap == 0)
 				new_cap = 1;
 
 			T* new_data = static_cast<T*>(aligned_alloc(alignof(T), sizeof(T) * new_cap));
 
 			// Move construct elements to new buffer
-			for (size_t i = 0; i < buf_->size; ++i) {
-				new (new_data + i) T(std::move(buf_->data[i]));
-				buf_->data[i].~T();
+			for (size_t i = 0; i < _buf->size; ++i) {
+				new (new_data + i) T(std::move(_buf->data[i]));
+				_buf->data[i].~T();
 			}
 
-			aligned_free(buf_->data);
-			buf_->data = new_data;
-			buf_->capacity = new_cap;
+			aligned_free(_buf->data);
+			_buf->data = new_data;
+			_buf->capacity = new_cap;
 		}
 	}
 
@@ -206,58 +204,58 @@ public:
 	};
 
 	// Constructors
-	CowVector() : buf_(std::make_shared<buffer>()) {}
+	CowVector() : _buf(std::make_shared<buffer>()) {}
 
-	explicit CowVector(size_type count) : buf_(std::make_shared<buffer>(count)) {
-		buf_->size = count;
+	explicit CowVector(size_type count) : _buf(std::make_shared<buffer>(count)) {
+		_buf->size = count;
 		for (size_t i = 0; i < count; ++i) {
-			new (buf_->data + i) T();
+			new (_buf->data + i) T();
 		}
 	}
 
-	CowVector(size_type count, const T& value) : buf_(std::make_shared<buffer>(count)) {
-		buf_->size = count;
+	CowVector(size_type count, const T& value) : _buf(std::make_shared<buffer>(count)) {
+		_buf->size = count;
 		for (size_t i = 0; i < count; ++i) {
-			new (buf_->data + i) T(value);
+			new (_buf->data + i) T(value);
 		}
 	}
 
-	CowVector(std::initializer_list<T> init) : buf_(std::make_shared<buffer>(init.size())) {
-		buf_->size = init.size();
+	CowVector(std::initializer_list<T> init) : _buf(std::make_shared<buffer>(init.size())) {
+		_buf->size = init.size();
 		size_t i = 0;
 		for (const auto& item : init) {
-			new (buf_->data + i++) T(item);
+			new (_buf->data + i++) T(item);
 		}
 	}
 
 	template <typename InputIt>
 	CowVector(InputIt first, InputIt last) {
 		size_t count = std::distance(first, last);
-		buf_ = std::make_shared<buffer>(count);
-		buf_->size = count;
+		_buf = std::make_shared<buffer>(count);
+		_buf->size = count;
 		size_t i = 0;
 		for (auto it = first; it != last; ++it) {
-			new (buf_->data + i++) T(*it);
+			new (_buf->data + i++) T(*it);
 		}
 	}
 
 	// Copy constructor - COW magic happens here!
-	CowVector(const CowVector& other) : buf_(other.buf_) {}
+	CowVector(const CowVector& other) : _buf(other._buf) {}
 
 	// Move constructor
-	CowVector(CowVector&& other) noexcept : buf_(std::move(other.buf_)) {}
+	CowVector(CowVector&& other) noexcept : _buf(std::move(other._buf)) {}
 
 	// Assignment operators
 	CowVector& operator=(const CowVector& other) {
 		if (this != &other) {
-			buf_ = other.buf_;
+			_buf = other._buf;
 		}
 		return *this;
 	}
 
 	CowVector& operator=(CowVector&& other) noexcept {
 		if (this != &other) {
-			buf_ = std::move(other.buf_);
+			_buf = std::move(other._buf);
 		}
 		return *this;
 	}
@@ -277,69 +275,69 @@ public:
 			throw std::out_of_range("cow_vector::at");
 		}
 		ensure_unique();
-		return buf_->data[pos];
+		return _buf->data[pos];
 	}
 
 	const_reference at(size_type pos) const {
 		if (pos >= size()) {
 			throw std::out_of_range("cow_vector::at");
 		}
-		return buf_->data[pos];
+		return _buf->data[pos];
 	}
 
 	reference operator[](size_type pos) {
 		ensure_unique();
-		return buf_->data[pos];
+		return _buf->data[pos];
 	}
 
-	const_reference operator[](size_type pos) const { return buf_->data[pos]; }
+	const_reference operator[](size_type pos) const { return _buf->data[pos]; }
 
 	reference front() {
 		ensure_unique();
-		return buf_->data[0];
+		return _buf->data[0];
 	}
 
-	const_reference front() const { return buf_->data[0]; }
+	const_reference front() const { return _buf->data[0]; }
 
 	reference back() {
 		ensure_unique();
-		return buf_->data[buf_->size - 1];
+		return _buf->data[_buf->size - 1];
 	}
 
-	const_reference back() const { return buf_->data[buf_->size - 1]; }
+	const_reference back() const { return _buf->data[_buf->size - 1]; }
 
 	T* data() {
 		ensure_unique();
-		return buf_->data;
+		return _buf->data;
 	}
 
-	const T* data() const noexcept { return buf_ ? buf_->data : nullptr; }
+	const T* data() const noexcept { return _buf ? _buf->data : nullptr; }
 
 	// Iterators
 	iterator begin() {
 		ensure_unique();
-		return iterator(buf_->data);
+		return iterator(_buf->data);
 	}
 
-	const_iterator begin() const noexcept { return const_iterator(buf_ ? buf_->data : nullptr); }
+	const_iterator begin() const noexcept { return const_iterator(_buf ? _buf->data : nullptr); }
 
-	const_iterator cbegin() const noexcept { return const_iterator(buf_ ? buf_->data : nullptr); }
+	const_iterator cbegin() const noexcept { return const_iterator(_buf ? _buf->data : nullptr); }
 
 	iterator end() {
 		ensure_unique();
-		return iterator(buf_->data + buf_->size);
+		return iterator(_buf->data + _buf->size);
 	}
 
-	const_iterator end() const noexcept { return const_iterator(buf_ ? buf_->data + buf_->size : nullptr); }
+	const_iterator end() const noexcept { return const_iterator(_buf ? _buf->data + _buf->size : nullptr); }
 
-	const_iterator cend() const noexcept { return const_iterator(buf_ ? buf_->data + buf_->size : nullptr); }
+	const_iterator cend() const noexcept { return const_iterator(_buf ? _buf->data + _buf->size : nullptr); }
 
 	// Capacity
-	bool empty() const noexcept { return !buf_ || buf_->size == 0; }
+	bool empty() const noexcept { return !_buf || _buf->size == 0; }
 
-	size_type size() const noexcept { return buf_ ? buf_->size : 0; }
+	size_type size() const noexcept { return _buf ? _buf->size : 0; }
 
-	size_type capacity() const noexcept { return buf_ ? buf_->capacity : 0; }
+	size_type capacity() const noexcept { return _buf ? _buf->capacity : 0; }
 
 	void reserve(size_type new_cap) {
 		if (new_cap > capacity()) {
@@ -348,65 +346,65 @@ public:
 	}
 
 	void shrink_to_fit() {
-		if (buf_ && buf_->capacity > buf_->size) {
+		if (_buf && _buf->capacity > _buf->size) {
 			ensure_unique();
-			if (buf_->size == 0) {
-				if (buf_->data) {
-					std::free(buf_->data);
-					buf_->data = nullptr;
+			if (_buf->size == 0) {
+				if (_buf->data) {
+					aligned_free(_buf->data);
+					_buf->data = nullptr;
 				}
-				buf_->capacity = 0;
+				_buf->capacity = 0;
 			}
 			else {
-				T* new_data = static_cast<T*>(aligned_alloc(alignof(T), sizeof(T) * buf_->size));
-				for (size_t i = 0; i < buf_->size; ++i) {
-					new (new_data + i) T(std::move(buf_->data[i]));
-					buf_->data[i].~T();
+				T* new_data = static_cast<T*>(aligned_alloc(alignof(T), sizeof(T) * _buf->size));
+				for (size_t i = 0; i < _buf->size; ++i) {
+					new (new_data + i) T(std::move(_buf->data[i]));
+					_buf->data[i].~T();
 				}
-				std::free(buf_->data);
-				buf_->data = new_data;
-				buf_->capacity = buf_->size;
+				aligned_free(_buf->data);
+				_buf->data = new_data;
+				_buf->capacity = _buf->size;
 			}
 		}
 	}
 
 	// Modifiers
 	void clear() noexcept {
-		if (buf_ && buf_->size > 0) {
+		if (_buf && _buf->size > 0) {
 			ensure_unique();
-			for (size_t i = 0; i < buf_->size; ++i) {
-				buf_->data[i].~T();
+			for (size_t i = 0; i < _buf->size; ++i) {
+				_buf->data[i].~T();
 			}
-			buf_->size = 0;
+			_buf->size = 0;
 		}
 	}
 
 	void push_back(const T& value) {
 		ensure_capacity(size() + 1);
-		new (buf_->data + buf_->size) T(value);
-		++buf_->size;
+		new (_buf->data + _buf->size) T(value);
+		++_buf->size;
 	}
 
 	void push_back(T&& value) {
 		ensure_capacity(size() + 1);
-		new (buf_->data + buf_->size) T(std::move(value));
-		++buf_->size;
+		new (_buf->data + _buf->size) T(std::move(value));
+		++_buf->size;
 	}
 
 	template <typename... Args>
 	reference emplace_back(Args&&... args) {
 		ensure_capacity(size() + 1);
-		T* ptr = buf_->data + buf_->size;
+		T* ptr = _buf->data + _buf->size;
 		new (ptr) T(std::forward<Args>(args)...);
-		++buf_->size;
+		++_buf->size;
 		return *ptr;
 	}
 
 	void pop_back() {
-		if (buf_ && buf_->size > 0) {
+		if (_buf && _buf->size > 0) {
 			ensure_unique();
-			--buf_->size;
-			buf_->data[buf_->size].~T();
+			--_buf->size;
+			_buf->data[_buf->size].~T();
 		}
 	}
 
@@ -415,25 +413,27 @@ public:
 	void resize(size_type count, const T& value) {
 		if (count > size()) {
 			ensure_capacity(count);
-			for (size_t i = buf_->size; i < count; ++i) {
-				new (buf_->data + i) T(value);
+			for (size_t i = _buf->size; i < count; ++i) {
+				new (_buf->data + i) T(value);
 			}
 		}
 		else if (count < size()) {
 			ensure_unique();
-			for (size_t i = count; i < buf_->size; ++i) {
-				buf_->data[i].~T();
+			for (size_t i = count; i < _buf->size; ++i) {
+				_buf->data[i].~T();
 			}
 		}
-		buf_->size = count;
+		_buf->size = count;
 	}
 
+	void swap(CowVector& other) noexcept { _buf.swap(other._buf); }
+
 	// COW-specific method to check if buffer is shared
-	bool is_shared() const noexcept { return buf_ && buf_.use_count() > 1; }
+	bool is_shared() const noexcept { return _buf && _buf.use_count() > 1; }
 
-	size_t use_count() const noexcept { return buf_ ? buf_.use_count() : 0; }
+	size_t use_count() const noexcept { return _buf ? _buf.use_count() : 0; }
 
-	operator std::span<T>() const noexcept { return std::span(buf_->data, size()); }
+	operator std::span<T>() const noexcept { return std::span(_buf->data, size()); }
 };
 
 // Non-member functions
@@ -456,7 +456,7 @@ bool operator<(const CowVector<T>& lhs, const CowVector<T>& rhs) {
 
 template <typename T>
 void swap(CowVector<T>& lhs, CowVector<T>& rhs) noexcept {
-	std::swap(lhs.buf_, rhs.buf_);
+	lhs.swap(rhs);
 }
 
 } //namespace feather
