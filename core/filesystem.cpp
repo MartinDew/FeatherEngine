@@ -147,7 +147,7 @@ bool FileSystem::write_text(const Path& path, std::string_view text) const {
 	return write_bytes(path, std::as_bytes(std::span(text)));
 }
 
-std::optional<uint64_t> FileSystem::file_size(const Path& path) const {
+std::optional<uintmax_t> FileSystem::file_size(const Path& path) const {
 	std::error_code ec;
 	auto size = std::filesystem::file_size(localize_path(path), ec);
 	if (ec)
