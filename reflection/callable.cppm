@@ -20,7 +20,7 @@ public:
 	// Already marshalled: `function` reads its `param_amount` Variants itself.
 	Callable(Function function, uint8_t param_amount);
 
-	// Defined in :variant, which holds a Callable, so their VariantBindable check is a static_assert there.
+	// Defined in :callable_templates, where Variant is complete; their VariantBindable check is a static_assert there.
 	template <class TRet, class... TArgs>
 	Callable(std::function<TRet(TArgs...)> function);
 

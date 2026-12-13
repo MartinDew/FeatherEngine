@@ -557,28 +557,3 @@ Variant invoke_with_variants(F&& function, std::span<Variant> params) {
 }
 
 } // namespace feather
-
-// Callable's templates need Variant complete, so they are defined here rather than in :callable.
-export namespace feather {
-
-template <class TRet, class... TArgs>
-Callable::Callable(std::function<TRet(TArgs...)> function)
-		: Callable(
-				  Function { [function](std::span<Variant> params) {
-					  return invoke_with_variants<TRet, TArgs...>(function, params);
-				  } },
-				  sizeof...(TArgs)
-		  ) {
-	static_assert(VariantBindable<TRet, TArgs...>, "Callable's return and parameter types must fit in a Variant");
-}
-
-template <class TRet, class... TArgs>
-Callable::Callable(TRet (*function_ptr)(TArgs...)) : Callable(std::function<TRet(TArgs...)>(function_ptr)) {}
-
-template <class... TArgs>
-Variant Callable::call(TArgs&&... args) const {
-	std::array<Variant, sizeof...(TArgs)> params { Variant(std::forward<TArgs>(args))... };
-	return call(std::span<Variant>(params));
-}
-
-} // namespace feather
