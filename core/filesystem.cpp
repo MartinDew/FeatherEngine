@@ -1,14 +1,12 @@
 module;
 
-#if defined(_WIN32) || defined(_WIN64)
-#include <shlobj.h>
-#elif defined(__APPLE__) || defined(__linux__)
+#ifndef _WIN32
 #include <pwd.h>
-#include <sys/types.h>
 #include <unistd.h>
 #endif
 
 #include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_stdinc.h>
 
 #include <framework/singleton_helpers.h>
 
@@ -46,10 +44,9 @@ Path FileSystem::localize_path(const Path& path) const {
 		replace_scheme(new_path, "engine://", engine_path ? engine_path : std::filesystem::current_path().string());
 	}
 	else if (new_path.starts_with("sys://")) {
-#if defined(_WIN32) || defined(_WIN64)
-		char sys_root[MAX_PATH];
-		GetSystemWindowsDirectoryA(sys_root, MAX_PATH);
-		replace_scheme(new_path, "sys://", std::string(1, sys_root[0]) + ":\\");
+#ifdef _WIN32
+		const char* drive = SDL_getenv("SystemDrive");
+		replace_scheme(new_path, "sys://", std::string(drive ? drive : "C:") + "\\");
 #else
 		replace_scheme(new_path, "sys://", "/");
 #endif
@@ -225,17 +222,16 @@ std::vector<Path> FileSystem::list_directory(const Path& path, bool recursive) c
 }
 
 Path FileSystem::get_home() {
-#if defined(_WIN32) || defined(_WIN64)
-	char home[MAX_PATH];
-	return SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_PROFILE, NULL, 0, home)) ? Path(home) : Path("C:\\Users");
-#else
-	const char* home = std::getenv("HOME");
+	// SDL owns this UTF-8 string.
+	const char* home = SDL_GetUserFolder(SDL_FOLDER_HOME);
+#ifndef _WIN32
+	// SDL only reads $HOME, which stripped-down environments can lack.
 	if (!home) {
 		const struct passwd* pw = getpwuid(getuid());
 		home = pw ? pw->pw_dir : nullptr;
 	}
-	return home ? Path(home) : std::filesystem::current_path();
 #endif
+	return home ? Path(reinterpret_cast<const char8_t*>(home)) : get_current_path();
 }
 
 // SDL creates the per-user directory on demand; an empty Path means the platform has none.

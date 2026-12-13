@@ -16,6 +16,3 @@ target("core")
     else
         add_packages("sdl3", {public = true, links = {}})
     end
-    if is_plat("windows", "mingw") then
-        add_syslinks("shell32") -- filesystem.cpp calls SHGetFolderPathA
-    end
