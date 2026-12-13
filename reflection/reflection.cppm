@@ -10,6 +10,5 @@ export import :reflected;
 export import :reflection_utils;
 export import :variant;
 export import :variant_array;
-export import :variant_type;
 
 export import :register_reflection_types;
