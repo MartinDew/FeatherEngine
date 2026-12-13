@@ -6,13 +6,9 @@ using namespace std::literals;
 
 namespace feather {
 
-Callable::Callable() : _internal_func { nullptr }, _param_amount(0) {}
-
-Callable::Callable(std::function<Variant(std::span<Variant>)> func, uint8_t param_amount)
-		: _internal_func { std::move(func) }
+Callable::Callable(Function function, uint8_t param_amount)
+		: _function { function ? std::make_shared<const Function>(std::move(function)) : nullptr }
 		, _param_amount { param_amount } {}
-
-Callable::~Callable() = default;
 
 Variant Callable::call(std::span<Variant> params) const {
 	if (!is_valid()) {
@@ -28,15 +24,7 @@ Variant Callable::call(std::span<Variant> params) const {
 						params.size()
 				));
 	}
-	return _internal_func(params);
-}
-
-bool Callable::is_valid() const {
-	return _internal_func != nullptr;
-}
-
-bool Callable::operator==(const Callable& other) const {
-	return !is_valid() && !other.is_valid();
+	return (*_function)(params);
 }
 
 } //namespace feather

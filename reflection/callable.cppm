@@ -2,50 +2,40 @@ export module feather.reflection:callable;
 
 import std.compat;
 import feather.framework;
-
-namespace feather {
-
-// Defined in :callable_templates, where VariantBindable is visible; Callable's constructors can't name it here.
-template <class R, class... A>
-struct VariantBindablePrivate;
-
-} //namespace feather
+import :variant_type;
 
 export namespace feather {
 
-class Variant;
-
 class FEATHER_REFLECTION_API Callable {
-	std::function<Variant(std::span<Variant>)> _internal_func;
-	uint8_t _param_amount;
+	using Function = std::function<Variant(std::span<Variant>)>;
+
+	// Copies share the target, so a copy compares equal to its source.
+	std::shared_ptr<const Function> _function;
+	uint8_t _param_amount = 0;
 
 public:
-	Callable();
+	Callable() = default;
+
+	// Already marshalled: `function` reads its `param_amount` Variants itself.
+	Callable(Function function, uint8_t param_amount);
+
+	// The templates below are defined in :variant, where Variant is complete.
 	template <class TRet, class... TArgs>
-		requires VariantBindablePrivate<TRet, TArgs...>::value
-	Callable(std::function<TRet(TArgs...)> func);
-
-	// Already marshalled: `func` reads its `param_amount` Variants itself.
-	Callable(std::function<Variant(std::span<Variant>)> func, uint8_t param_amount);
+		requires VariantBindable<TRet, TArgs...>
+	Callable(std::function<TRet(TArgs...)> function);
 
 	template <class TRet, class... TArgs>
-		requires VariantBindablePrivate<TRet, TArgs...>::value
-	Callable(TRet (*func_ptr)(TArgs...));
-
-	Callable(Callable&&) = default;
-	Callable(const Callable&) = default;
-	Callable& operator=(const Callable&) = default;
-	Callable& operator=(Callable&&) = default;
-	~Callable();
+		requires VariantBindable<TRet, TArgs...>
+	Callable(TRet (*function_ptr)(TArgs...));
 
 	Variant call(std::span<Variant> params) const;
 
 	template <class... TArgs>
 	Variant call(TArgs&&... args) const;
 
-	bool is_valid() const;
-	// A std::function can't be compared, so only two invalid Callables are equal.
-	bool operator==(const Callable& other) const;
+	bool is_valid() const { return _function != nullptr; }
+	// Equal when one is a copy of the other, or both are invalid.
+	bool operator==(const Callable& other) const = default;
 };
 
 } // namespace feather
