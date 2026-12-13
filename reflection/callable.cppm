@@ -32,7 +32,8 @@ public:
 	template <class... TArgs>
 	Variant call(TArgs&&... args) const;
 
-	bool is_valid() const { return _function != nullptr; }
+	// Out of line: instantiating code on the function type here makes GCC fail importers with "recursive lazy load".
+	bool is_valid() const;
 	// Equal when one is a copy of the other, or both are invalid.
 	bool operator==(const Callable& other) const = default;
 };

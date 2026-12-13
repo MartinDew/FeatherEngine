@@ -10,6 +10,10 @@ Callable::Callable(Function function, uint8_t param_amount)
 		: _function { function ? std::make_shared<const Function>(std::move(function)) : nullptr }
 		, _param_amount { param_amount } {}
 
+bool Callable::is_valid() const {
+	return _function != nullptr;
+}
+
 Variant Callable::call(std::span<Variant> params) const {
 	if (!is_valid()) {
 		std::println(std::cout, "Attempting to call an invalid Callable");
