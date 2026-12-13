@@ -3,13 +3,17 @@ export module feather.reflection:callable;
 import std.compat;
 import feather.framework;
 
-export namespace feather {
-
-class Variant;
+namespace feather {
 
 // Defined in :callable_templates, where VariantBindable is visible; Callable's constructors can't name it here.
 template <class R, class... A>
-struct variant_bindable;
+struct VariantBindablePrivate;
+
+} //namespace feather
+
+export namespace feather {
+
+class Variant;
 
 class FEATHER_REFLECTION_API Callable {
 	std::function<Variant(std::span<Variant>)> _internal_func;
@@ -18,14 +22,14 @@ class FEATHER_REFLECTION_API Callable {
 public:
 	Callable();
 	template <class TRet, class... TArgs>
-		requires variant_bindable<TRet, TArgs...>::value
+		requires VariantBindablePrivate<TRet, TArgs...>::value
 	Callable(std::function<TRet(TArgs...)> func);
 
 	// Already marshalled: `func` reads its `param_amount` Variants itself.
 	Callable(std::function<Variant(std::span<Variant>)> func, uint8_t param_amount);
 
 	template <class TRet, class... TArgs>
-		requires variant_bindable<TRet, TArgs...>::value
+		requires VariantBindablePrivate<TRet, TArgs...>::value
 	Callable(TRet (*func_ptr)(TArgs...));
 
 	Callable(Callable&&) = default;
