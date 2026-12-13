@@ -71,8 +71,8 @@ vex::PlatformWindowHandle VexRenderer::_create_vex_window(Window& window) {
 	return vex_window;
 }
 
-static std::filesystem::path _engine_shader_path() {
-	return ProjectSettings::get()->localize_path("engine://shaders");
+static Path _engine_shader_path() {
+	return FileSystem::get()->localize_path("engine://shaders");
 }
 
 VexRenderer::VexRenderer()
@@ -293,10 +293,10 @@ void VexRenderer::_on_resize() {
 void VexRenderer::_compile_engine_shaders() {
 	// For each engine shader file, prefer the real file on disk (enables hot-reload and
 	// developer override), falling back to the embedded source when no file exists.
-	const std::filesystem::path shader_path = _engine_shader_path();
+	const Path shader_path = _engine_shader_path();
 	auto get_filepath = [&](const char* filename) -> std::string {
 		auto real_path = shader_path / filename;
-		if (std::filesystem::exists(real_path)) {
+		if (FileSystem::get()->exists(real_path)) {
 			return real_path.string();
 		}
 		return std::string("engine://shaders/") + filename;

@@ -1,6 +1,7 @@
 export module feather.framework:bytes;
 
 import std;
+import :cow_vector;
 
 export {
 using Byte = std::byte;
@@ -55,3 +56,9 @@ std::span<Byte, sizeof(T) * N> to_bytes(T (&arr)[N]) {
 	return std::span<Byte, sizeof(T) * N>(reinterpret_cast<Byte*>(arr), sizeof(T) * N);
 }
 }
+
+export namespace feather {
+
+using ByteArray = CowVector<Byte>;
+
+} // namespace feather

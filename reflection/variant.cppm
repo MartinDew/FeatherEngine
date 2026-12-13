@@ -28,6 +28,7 @@ enum class VariantType : uint8_t {
 	STRING,
 	ARRAY,
 	PATH,
+	BYTE_ARRAY,
 	// Objects
 	OBJECT,
 	// A reflected value type owned by the Variant
@@ -112,7 +113,7 @@ consteval VariantType get_variant_type() {
 	else if constexpr (std::is_same_v<Transform, T>) {
 		return VariantType::TRANSFORM;
 	}
-	else if constexpr (std::is_same_v<T, std::string>) {
+	else if constexpr (std::is_same_v<T, std::string> || std::is_same_v<T, std::string_view>) {
 		return VariantType::STRING;
 	}
 	else if constexpr (std::is_same_v<T, VariantArray> || std::is_array_v<T> || is_contiguous_container<T>) {
@@ -120,6 +121,7 @@ consteval VariantType get_variant_type() {
 	}
 	VARIANT_TYPE_OPTION(RID, RID)
 	VARIANT_TYPE_OPTION(Path, PATH)
+	VARIANT_TYPE_OPTION(ByteArray, BYTE_ARRAY)
 	// object
 	else if constexpr (
 			(std::is_pointer_v<T> && std::is_base_of_v<Reflected, std::remove_pointer_t<T>>) ||
@@ -200,6 +202,7 @@ class FEATHER_REFLECTION_API Variant {
 			Path,
 			VariantArray,
 			RID,
+			ByteArray,
 			Reflected*,
 			ValueBox>;
 
@@ -236,6 +239,13 @@ public:
 	// String literal constructor
 	inline Variant(const char* str) : _data(std::string(str)), _type(VariantType::STRING) {}
 
+	// An empty optional is NIL.
+	template <VariantCompatible T>
+	Variant(std::optional<T> value) : Variant() {
+		if (value)
+			*this = Variant(std::move(*value));
+	}
+
 	// Generic constructor with concept constraint
 	template <VariantCompatible T>
 		requires(!std::is_base_of_v<Reflected, T> && !std::is_same_v<T, Variant>)
@@ -256,7 +266,7 @@ public:
 			_data = std::move(value);
 		}
 		else if constexpr (type == VariantType::STRING) {
-			_data = std::move(value);
+			_data = std::string(value);
 		}
 		else if constexpr (type == VariantType::ARRAY) {
 			if constexpr (std::is_same_v<T, VariantArray>)
@@ -333,6 +343,10 @@ public:
 			else if constexpr (std::is_floating_point_v<T>) {
 				return static_cast<T>(std::get<real_t>(_data));
 			}
+			else if constexpr (std::is_same_v<T, std::string_view>) {
+				// Views this Variant's string, so it lives only as long as the Variant holds it.
+				return T(std::get<std::string>(_data));
+			}
 			else if constexpr (std::is_enum_v<T>) {
 				return static_cast<T>(std::get<int64_t>(_data));
 			}
@@ -378,8 +392,8 @@ public:
 	static VariantType get_operator_return_type(VariantOperator op, VariantType a, VariantType b = VariantType::NIL);
 	static std::string_view get_operator_name(VariantOperator op);
 
-	// False for NIL, false, 0, 0.0, an empty string, path or array, a null object, and a math value equal to its
-	// default (zero vector, identity quaternion...).
+	// False for NIL, false, 0, 0.0, an empty string, path, array or byte array, a null object, and a math value equal
+	// to its default (zero vector, identity quaternion...).
 	bool booleanize() const;
 
 	// C++ conveniences over evaluate(); unsupported operands fail an fassert. Hidden friends, so `vector < vector`
@@ -457,6 +471,7 @@ public:
 	inline operator Transform() const { return as<Transform>().value(); }
 	inline operator std::string() const { return as<std::string>().value(); }
 	inline operator Path() const { return as<Path>().value(); }
+	inline operator ByteArray() const { return as<ByteArray>().value(); }
 	inline operator RID() const { return as<RID>().value(); }
 	inline operator VariantArray() const { return as<VariantArray>().value(); }
 	// Null when the Variant holds no object.
@@ -516,7 +531,8 @@ struct VariantParam {
 };
 
 template <class R, class... A>
-concept VariantBindable = VariantCompatible<std::decay_t<R>> && (VariantCompatible<std::decay_t<A>> && ...);
+concept VariantBindable =
+		(std::is_void_v<R> || std::is_constructible_v<Variant, R>) && (VariantCompatible<std::decay_t<A>> && ...);
 
 // Calls `function` with `params` converted to A..., and wraps its result.
 template <class R, class... A, class F>

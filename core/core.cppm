@@ -10,5 +10,6 @@ export import :notification;
 export import :project_settings;
 export import :shared_library;
 export import :window;
+export import :filesystem;
 
 export import :register_core_types;

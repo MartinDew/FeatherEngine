@@ -10,6 +10,7 @@ struct Main {
 	EngineSettings _engine_settings;
 	LaunchSettings _launch_settings;
 	ProjectSettings _project_settings;
+	FileSystem _filesystem;
 	ResourceLoader _resource_loader;
 
 	int exit_code = 0;
