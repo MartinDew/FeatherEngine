@@ -8,6 +8,10 @@ namespace feather {
 
 Callable::Callable() : _internal_func { nullptr }, _param_amount(0) {}
 
+Callable::Callable(std::function<Variant(std::span<Variant>)> func, uint8_t param_amount)
+		: _internal_func { std::move(func) }
+		, _param_amount { param_amount } {}
+
 Variant Callable::call(std::span<Variant> params) const {
 	if (!is_valid()) {
 		std::println(std::cout, "Attempting to call an invalid Callable");

@@ -14,20 +14,14 @@ public:
 	Callable();
 	template <class TRet, class... TArgs>
 		requires VariantBindable<TRet, TArgs...>
-	Callable(std::function<TRet(TArgs...)> func)
-			: _internal_func { [func](std::span<Variant> params) {
-				return invoke_with_variants<TRet, TArgs...>(func, params);
-			} }
-			, _param_amount { sizeof...(TArgs) } {}
+	Callable(std::function<TRet(TArgs...)> func);
 
 	// Already marshalled: `func` reads its `param_amount` Variants itself.
-	inline Callable(std::function<Variant(std::span<Variant>)> func, uint8_t param_amount)
-			: _internal_func { std::move(func) }
-			, _param_amount { param_amount } {}
+	Callable(std::function<Variant(std::span<Variant>)> func, uint8_t param_amount);
 
 	template <class TRet, class... TArgs>
 		requires VariantBindable<TRet, TArgs...>
-	Callable(TRet (*func_ptr)(TArgs...)) : Callable(std::function<TRet(TArgs...)>(func_ptr)) {}
+	Callable(TRet (*func_ptr)(TArgs...));
 
 	Callable(Callable&&) = default;
 	Callable(const Callable&) = default;
@@ -36,15 +30,8 @@ public:
 
 	Variant call(std::span<Variant> params) const;
 
-	Variant call(auto&&... args) const {
-		if constexpr (sizeof...(args) == 0) {
-			return call(std::span<Variant>());
-		}
-		else {
-			Variant params[] = { args... };
-			return call(std::span<Variant>(params, sizeof...(args)));
-		}
-	}
+	template <class... TArgs>
+	Variant call(TArgs&&... args) const;
 
 	bool is_valid() const;
 };
