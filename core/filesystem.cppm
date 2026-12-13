@@ -69,8 +69,14 @@ public:
 	[[nodiscard]] std::vector<Path> list_directory(const Path& path, bool recursive = false) const;
 
 	[[method]] [[nodiscard]] static Path get_home();
-	[[method]] [[nodiscard]] static Path get_pref(std::string_view app_name = "Feather");
+	// SDL's per-user data directory, created on demand; empty when the platform has none.
+	[[method]] [[nodiscard]] static Path get_pref(std::string_view organization, std::string_view application);
 	[[method]] [[nodiscard]] static Path get_current_path() { return std::filesystem::current_path(); }
+
+	// The game's user:// directory, named by the project's organization and application name.
+	[[nodiscard]] Path get_user_data_path() const;
+	// The editor's own data, shared by every project and kept apart from any game's user:// directory.
+	[[nodiscard]] static Path get_editor_data_path();
 
 private:
 	struct SchemeRoot {
@@ -78,15 +84,20 @@ private:
 		Path root;
 	};
 
+	struct UserRoot {
+		std::string organization;
+		std::string application;
+		Path path;
+	};
+
 	// Canonical roots, most specific first: the project and user directories commonly sit under home.
-	// Resolved once, and again only when the project path changes.
+	// Rebuilt only when the project path or the user directory changes.
 	mutable std::array<SchemeRoot, 4> _scheme_roots;
-	mutable std::optional<Path> _scheme_roots_project;
-	// SDL_GetPrefPath creates the directory on every call, so it is asked once.
-	mutable std::optional<Path> _user_root;
+	mutable std::optional<std::pair<Path, Path>> _scheme_roots_key;
+	// SDL_GetPrefPath creates the directory on every call, so it is asked again only when a name changes.
+	mutable std::optional<UserRoot> _user_root;
 	mutable std::mutex _cache_mutex;
 
-	const Path& _get_user_root() const;
 	std::array<SchemeRoot, 4> _get_scheme_roots() const;
 };
 

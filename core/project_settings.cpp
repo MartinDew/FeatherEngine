@@ -49,4 +49,33 @@ std::string ProjectSettings::get_project_name() const {
 	return _project_name;
 }
 
+std::string ProjectSettings::get_organization() const {
+	return organization_setting.get();
+}
+
+std::string ProjectSettings::get_application_name() const {
+	std::string name = name_setting.get();
+	if (!name.empty())
+		return name;
+	return _project_name.empty() ? "untitled" : _project_name;
+}
+
+void ProjectSettings::_register_settings() {
+	EngineSettings& settings = *EngineSettings::get();
+	settings.register_setting(
+			{
+					.name = std::string(organization_setting.get_name()),
+					.default_value = Variant(std::string("feather")),
+					.description = "Organization the game's user:// directory is grouped under",
+			}
+	);
+	settings.register_setting(
+			{
+					.name = std::string(name_setting.get_name()),
+					.default_value = Variant(std::string()),
+					.description = "Name of the game's user:// directory; empty uses the .fproj file's name",
+			}
+	);
+}
+
 } //namespace feather

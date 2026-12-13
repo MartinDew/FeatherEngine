@@ -40,6 +40,22 @@ bool is_under(const Path& path, const Path& root) {
 	return !relative.empty() && *relative.begin() != "..";
 }
 
+// One path component SDL can create as-is: no separators, reserved characters or dot names.
+bool is_folder_name(std::string_view name) {
+	if (name.empty() || name == "." || name == "..")
+		return false;
+	return std::ranges::none_of(name, [](char c) {
+		return static_cast<unsigned char>(c) < 0x20 || std::string_view(R"(/\:*?"<>|)").contains(c);
+	});
+}
+
+std::string checked_folder_name(const std::string& name, std::string_view label, std::string_view fallback) {
+	if (is_folder_name(name))
+		return name;
+	std::println(std::cerr, "{} '{}' is not a valid folder name, using '{}'", label, name, fallback);
+	return std::string(fallback);
+}
+
 // Absolute, with symlinks and `..` resolved as far as the path exists; empty on failure.
 Path resolve(const Path& path) {
 	std::error_code ec;
@@ -72,7 +88,7 @@ Path FileSystem::localize_path(const Path& path) const {
 #endif
 	}
 	else if (new_path.starts_with("user://")) {
-		replace_scheme(new_path, "user://", _get_user_root().string());
+		replace_scheme(new_path, "user://", get_user_data_path().string());
 	}
 	else if (new_path.starts_with("home://")) {
 		replace_scheme(new_path, "home://", get_home().string());
@@ -192,19 +208,32 @@ bool FileSystem::remove_all(const Path& path) const {
 	return !ec;
 }
 
-const Path& FileSystem::_get_user_root() const {
+Path FileSystem::get_user_data_path() const {
+	const ProjectSettings& project = *ProjectSettings::get();
+	std::string organization = project.get_organization();
+	std::string application = project.get_application_name();
+
 	std::lock_guard lock(_cache_mutex);
-	if (!_user_root)
-		_user_root = get_pref();
-	return *_user_root;
+	if (!_user_root || _user_root->organization != organization || _user_root->application != application) {
+		Path path = get_pref(
+				checked_folder_name(organization, "Organization", "feather"),
+				checked_folder_name(application, "Application name", "untitled")
+		);
+		_user_root = UserRoot { std::move(organization), std::move(application), std::move(path) };
+	}
+	return _user_root->path;
+}
+
+Path FileSystem::get_editor_data_path() {
+	return get_pref("feather", "editor");
 }
 
 std::array<FileSystem::SchemeRoot, 4> FileSystem::_get_scheme_roots() const {
-	const Path& user_root = _get_user_root();
+	Path user_root = get_user_data_path();
 	Path project_path = ProjectSettings::get()->get_project_path();
 
 	std::lock_guard lock(_cache_mutex);
-	if (_scheme_roots_project != project_path) {
+	if (_scheme_roots_key != std::pair(project_path, user_root)) {
 		auto resolve_root = [](const Path& root) { return root.empty() ? Path() : resolve(root); };
 		_scheme_roots = {
 			SchemeRoot { "res://", resolve_root(project_path) },
@@ -212,7 +241,7 @@ std::array<FileSystem::SchemeRoot, 4> FileSystem::_get_scheme_roots() const {
 			SchemeRoot { "engine://", resolve_root(localize_path("engine://")) },
 			SchemeRoot { "home://", resolve_root(get_home()) },
 		};
-		_scheme_roots_project = project_path;
+		_scheme_roots_key = std::pair(std::move(project_path), std::move(user_root));
 	}
 	return _scheme_roots;
 }
@@ -266,9 +295,8 @@ Path FileSystem::get_home() {
 	return home ? Path(reinterpret_cast<const char8_t*>(home)) : get_current_path();
 }
 
-// SDL creates the per-user directory on demand; an empty Path means the platform has none.
-Path FileSystem::get_pref(std::string_view app_name) {
-	char* pref = SDL_GetPrefPath("feather", std::string(app_name).c_str());
+Path FileSystem::get_pref(std::string_view organization, std::string_view application) {
+	char* pref = SDL_GetPrefPath(std::string(organization).c_str(), std::string(application).c_str());
 	if (!pref)
 		return {};
 	Path result(pref);
