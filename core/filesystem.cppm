@@ -25,23 +25,32 @@ public:
 
 	[[nodiscard]] Path localize_path(const Path& path) const;
 
-	[[nodiscard]] bool exists(const Path& path) const;
-	[[nodiscard]] bool is_file(const Path& path) const;
-	[[nodiscard]] bool is_directory(const Path& path) const;
+	[[method]] [[nodiscard]] bool exists(const Path& path) const;
+	[[method]] [[nodiscard]] bool is_file(const Path& path) const;
+	[[method]] [[nodiscard]] bool is_directory(const Path& path) const;
 
-	std::optional<std::vector<std::byte>> read_bytes(const Path& path) const;
+	std::optional<std::vector<Byte>> read_bytes(const Path& path) const;
 	std::optional<std::string> read_text(const Path& path) const;
 
-	bool write_bytes(const Path& path, std::span<const std::byte> data) const;
+	bool write_bytes(const Path& path, std::span<const Byte> data) const;
+	// Reflected as write_bytes: Variant holds byte arrays as ByteArray.
+	[[method(write_bytes)]]
+	bool write_byte_array(const Path& path, const ByteArray& data) const;
+	[[method]]
 	bool write_text(const Path& path, std::string_view text) const;
 
-	std::optional<std::uintmax_t> file_size(const Path& path) const;
+	std::optional<size_t> file_size(const Path& path) const;
 	std::optional<std::filesystem::file_time_type> last_write_time(const Path& path) const;
 
+	[[method]]
 	bool create_directories(const Path& path) const;
+	[[method]]
 	bool copy(const Path& from, const Path& to, bool overwrite = true) const;
+	[[method]]
 	bool rename(const Path& from, const Path& to) const;
+	[[method]]
 	bool remove(const Path& path) const;
+	[[method]]
 	bool remove_all(const Path& path) const;
 
 	// Inverse of localize_path: an absolute path under a scheme root becomes `scheme://rest`, anything else is
@@ -53,9 +62,9 @@ public:
 	// Direct children of `path`, or every descendant file and directory when `recursive`.
 	[[nodiscard]] std::vector<Path> list_directory(const Path& path, bool recursive = false) const;
 
-	[[nodiscard]] static Path get_home();
-	[[nodiscard]] static Path get_pref(std::string_view app_name = "Feather");
-	[[nodiscard]] static Path get_current_path() { return std::filesystem::current_path(); };
+	[[method]] [[nodiscard]] static Path get_home();
+	[[method]] [[nodiscard]] static Path get_pref(std::string_view app_name = "Feather");
+	[[method]] [[nodiscard]] static Path get_current_path() { return std::filesystem::current_path(); };
 };
 
 } //namespace feather

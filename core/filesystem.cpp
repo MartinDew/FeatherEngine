@@ -113,6 +113,10 @@ bool FileSystem::write_bytes(const Path& path, std::span<const std::byte> data) 
 	return static_cast<bool>(file);
 }
 
+bool FileSystem::write_byte_array(const Path& path, const ByteArray& data) const {
+	return write_bytes(path, std::span<const Byte>(data.data(), data.size()));
+}
+
 bool FileSystem::write_text(const Path& path, std::string_view text) const {
 	return write_bytes(path, std::as_bytes(std::span(text)));
 }

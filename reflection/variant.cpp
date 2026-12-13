@@ -256,6 +256,8 @@ std::string_view Variant::get_type_name(VariantType type) {
 		return "Array";
 	case VariantType::PATH:
 		return "Path";
+	case VariantType::BYTE_ARRAY:
+		return "ByteArray";
 	case VariantType::OBJECT:
 		return "Object";
 	case VariantType::VALUE:
@@ -280,7 +282,8 @@ bool Variant::booleanize() const {
 					return value != T {};
 				}
 				else if constexpr (
-						std::is_same_v<T, std::string> || std::is_same_v<T, Path> || std::is_same_v<T, VariantArray>
+						std::is_same_v<T, std::string> || std::is_same_v<T, Path> || std::is_same_v<T, VariantArray> ||
+						std::is_same_v<T, ByteArray>
 				)
 				{
 					return !value.empty();
@@ -347,6 +350,8 @@ std::string Variant::to_string() const {
 		return "RID(" + std::to_string(std::get<RID>(_data).id) + ")"; // assumes RID has .id
 	case VariantType::ARRAY:
 		return "[Array]";
+	case VariantType::BYTE_ARRAY:
+		return std::format("[ByteArray: {}]", std::get<ByteArray>(_data).size());
 	case VariantType::OBJECT:
 		return "[Object] : " + get_name();
 	case VariantType::VALUE: {
