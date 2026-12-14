@@ -493,10 +493,12 @@ Variant Variant::_internal_call(std::string_view method_name, std::span<Variant>
 std::vector<Variant> pad_with_defaults(std::span<Variant> args, std::span<const Variant> defaults, size_t param_count) {
 	if (args.size() > param_count || args.size() + defaults.size() < param_count) {
 		fassert(false,
-				std::format("Expected {} to {} arguments and got {}",
+				std::format(
+						"Expected {} to {} arguments and got {}",
 						param_count - std::min(defaults.size(), param_count),
 						param_count,
-						args.size()));
+						args.size()
+				));
 	}
 	std::vector<Variant> padded;
 	padded.reserve(param_count);

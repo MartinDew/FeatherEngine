@@ -242,8 +242,8 @@ Callable ClassDB::_find_static_method(StaticString class_name, std::string_view 
 		}
 		auto invoke = it->invoke;
 		return Callable { [invoke](std::span<Variant> args) { return invoke(nullptr, args); },
-			it->param_count,
-			it->default_args };
+						  it->param_count,
+						  it->default_args };
 	}
 	return {};
 }

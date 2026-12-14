@@ -366,8 +366,10 @@ constexpr void add_property(ClassInfo& info, const PropertyDesc<Getter, Setter>&
 template <class Tuple>
 std::vector<Variant> make_default_args(Tuple&& values) {
 	std::vector<Variant> result;
-	std::apply([&result](auto&&... value) { (result.push_back(Variant(std::forward<decltype(value)>(value))), ...); },
-			std::forward<Tuple>(values));
+	std::apply(
+			[&result](auto&&... value) { (result.push_back(Variant(std::forward<decltype(value)>(value))), ...); },
+			std::forward<Tuple>(values)
+	);
 	return result;
 }
 

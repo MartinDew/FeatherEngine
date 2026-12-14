@@ -51,9 +51,11 @@ auto tail_of(std::index_sequence<I...>) -> std::tuple<std::tuple_element_t<Skip 
 
 // The tuple of the last N parameter types of a member or static function pointer, decayed.
 template <auto Function, size_t N>
-using default_args_t = decltype(ftype_detail::tail_of<typename ftype_detail::function_args<decltype(Function)>::type,
-		std::tuple_size_v<typename ftype_detail::function_args<decltype(Function)>::type> - N>(
-		std::make_index_sequence<N> {}));
+using default_args_t = decltype(ftype_detail::tail_of<
+								typename ftype_detail::function_args<decltype(Function)>::type,
+								std::tuple_size_v<typename ftype_detail::function_args<decltype(Function)>::type> - N>(
+		std::make_index_sequence<N> {}
+));
 
 // Compile-time description of one method: a member function pointer or a static function pointer. A non-strict
 // method is skipped when its signature isn't Variant-marshalable; a strict one fails the build.
