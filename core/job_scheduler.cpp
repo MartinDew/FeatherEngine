@@ -19,6 +19,7 @@ flight::Priority to_flight(JobPriority priority) {
 
 // Catches what the callable throws so a dropped handle never reaches flight's unread-exception terminate.
 flight::Task<Variant> call_task(Callable callable, std::vector<Variant> args) {
+	// TODO remove try catch, should not be using exceptions.
 	try {
 		co_return callable.call(std::span<Variant>(args));
 	} catch (const std::exception& e) {
