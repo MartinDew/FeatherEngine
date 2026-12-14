@@ -41,6 +41,7 @@ public:
 
 	static bool is_editor();
 	static bool is_demo();
+	static bool is_dump_db();
 
 	double get_current_delta_time() const;
 

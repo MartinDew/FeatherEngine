@@ -979,11 +979,12 @@ def _defaults_helper_name(m: MethodPlan) -> str:
 
 def _defaults_helper_line(c: ClassDesc, m: MethodPlan) -> str:
     """A static member of the class, so each default is evaluated with the class's own scope and access.
-    A braced default builds its parameter type directly: a bare {} can't initialize a tuple element."""
+    A braced default builds its parameter type directly: a bare {} can't initialize a tuple element. Explicitly inline:
+    in a module, an in-class definition isn't, and the importing DLL can't link to an unexported class's copy."""
     tuple_type = f"::feather::default_args_t<&{c.name}::{m.name}, {len(m.defaults)}>"
     elements = [f"std::tuple_element_t<{i}, {tuple_type}>{d}" if d.startswith("{") else d
                 for i, d in enumerate(m.defaults)]
-    return f"\tstatic auto {_defaults_helper_name(m)}() {{ return {tuple_type} {{ {', '.join(elements)} }}; }}"
+    return f"\tstatic inline auto {_defaults_helper_name(m)}() {{ return {tuple_type} {{ {', '.join(elements)} }}; }}"
 
 
 def _method_entry(c: ClassDesc, m: MethodPlan) -> str:

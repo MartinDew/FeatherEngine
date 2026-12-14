@@ -68,6 +68,14 @@ bool Engine::is_demo() {
 #endif
 }
 
+bool Engine::is_dump_db() {
+#if BETA
+	return dump_db_setting.get();
+#else
+	return false;
+#endif
+}
+
 double Engine::get_current_delta_time() const {
 	return _current_dt;
 }

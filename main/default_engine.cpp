@@ -112,7 +112,7 @@ bool DefaultEngine::run() {
 		std::println(std::cerr, "warning: --set {} matches no setting", name);
 
 #if BETA
-	if (dump_db_setting.get()) {
+	if (is_dump_db()) {
 		ClassDB::get()->print_db();
 		return true;
 	}
