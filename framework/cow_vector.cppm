@@ -380,9 +380,12 @@ public:
 	}
 
 	// Modifiers
+	// A shared buffer is released rather than cloned, so clearing never copies or allocates.
 	void clear() noexcept {
-		if (_buf && _buf->size > 0) {
-			ensure_unique();
+		if (_buf && _buf.use_count() > 1) {
+			_buf.reset();
+		}
+		else if (_buf && _buf->size > 0) {
 			for (size_t i = 0; i < _buf->size; ++i) {
 				_buf->data[i].~T();
 			}

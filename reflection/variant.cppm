@@ -367,7 +367,7 @@ public:
 			else if constexpr (std::is_same_v<T, std::string>) {
 				return std::get<String>(_data).to_std_string();
 			}
-			else if constexpr (is_cow_vector<T>) {
+			else if constexpr (is_cow_vector<T> && !std::is_same_v<T, ByteArray>) {
 				const VariantArray& array = std::get<VariantArray>(_data);
 				T result;
 				result.reserve(array.size());
@@ -409,10 +409,8 @@ public:
 		}
 	}
 
-	// Equality operators
+	// No operator!= of its own, so C++20 also uses this for `value == variant` with the operands reversed.
 	bool operator==(const Variant& other) const;
-
-	inline bool operator!=(const Variant& other) const { return !(*this == other); }
 
 	// String conversion for debugging
 	std::string to_string() const;

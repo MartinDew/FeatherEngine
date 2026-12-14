@@ -9,6 +9,7 @@ module;
 export module feather.framework:string;
 
 import std.compat;
+import :assert;
 import :cow_vector;
 import :ftype;
 import :static_string;
@@ -32,8 +33,8 @@ constexpr bool is_ascii_space(char c) noexcept {
 export namespace feather {
 
 // A byte string (UTF-8 by convention) in a copy-on-write buffer: copies share the characters and a write clones
-// them only while shared. The buffer is either absent (empty string) or holds size() chars followed by '\0'.
-class String {
+// them only while shared. The buffer holds size() chars followed by '\0', or no chars at all while empty.
+class FEATHER_FRAMEWORK_API String {
 	FSTRUCT(builtin);
 
 public:
@@ -48,8 +49,9 @@ public:
 	String(std::string_view str) { append(str); }
 	String(const std::string& str) : String(std::string_view(str)) {}
 	String(StaticString str) : String(str.str()) {}
+	String(std::nullptr_t) = delete;
 
-	[[method]] [[nodiscard]] size_t length() const noexcept { return size(); }
+	[[method]] [[nodiscard]] size_t get_length() const noexcept { return size(); }
 	[[nodiscard]] size_t size() const noexcept { return _chars.empty() ? 0 : _chars.size() - 1; }
 	[[method]] [[nodiscard]] bool is_empty() const noexcept { return size() == 0; }
 	[[nodiscard]] bool empty() const noexcept { return is_empty(); }
@@ -64,8 +66,12 @@ public:
 	[[nodiscard]] std::string to_std_string() const { return std::string(view()); }
 
 	// Reads never clone a shared buffer, so there is no mutable operator[]; set() is the write.
-	char operator[](size_t index) const noexcept { return _chars[index]; }
-	void set(size_t index, char c) { _chars[index] = c; }
+	// index == size() reads the terminator, as with std::string.
+	char operator[](size_t index) const noexcept { return c_str()[index]; }
+	void set(size_t index, char c) {
+		fassert(index < size(), "String::set index out of range");
+		_chars[index] = c;
+	}
 
 	const_iterator begin() const noexcept { return c_str(); }
 	const_iterator end() const noexcept { return c_str() + size(); }
@@ -74,13 +80,16 @@ public:
 		if (str.empty()) {
 			return *this;
 		}
-		const size_t old_size = size();
-		_chars.reserve(old_size + str.size() + 1);
-		_chars.resize(old_size);
-		for (char c : str) {
-			_chars.push_back(c);
+		// A view of this String's own chars would dangle once the buffer grows, so it is copied first.
+		if (std::less_equal<const char*> {}(c_str(), str.data()) && std::less<const char*> {}(str.data(), end())) {
+			return append(String(str).view());
 		}
-		_chars.push_back('\0');
+		const size_t old_size = size();
+		_chars.resize(old_size);
+		_chars.resize(old_size + str.size() + 1);
+		char* chars = _chars.data();
+		std::memcpy(chars + old_size, str.data(), str.size());
+		chars[old_size + str.size()] = '\0';
 		return *this;
 	}
 
@@ -226,40 +235,42 @@ public:
 
 	template <class... TArgs>
 	[[nodiscard]] static String format(std::format_string<TArgs...> fmt, TArgs&&... args) {
-		String result;
-		std::vformat_to(std::back_inserter(result._chars), fmt.get(), std::make_format_args(args...));
-		if (!result._chars.empty()) {
-			result._chars.push_back('\0');
-		}
-		return result;
+		return String(std::vformat(fmt.get(), std::make_format_args(args...)));
 	}
 
 	[[nodiscard]] bool is_shared() const noexcept { return _chars.is_shared(); }
 	void swap(String& other) noexcept { _chars.swap(other._chars); }
-	friend void swap(String& a, String& b) noexcept { a.swap(b); }
+	inline friend void swap(String& a, String& b) noexcept { a.swap(b); }
 
-	friend String operator+(const String& a, std::string_view b) {
+	inline friend String operator+(const String& a, std::string_view b) {
 		String result;
 		result.reserve(a.size() + b.size());
 		result.append(a.view());
 		result.append(b);
 		return result;
 	}
-	friend String operator+(std::string_view a, const String& b) {
+	inline friend String operator+(std::string_view a, const String& b) {
 		String result;
 		result.reserve(a.size() + b.size());
 		result.append(a);
 		result.append(b.view());
 		return result;
 	}
-	friend String operator+(const String& a, const String& b) { return a + b.view(); }
-	friend String operator+(const String& a, const char* b) { return a + std::string_view(b); }
+	inline friend String operator+(const String& a, const String& b) { return a + b.view(); }
+	inline friend String operator+(const String& a, const char* b) { return a + std::string_view(b); }
 
-	friend bool operator==(const String& a, const String& b) noexcept { return a.view() == b.view(); }
-	friend bool operator==(const String& a, std::string_view b) noexcept { return a.view() == b; }
-	friend bool operator==(const String& a, const char* b) noexcept { return a.view() == std::string_view(b); }
-	friend std::strong_ordering operator<=>(const String& a, const String& b) noexcept { return a.view() <=> b.view(); }
-	friend std::strong_ordering operator<=>(const String& a, std::string_view b) noexcept { return a.view() <=> b; }
+	// The String operand is deduced, never converted, so a type convertible to both String and its own comparison
+	// (Variant) keeps a single candidate; the other operand is anything that views as characters.
+	template <std::same_as<String> S, class T>
+		requires std::is_convertible_v<const T&, std::string_view>
+	friend bool operator==(const S& a, const T& b) noexcept {
+		return a.view() == std::string_view(b);
+	}
+	template <std::same_as<String> S, class T>
+		requires std::is_convertible_v<const T&, std::string_view>
+	friend std::strong_ordering operator<=>(const S& a, const T& b) noexcept {
+		return a.view() <=> std::string_view(b);
+	}
 
 private:
 	String _map_ascii(char (*map)(char) noexcept) const {
