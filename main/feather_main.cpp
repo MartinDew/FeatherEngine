@@ -11,6 +11,7 @@ struct Main {
 	LaunchSettings _launch_settings;
 	ProjectSettings _project_settings;
 	FileSystem _filesystem;
+	JobScheduler _job_scheduler;
 	ResourceLoader _resource_loader;
 
 	int exit_code = 0;

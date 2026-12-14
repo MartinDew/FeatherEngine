@@ -24,22 +24,22 @@ public:
 	Callable() = default;
 
 	// Already marshalled: `function` reads its `param_amount` Variants itself.
-	Callable(Function function, uint8_t param_amount);
+	explicit Callable(Function function, uint8_t param_amount);
 	// `default_args` are the values of the last parameters, used when a call leaves them out.
-	Callable(Function function, uint8_t param_amount, std::vector<Variant> default_args);
+	explicit Callable(Function function, uint8_t param_amount, std::vector<Variant> default_args);
 
 	// Defined in :callable_templates, where Variant is complete; their VariantBindable check is a static_assert there.
 	template <class TRet, class... TArgs>
-	Callable(std::function<TRet(TArgs...)> function);
+	explicit Callable(std::function<TRet(TArgs...)> function);
 
 	template <class TRet, class... TArgs>
-	Callable(std::function<TRet(TArgs...)> function, std::vector<Variant> default_args);
+	explicit Callable(std::function<TRet(TArgs...)> function, std::vector<Variant> default_args);
 
 	template <class TRet, class... TArgs>
-	Callable(TRet (*function_ptr)(TArgs...));
+	explicit Callable(TRet (*function_ptr)(TArgs...));
 
 	template <class TRet, class... TArgs>
-	Callable(TRet (*function_ptr)(TArgs...), std::vector<Variant> default_args);
+	explicit Callable(TRet (*function_ptr)(TArgs...), std::vector<Variant> default_args);
 
 	Variant call(std::span<Variant> params) const;
 
