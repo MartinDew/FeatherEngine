@@ -56,6 +56,14 @@ jobs:
           - name: Windows LLVM
             os: windows-latest
             toolchain_flag: "--toolchain=clang-cl"
+        # Shared modules only link on Windows when every cross-module symbol is inline or exported.
+        include:
+          - mode: debug
+            config:
+              name: Windows LLVM shared
+              os: windows-latest
+              toolchain_flag: "--toolchain=clang-cl --link_mode=shared"
+              shared: true
 
     env:
       # The Linux container runs as root, which xmake refuses without this.
@@ -167,6 +175,7 @@ jobs:
 
       # ── Upload artifacts ───────────────────────────────────────────────────
       - name: Upload binaries
+        if: ${{ !matrix.config.shared }}
         uses: actions/upload-artifact@v4
         with:
           name: feather-${{ matrix.config.name }}-${{ matrix.mode }}
