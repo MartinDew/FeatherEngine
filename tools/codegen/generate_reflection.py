@@ -1121,7 +1121,11 @@ def generate_register_header(subfolder: str, classes: list, dir_emissions: list,
                     imports.append(f"import :{part};")
     if described or described_enums or bound_enums:
         imports.append("import std;")
-        imports.append("import feather.framework;")
+        # Inside framework the primary interface re-exports this partition, so name the descriptor partitions.
+        if owner == "feather.framework":
+            imports += [f"import :{part};" for part in ("ftype", "static_string") if part not in seen]
+        else:
+            imports.append("import feather.framework;")
     if described_enums or bound_enums or (described and not external_bind):
         if owner == "feather.reflection":
             imports.append("import :enum_info;")

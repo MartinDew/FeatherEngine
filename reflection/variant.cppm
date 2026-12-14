@@ -8,6 +8,16 @@ import :reflected;
 import :reflection_utils;
 import feather.math;
 
+namespace feather {
+
+template <class T>
+constexpr bool is_cow_vector = false;
+
+template <class T>
+constexpr bool is_cow_vector<CowVector<T>> = true;
+
+} // namespace feather
+
 export namespace feather {
 
 enum class VariantType : uint8_t {
@@ -115,15 +125,21 @@ consteval VariantType get_variant_type() {
 	else if constexpr (std::is_same_v<Transform, T>) {
 		return VariantType::TRANSFORM;
 	}
-	else if constexpr (std::is_same_v<T, std::string> || std::is_same_v<T, std::string_view>) {
+	else if constexpr (
+			std::is_same_v<T, String> || std::is_same_v<T, std::string> || std::is_same_v<T, std::string_view>
+	)
+	{
 		return VariantType::STRING;
 	}
-	else if constexpr (std::is_same_v<T, VariantArray> || std::is_array_v<T> || is_contiguous_container<T>) {
+	// Before ARRAY: ByteArray is a CowVector too.
+	VARIANT_TYPE_OPTION(ByteArray, BYTE_ARRAY)
+	else if constexpr (
+			std::is_same_v<T, VariantArray> || std::is_array_v<T> || is_contiguous_container<T> || is_cow_vector<T>
+	) {
 		return VariantType::ARRAY;
 	}
 	VARIANT_TYPE_OPTION(RID, RID)
 	VARIANT_TYPE_OPTION(Path, PATH)
-	VARIANT_TYPE_OPTION(ByteArray, BYTE_ARRAY)
 	VARIANT_TYPE_OPTION(Callable, CALLABLE)
 	// object
 	else if constexpr (
@@ -183,6 +199,42 @@ public:
 	bool operator==(const ValueBox& other) const;
 };
 
+// C++ type held for each VariantType. The enum and InternalVariant orders differ, so this can't be index-based.
+template <VariantType>
+struct variant_storage;
+
+#define FEATHER_VARIANT_STORAGE(variant_type, cpp_type)                                                                \
+	template <>                                                                                                        \
+	struct variant_storage<VariantType::variant_type> {                                                                \
+		using type = cpp_type;                                                                                         \
+	};
+
+FEATHER_VARIANT_STORAGE(NIL, std::monostate)
+FEATHER_VARIANT_STORAGE(BOOL, bool)
+FEATHER_VARIANT_STORAGE(INT, int64_t)
+FEATHER_VARIANT_STORAGE(FLOAT, real_t)
+FEATHER_VARIANT_STORAGE(VECTOR3, Vector3)
+FEATHER_VARIANT_STORAGE(VECTOR2, Vector2)
+FEATHER_VARIANT_STORAGE(VERTEX, Vertex)
+FEATHER_VARIANT_STORAGE(COLOR, Color)
+FEATHER_VARIANT_STORAGE(VECTOR4, Vector4)
+FEATHER_VARIANT_STORAGE(QUATERNION, Quaternion)
+FEATHER_VARIANT_STORAGE(MATRIX, Matrix)
+FEATHER_VARIANT_STORAGE(TRANSFORM, Transform)
+FEATHER_VARIANT_STORAGE(RID, RID)
+FEATHER_VARIANT_STORAGE(STRING, String)
+FEATHER_VARIANT_STORAGE(ARRAY, VariantArray)
+FEATHER_VARIANT_STORAGE(PATH, Path)
+FEATHER_VARIANT_STORAGE(BYTE_ARRAY, ByteArray)
+FEATHER_VARIANT_STORAGE(OBJECT, Reflected*)
+FEATHER_VARIANT_STORAGE(VALUE, ValueBox)
+FEATHER_VARIANT_STORAGE(CALLABLE, Callable)
+
+#undef FEATHER_VARIANT_STORAGE
+
+template <VariantType T>
+using variant_storage_t = typename variant_storage<T>::type;
+
 } // namespace feather
 
 export namespace feather {
@@ -201,7 +253,7 @@ class FEATHER_REFLECTION_API Variant {
 			Quaternion,
 			Matrix,
 			Transform,
-			std::string,
+			String,
 			Path,
 			VariantArray,
 			RID,
@@ -241,7 +293,7 @@ public:
 					   , _type { VariantType::OBJECT } {}
 
 	// String literal constructor
-	inline Variant(const char* str) : _data(std::string(str)), _type(VariantType::STRING) {}
+	inline Variant(const char* str) : _data(String(str)), _type(VariantType::STRING) {}
 
 	// An empty optional is NIL.
 	template <VariantCompatible T>
@@ -270,13 +322,14 @@ public:
 			_data = std::move(value);
 		}
 		else if constexpr (type == VariantType::STRING) {
-			_data = std::string(value);
+			_data = String(value);
 		}
 		else if constexpr (type == VariantType::ARRAY) {
 			if constexpr (std::is_same_v<T, VariantArray>)
 				_data = std::move(value);
 			else {
-				_data = VariantArray { value.begin(), value.end() };
+				// Const iteration, so a CowVector sharing its buffer with the caller isn't cloned to be read.
+				_data = VariantArray { std::cbegin(value), std::cend(value) };
 			}
 		}
 		else if constexpr (type == VariantType::OBJECT) {
@@ -335,26 +388,24 @@ public:
 			return *this;
 		}
 		else {
-			if (get_variant_type<T>() != _type)
+			constexpr VariantType type = get_variant_type<T>();
+			if (type != _type)
 				return std::unexpected("Variant type does not match requested type");
 
-			if constexpr (std::is_same_v<T, bool>) {
-				return std::get<bool>(_data);
+			if constexpr (type == VariantType::ARRAY && is_cow_vector<T>) {
+				const VariantArray& array = std::get<VariantArray>(_data);
+				T result;
+				result.reserve(array.size());
+				for (const Variant& element : array) {
+					auto value = element.as<typename T::value_type>();
+					if (!value) {
+						return std::unexpected(value.error());
+					}
+					result.push_back(std::move(*value));
+				}
+				return result;
 			}
-			else if constexpr (std::is_integral_v<T> && !std::is_same_v<T, bool>) {
-				return static_cast<T>(std::get<int64_t>(_data));
-			}
-			else if constexpr (std::is_floating_point_v<T>) {
-				return static_cast<T>(std::get<real_t>(_data));
-			}
-			else if constexpr (std::is_same_v<T, std::string_view>) {
-				// Views this Variant's string, so it lives only as long as the Variant holds it.
-				return T(std::get<std::string>(_data));
-			}
-			else if constexpr (std::is_enum_v<T>) {
-				return static_cast<T>(std::get<int64_t>(_data));
-			}
-			else if constexpr (is_reflected_value_type<T>) {
+			else if constexpr (type == VariantType::VALUE) {
 				const ValueBox& box = std::get<ValueBox>(_data);
 				if (!box.is_class(FType<T>::name)) {
 					return std::unexpected("Variant value is not of the requested class");
@@ -375,15 +426,16 @@ public:
 				}
 				return object;
 			}
-			else
-				return std::get<T>(_data);
+			else {
+				// The stored type converts to T: int64_t narrows, String views as std::string_view (alive only
+				// while this Variant holds it) or copies into std::string, and every other type is held as is.
+				return static_cast<T>(std::get<variant_storage_t<type>>(_data));
+			}
 		}
 	}
 
-	// Equality operators
+	// No operator!= of its own, so C++20 also uses this for `value == variant` with the operands reversed.
 	bool operator==(const Variant& other) const;
-
-	inline bool operator!=(const Variant& other) const { return !(*this == other); }
 
 	// String conversion for debugging
 	std::string to_string() const;
@@ -474,6 +526,7 @@ public:
 	inline operator Matrix() const { return as<Matrix>().value(); }
 	inline operator Transform() const { return as<Transform>().value(); }
 	inline operator std::string() const { return as<std::string>().value(); }
+	inline operator String() const { return as<String>().value(); }
 	inline operator Path() const { return as<Path>().value(); }
 	inline operator ByteArray() const { return as<ByteArray>().value(); }
 	inline operator RID() const { return as<RID>().value(); }

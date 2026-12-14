@@ -743,13 +743,13 @@ VexRenderer::_get_or_create_mesh_buffers(const std::shared_ptr<MeshData>& mesh, 
 	const auto& vertices = mesh->get_vertices();
 	vex::Buffer vb =
 			graphics.CreateBuffer(vex::BufferDesc::CreateVertexBufferDesc("Mesh VB", sizeof(Vertex) * vertices.size()));
-	ctx.EnqueueDataUpload(vb, std::as_bytes(std::span<Vertex>(vertices)));
+	ctx.EnqueueDataUpload(vb, std::as_bytes(std::span<const Vertex>(vertices)));
 
 	// Create index buffer
 	const auto& indices = mesh->get_indices();
 	vex::Buffer ib =
 			graphics.CreateBuffer(vex::BufferDesc::CreateIndexBufferDesc("Mesh IB", sizeof(uint32_t) * indices.size()));
-	ctx.EnqueueDataUpload(ib, std::as_bytes(std::span<Index>(indices)));
+	ctx.EnqueueDataUpload(ib, std::as_bytes(std::span<const Index>(indices)));
 
 	ctx.Barrier(vb, RHIBarrierAccess::MemoryRead);
 	ctx.Barrier(ib, RHIBarrierAccess::MemoryRead);
