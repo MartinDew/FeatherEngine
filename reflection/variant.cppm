@@ -8,6 +8,16 @@ import :reflected;
 import :reflection_utils;
 import feather.math;
 
+namespace feather {
+
+template <class T>
+constexpr bool is_cow_vector = false;
+
+template <class T>
+constexpr bool is_cow_vector<CowVector<T>> = true;
+
+} // namespace feather
+
 export namespace feather {
 
 enum class VariantType : uint8_t {
@@ -73,12 +83,6 @@ enum class VariantOperator : uint8_t {
 	In,
 	MAX
 };
-
-template <class T>
-constexpr bool is_cow_vector = false;
-
-template <class T>
-constexpr bool is_cow_vector<CowVector<T>> = true;
 
 #define VARIANT_TYPE_OPTION(class_name, variant_name)                                                                  \
 	else if constexpr (std::is_same_v<T, class_name>) {                                                                \
