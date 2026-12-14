@@ -9,7 +9,7 @@ option_end()
 target("core")
     add_rules("feather.module")
     add_deps("reflection")
-    add_packages("taywee_args", {public = true})
+    add_packages("taywee_args", "flight", {public = true})
     -- SDL3 owns process-global state: linked once into the executable unless it is shared.
     if is_plat("windows", "mingw") or not has_config("static_modules") then
         add_packages("sdl3", {public = true})
