@@ -28,7 +28,7 @@ enum class JobPriority : uint8_t {
 class FEATHER_CORE_API Job {
 	FCLASS(novtable, no_component);
 
-	// Defined in the .cpp: GCC loses flight::Job's friendship with start_job when Job<T> is completed in an interface.
+	// Shared by every copy a Variant makes; defined in the .cpp so importers never see the flight job or its sync.
 	struct State;
 	std::shared_ptr<State> _state;
 
