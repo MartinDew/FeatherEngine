@@ -2,51 +2,41 @@ export module feather.reflection:callable;
 
 import std.compat;
 import feather.framework;
-import :variant;
 
 export namespace feather {
 
+class Variant;
+
 class FEATHER_REFLECTION_API Callable {
-	std::function<Variant(std::span<Variant>)> _internal_func;
-	uint8_t _param_amount;
+	using Function = std::function<Variant(std::span<Variant>)>;
+
+	// Copies share the target, so a copy compares equal to its source.
+	std::shared_ptr<const Function> _function;
+	uint8_t _param_amount = 0;
 
 public:
-	Callable();
-	template <class TRet, class... TArgs>
-		requires VariantBindable<TRet, TArgs...>
-	Callable(std::function<TRet(TArgs...)> func)
-			: _internal_func { [func](std::span<Variant> params) {
-				return invoke_with_variants<TRet, TArgs...>(func, params);
-			} }
-			, _param_amount { sizeof...(TArgs) } {}
+	Callable() = default;
 
-	// Already marshalled: `func` reads its `param_amount` Variants itself.
-	inline Callable(std::function<Variant(std::span<Variant>)> func, uint8_t param_amount)
-			: _internal_func { std::move(func) }
-			, _param_amount { param_amount } {}
+	// Already marshalled: `function` reads its `param_amount` Variants itself.
+	Callable(Function function, uint8_t param_amount);
+
+	// Defined in :callable_templates, where Variant is complete; their VariantBindable check is a static_assert there.
+	template <class TRet, class... TArgs>
+	Callable(std::function<TRet(TArgs...)> function);
 
 	template <class TRet, class... TArgs>
-		requires VariantBindable<TRet, TArgs...>
-	Callable(TRet (*func_ptr)(TArgs...)) : Callable(std::function<TRet(TArgs...)>(func_ptr)) {}
-
-	Callable(Callable&&) = default;
-	Callable(const Callable&) = default;
-	Callable& operator=(const Callable&) = default;
-	Callable& operator=(Callable&&) = default;
+	Callable(TRet (*function_ptr)(TArgs...));
 
 	Variant call(std::span<Variant> params) const;
 
-	Variant call(auto&&... args) const {
-		if constexpr (sizeof...(args) == 0) {
-			return call(std::span<Variant>());
-		}
-		else {
-			Variant params[] = { args... };
-			return call(std::span<Variant>(params, sizeof...(args)));
-		}
-	}
+	template <class... TArgs>
+	Variant call(TArgs&&... args) const;
 
+	// Both defined out of line: comparing the function here instantiates std::span<Variant> while Variant is
+	// incomplete, which GCC modules and MSVC's STL reject.
 	bool is_valid() const;
+	// Equal when one is a copy of the other, or both are invalid.
+	bool operator==(const Callable& other) const;
 };
 
 } // namespace feather

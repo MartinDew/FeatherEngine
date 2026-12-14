@@ -3,6 +3,7 @@ export module feather.reflection:variant;
 import std.compat;
 import feather.framework;
 import :variant_array;
+export import :callable;
 import :reflected;
 import :reflection_utils;
 import feather.math;
@@ -33,6 +34,7 @@ enum class VariantType : uint8_t {
 	OBJECT,
 	// A reflected value type owned by the Variant
 	VALUE,
+	CALLABLE,
 	// Invalid
 	INVALID
 };
@@ -122,6 +124,7 @@ consteval VariantType get_variant_type() {
 	VARIANT_TYPE_OPTION(RID, RID)
 	VARIANT_TYPE_OPTION(Path, PATH)
 	VARIANT_TYPE_OPTION(ByteArray, BYTE_ARRAY)
+	VARIANT_TYPE_OPTION(Callable, CALLABLE)
 	// object
 	else if constexpr (
 			(std::is_pointer_v<T> && std::is_base_of_v<Reflected, std::remove_pointer_t<T>>) ||
@@ -204,7 +207,8 @@ class FEATHER_REFLECTION_API Variant {
 			RID,
 			ByteArray,
 			Reflected*,
-			ValueBox>;
+			ValueBox,
+			Callable>;
 
 	InternalVariant _data;
 	VariantType _type;
@@ -392,8 +396,8 @@ public:
 	static VariantType get_operator_return_type(VariantOperator op, VariantType a, VariantType b = VariantType::NIL);
 	static std::string_view get_operator_name(VariantOperator op);
 
-	// False for NIL, false, 0, 0.0, an empty string, path, array or byte array, a null object, and a math value equal
-	// to its default (zero vector, identity quaternion...).
+	// False for NIL, false, 0, 0.0, an empty string, path, array or byte array, a null object, an invalid Callable, and
+	// a math value equal to its default (zero vector, identity quaternion...).
 	bool booleanize() const;
 
 	// C++ conveniences over evaluate(); unsupported operands fail an fassert. Hidden friends, so `vector < vector`
@@ -474,6 +478,7 @@ public:
 	inline operator ByteArray() const { return as<ByteArray>().value(); }
 	inline operator RID() const { return as<RID>().value(); }
 	inline operator VariantArray() const { return as<VariantArray>().value(); }
+	inline operator Callable() const { return as<Callable>().value(); }
 	// Null when the Variant holds no object.
 	inline operator Reflected*() const { return _object(); }
 };
