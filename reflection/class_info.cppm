@@ -216,8 +216,19 @@ struct FEATHER_REFLECTION_API ClassInfo {
 		AccessLevel access = AccessLevel::Public;
 		bool is_static = false;
 		uint8_t param_count = 0;
+		// Values of the last parameters, used when a call leaves them out.
+		std::vector<Variant> default_args;
 		// Takes a pointer to an instance of the declaring class, like the property accessors; null for a static method.
 		Variant (*invoke)(void* self, std::span<Variant> args) = nullptr;
+
+		// Like invoke, but fills in default_args for the parameters `args` leaves out.
+		Variant call(void* self, std::span<Variant> args) const {
+			if (args.size() == param_count) {
+				return invoke(self, args);
+			}
+			std::vector<Variant> padded = pad_with_defaults(args, default_args, param_count);
+			return invoke(self, padded);
+		}
 	};
 
 	std::vector<Method> methods;
@@ -352,8 +363,26 @@ constexpr void add_property(ClassInfo& info, const PropertyDesc<Getter, Setter>&
 	info.properties.push_back(std::move(prop));
 }
 
-template <class T, auto Function, bool Strict>
-constexpr void add_method(ClassInfo& info, const MethodDesc<Function, Strict>& desc) {
+template <class Tuple>
+std::vector<Variant> make_default_args(Tuple&& values) {
+	std::vector<Variant> result;
+	std::apply([&result](auto&&... value) { (result.push_back(Variant(std::forward<decltype(value)>(value))), ...); },
+			std::forward<Tuple>(values));
+	return result;
+}
+
+template <auto Defaults>
+std::vector<Variant> get_default_args() {
+	if constexpr (std::is_null_pointer_v<decltype(Defaults)>) {
+		return {};
+	}
+	else {
+		return make_default_args(Defaults());
+	}
+}
+
+template <class T, auto Function, bool Strict, auto Defaults>
+constexpr void add_method(ClassInfo& info, const MethodDesc<Function, Strict, Defaults>& desc) {
 	using F = decltype(Function);
 
 	if constexpr (std::is_member_function_pointer_v<F>) {
@@ -365,6 +394,7 @@ constexpr void add_method(ClassInfo& info, const MethodDesc<Function, Strict>& d
 						{ .name = desc.name,
 						  .access = desc.access,
 						  .param_count = sizeof...(A),
+						  .default_args = get_default_args<Defaults>(),
 						  .invoke = [](void* self, std::span<Variant> args) -> Variant {
 							  T* instance = static_cast<T*>(self);
 							  return invoke_with_variants<R, A...>(
@@ -389,6 +419,7 @@ constexpr void add_method(ClassInfo& info, const MethodDesc<Function, Strict>& d
 						  .access = desc.access,
 						  .is_static = true,
 						  .param_count = sizeof...(A),
+						  .default_args = get_default_args<Defaults>(),
 						  .invoke = [](void*, std::span<Variant> args) -> Variant {
 							  return invoke_with_variants<R, A...>(Function, args);
 						  } }

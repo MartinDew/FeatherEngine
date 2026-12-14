@@ -108,6 +108,7 @@ class MethodPlan:
     strict: bool            # true when force-bound via [[method]] (hard error if unbindable)
     is_static: bool = False
     condition: str = None   # verbatim (flattened) #if expression guarding this member, if any
+    defaults: list = dc_field(default_factory=list)  # default expressions of the trailing parameters
 
 
 @dataclass
@@ -162,6 +163,47 @@ def _split_top_level(s: str) -> list:
     return out
 
 
+def parse_default_arguments(decl: str, literal_decl: str, paren_pos: int) -> list:
+    """Splits the parameter list opening at decl[paren_pos] on depth-0 commas; a template comma inside a default
+    (foo<1, 2>()) mis-splits. Defaults are sliced from literal_decl, the same text with its literals intact."""
+    params, start, depth, angle, seen_eq = [], paren_pos + 1, 0, 0, False
+    for idx in range(paren_pos + 1, len(decl)):
+        ch = decl[idx]
+        if depth == 0 and angle == 0 and ch in ",)":
+            params.append((start, idx))
+            start, angle, seen_eq = idx + 1, 0, False
+            if ch == ")":
+                break
+            continue
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "=" and depth == 0 and angle == 0:
+            seen_eq = True
+        elif ch == "<" and depth == 0 and not seen_eq:
+            angle += 1
+        elif ch == ">" and depth == 0 and angle > 0 and not seen_eq:
+            angle -= 1
+    defaults = []
+    for begin, end in params:
+        d, a = 0, 0
+        for i in range(begin, end):
+            ch = decl[i]
+            if ch in "([{":
+                d += 1
+            elif ch in ")]}":
+                d -= 1
+            elif ch == "<" and d == 0:
+                a += 1
+            elif ch == ">" and d == 0 and a > 0:
+                a -= 1
+            elif ch == "=" and d == 0 and a == 0:
+                defaults.append(literal_decl[i + 1:end].strip())
+                break
+    return defaults
+
+
 def parse_field_attributes(prefix_text: str) -> dict:
     """
     Parse the [[...]] attributes that appear immediately before a member.
@@ -197,7 +239,7 @@ def _line_of(text: str, offset: int) -> int:
     return text.count("\n", 0, offset) + 1
 
 
-def blank_comments_and_literals(text: str) -> str:
+def blank_comments_and_literals(text: str, keep_literals: bool = False) -> str:
     """Return a same-length copy of text with comment/string/char literal
     bodies blanked to spaces (newlines preserved), so offsets/line numbers
     still line up with the original and downstream scanning never has to
@@ -224,6 +266,17 @@ def blank_comments_and_literals(text: str) -> str:
                 i += 2
             continue
         c = text[i]
+        if c in ("\"", "'") and keep_literals:
+            out.append(c)
+            i += 1
+            while i < n and text[i] != c:
+                step = 2 if text[i] == "\\" and i + 1 < n else 1
+                out.append(text[i:i + step])
+                i += step
+            if i < n:
+                out.append(c)
+                i += 1
+            continue
         if c in ("\"", "'"):
             out.append(" ")
             i += 1
@@ -493,7 +546,7 @@ _NON_MEMBER_LEAD_WORDS = {"friend", "using", "typedef", "static_assert", "templa
 _IDENT_RE = re.compile(r"[A-Za-z_]\w*")
 
 
-def classify_chunk(chunk: str):
+def classify_chunk(chunk: str, literal_chunk: str = None):
     """Parses the leading [[...]] attributes off a member chunk (see
     iter_member_chunks) and classifies the rest. Returns a dict:
       {"attrs": {...}, "kind": "method"|"field"|None, ...kind-specific keys}
@@ -502,9 +555,12 @@ def classify_chunk(chunk: str):
     the caller skips those outright, attrs or not."""
     attr_text, decl = _strip_leading_attrs(chunk)
     attrs = parse_field_attributes(attr_text)
+    decl_start = len(chunk) - len(decl.lstrip())
     decl = decl.strip()
     if decl.endswith(";"):
         decl = decl[:-1].rstrip()
+    # literal_chunk lines up with chunk character for character, so decl's offsets carry over.
+    literal_decl = (literal_chunk or chunk)[decl_start:decl_start + len(decl)]
 
     fw = _IDENT_RE.match(decl)
     if not decl or (fw and fw.group(0) in _NON_MEMBER_LEAD_WORDS):
@@ -542,7 +598,8 @@ def classify_chunk(chunk: str):
         is_dtor = prefix[:name_m.start()].rstrip().endswith("~")
         is_static = bool(re.search(r"(?<!\w)static(?!\w)", prefix[:name_m.start()]))
         return {"attrs": attrs, "kind": "method", "name": name,
-                "is_static": is_static, "is_dtor": is_dtor}
+                "is_static": is_static, "is_dtor": is_dtor,
+                "defaults": parse_default_arguments(decl, literal_decl, paren_pos)}
 
     region = decl if eq_pos is None else decl[:eq_pos]
     region = region.rstrip()
@@ -568,7 +625,8 @@ def classify_chunk(chunk: str):
 # --------------------------------------------------------------------------- #
 
 def build_class(name: str, parent: str, tag: str, body: str, header: Path, fclass_index: list,
-                 body_start: int, body_end: int, registry: Registry, dir_name: str) -> "ClassDesc | None":
+                 body_start: int, body_end: int, registry: Registry, dir_name: str,
+                 literal_body: str = None) -> "ClassDesc | None":
     """Returns None if no FCLASS(...)/FSTRUCT(...) occurrence falls inside
     [body_start, body_end) -- find_class_bodies() finds every class/struct
     definition, reflected or not, so this is what stops a plain helper struct
@@ -639,7 +697,8 @@ def build_class(name: str, parent: str, tag: str, body: str, header: Path, fclas
                 current_access = item[1]
                 continue
             _, chunk, offset, condition, cond_path = item
-            info = classify_chunk(chunk)
+            literal_chunk = literal_body[offset:offset + len(chunk)] if literal_body is not None else None
+            info = classify_chunk(chunk, literal_chunk)
             attrs = info["attrs"]
             kind = info["kind"]
             if kind is None:
@@ -776,7 +835,7 @@ def _handle_method(cls: ClassDesc, info: dict, access: str, condition: str, offs
 
     cls.methods.append(MethodPlan(
         name=name, bind_name=bind_name, access=access, strict=forced,
-        is_static=info["is_static"], condition=condition
+        is_static=info["is_static"], condition=condition, defaults=info["defaults"]
     ))
 
 
@@ -849,6 +908,12 @@ def generate_gen_header(classes: list, header: Path, project_root: Path, registr
             for section, line in modifier.gen_body_lines(c, cls_ctx):
                 section_lines[section].append(line)
 
+        for m in c.methods:
+            if not m.defaults:
+                continue
+            line = _defaults_helper_line(c, m)
+            private_lines.append(hoist(macro, "DEFAULTS", [line], m.condition) if m.condition else line)
+
         body = []
         if not external_bind:
             body.append("friend class ClassDB;")
@@ -908,9 +973,25 @@ def _property_entry(c: ClassDesc, p: PropertyPlan) -> str:
             f'{{ "{p.prop_name}"_ss, {ACCESS_ENUM[p.getter_access]}, {ACCESS_ENUM[p.setter_access]} }}')
 
 
+def _defaults_helper_name(m: MethodPlan) -> str:
+    return f"_feather_get_default_args_{m.name}"
+
+
+def _defaults_helper_line(c: ClassDesc, m: MethodPlan) -> str:
+    """A static member of the class, so each default is evaluated with the class's own scope and access.
+    A braced default builds its parameter type directly: a bare {} can't initialize a tuple element."""
+    tuple_type = f"::feather::default_args_t<&{c.name}::{m.name}, {len(m.defaults)}>"
+    elements = [f"std::tuple_element_t<{i}, {tuple_type}>{d}" if d.startswith("{") else d
+                for i, d in enumerate(m.defaults)]
+    return f"\tstatic auto {_defaults_helper_name(m)}() {{ return {tuple_type} {{ {', '.join(elements)} }}; }}"
+
+
 def _method_entry(c: ClassDesc, m: MethodPlan) -> str:
-    strict = "" if m.strict else ", false"
-    return f'MethodDesc<&{c.name}::{m.name}{strict}> {{ "{m.bind_name}"_ss, {ACCESS_ENUM[m.access]} }}'
+    strict = "true" if m.strict else "false"
+    defaults = f", &{c.name}::{_defaults_helper_name(m)}" if m.defaults else ""
+    if not m.defaults and m.strict:
+        return f'MethodDesc<&{c.name}::{m.name}> {{ "{m.bind_name}"_ss, {ACCESS_ENUM[m.access]} }}'
+    return f'MethodDesc<&{c.name}::{m.name}, {strict}{defaults}> {{ "{m.bind_name}"_ss, {ACCESS_ENUM[m.access]} }}'
 
 
 def _tuple_lines(member: str, entries: list) -> list:
@@ -1244,11 +1325,13 @@ def process_header(header: Path, project_root: Path, registry: Registry, dir_nam
     occ = scan_fclass_occurrences(text)
     if not occ:
         return []
+    literal_text = blank_comments_and_literals(raw, keep_literals=True)
 
     classes = []
     for name, parent, tag, body_start, body_end, _decl_line in find_class_bodies(text):
         body = text[body_start:body_end]
-        cls = build_class(name, parent, tag, body, header, occ, body_start, body_end, registry, dir_name)
+        cls = build_class(name, parent, tag, body, header, occ, body_start, body_end, registry, dir_name,
+                          literal_text[body_start:body_end])
         if cls is not None:
             classes.append(cls)
     return classes

@@ -10,8 +10,10 @@ class Variant;
 class FEATHER_REFLECTION_API Callable {
 	using Function = std::function<Variant(std::span<Variant>)>;
 
-	// Copies share the target, so a copy compares equal to its source.
-	std::shared_ptr<const Function> _function;
+	struct State;
+
+	// Copies share the state, so a copy compares equal to its source.
+	std::shared_ptr<const State> _state;
 	uint8_t _param_amount = 0;
 
 public:
@@ -19,13 +21,21 @@ public:
 
 	// Already marshalled: `function` reads its `param_amount` Variants itself.
 	Callable(Function function, uint8_t param_amount);
+	// `default_args` are the values of the last parameters, used when a call leaves them out.
+	Callable(Function function, uint8_t param_amount, std::vector<Variant> default_args);
 
 	// Defined in :callable_templates, where Variant is complete; their VariantBindable check is a static_assert there.
 	template <class TRet, class... TArgs>
 	Callable(std::function<TRet(TArgs...)> function);
 
 	template <class TRet, class... TArgs>
+	Callable(std::function<TRet(TArgs...)> function, std::vector<Variant> default_args);
+
+	template <class TRet, class... TArgs>
 	Callable(TRet (*function_ptr)(TArgs...));
+
+	template <class TRet, class... TArgs>
+	Callable(TRet (*function_ptr)(TArgs...), std::vector<Variant> default_args);
 
 	Variant call(std::span<Variant> params) const;
 

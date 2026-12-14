@@ -480,7 +480,7 @@ Variant Variant::_internal_call(std::string_view method_name, std::span<Variant>
 		for (const ClassInfo::Method& method : info.methods) {
 			if (method.name == method_name) {
 				if (!enforce_public || method.access == AccessLevel::Public) {
-					result = method.invoke(object, args);
+					result = method.call(object, args);
 				}
 				return true;
 			}
@@ -488,6 +488,23 @@ Variant Variant::_internal_call(std::string_view method_name, std::span<Variant>
 		return false;
 	});
 	return result;
+}
+
+std::vector<Variant> pad_with_defaults(std::span<Variant> args, std::span<const Variant> defaults, size_t param_count) {
+	if (args.size() > param_count || args.size() + defaults.size() < param_count) {
+		fassert(false,
+				std::format("Expected {} to {} arguments and got {}",
+						param_count - std::min(defaults.size(), param_count),
+						param_count,
+						args.size()));
+	}
+	std::vector<Variant> padded;
+	padded.reserve(param_count);
+	padded.insert(padded.end(), args.begin(), args.end());
+	for (size_t i = args.size(); i < param_count; ++i) {
+		padded.push_back(defaults[i - (param_count - defaults.size())]);
+	}
+	return padded;
 }
 
 } //namespace feather

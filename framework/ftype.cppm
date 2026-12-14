@@ -25,12 +25,44 @@ struct PropertyDesc {
 	AccessLevel setter_access = AccessLevel::Public;
 };
 
+namespace ftype_detail {
+
+template <class>
+struct function_args;
+template <class C, class R, class... A>
+struct function_args<R (C::*)(A...)> {
+	using type = std::tuple<std::decay_t<A>...>;
+};
+template <class C, class R, class... A>
+struct function_args<R (C::*)(A...) const> : function_args<R (C::*)(A...)> {};
+template <class C, class R, class... A>
+struct function_args<R (C::*)(A...) noexcept> : function_args<R (C::*)(A...)> {};
+template <class C, class R, class... A>
+struct function_args<R (C::*)(A...) const noexcept> : function_args<R (C::*)(A...)> {};
+template <class R, class... A>
+struct function_args<R (*)(A...)> {
+	using type = std::tuple<std::decay_t<A>...>;
+};
+
+template <class Tuple, size_t Skip, size_t... I>
+auto tail_of(std::index_sequence<I...>) -> std::tuple<std::tuple_element_t<Skip + I, Tuple>...>;
+
+} // namespace ftype_detail
+
+// The tuple of the last N parameter types of a member or static function pointer, decayed.
+template <auto Function, size_t N>
+using default_args_t = decltype(ftype_detail::tail_of<typename ftype_detail::function_args<decltype(Function)>::type,
+		std::tuple_size_v<typename ftype_detail::function_args<decltype(Function)>::type> - N>(
+		std::make_index_sequence<N> {}));
+
 // Compile-time description of one method: a member function pointer or a static function pointer. A non-strict
 // method is skipped when its signature isn't Variant-marshalable; a strict one fails the build.
-template <auto Function, bool Strict = true>
+template <auto Function, bool Strict = true, auto Defaults = nullptr>
 struct MethodDesc {
 	static constexpr auto function = Function;
 	static constexpr bool strict = Strict;
+	// Null, or a static function returning default_args_t<Function, N>: the values of the last N parameters.
+	static constexpr auto defaults = Defaults;
 
 	StaticString name;
 	AccessLevel access = AccessLevel::Public;

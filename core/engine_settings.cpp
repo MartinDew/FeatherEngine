@@ -80,7 +80,7 @@ void EngineSettings::_register_class_settings(std::string_view class_name) {
 		return;
 	for (const ClassInfo::Method& method : info->methods) {
 		if (method.is_static && method.name == "_register_settings")
-			method.invoke(nullptr, {});
+			method.call(nullptr, {});
 	}
 }
 
