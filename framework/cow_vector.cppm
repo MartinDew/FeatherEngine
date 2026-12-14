@@ -203,24 +203,33 @@ public:
 		bool operator>=(const const_iterator& other) const { return ptr_ >= other.ptr_; }
 	};
 
-	// Constructors
-	CowVector() : _buf(std::make_shared<buffer>()) {}
+	// An empty CowVector holds no buffer, so it costs no allocation until the first insertion.
+	CowVector() noexcept = default;
 
-	explicit CowVector(size_type count) : _buf(std::make_shared<buffer>(count)) {
+	explicit CowVector(size_type count) {
+		if (count == 0)
+			return;
+		_buf = std::make_shared<buffer>(count);
 		_buf->size = count;
 		for (size_t i = 0; i < count; ++i) {
 			new (_buf->data + i) T();
 		}
 	}
 
-	CowVector(size_type count, const T& value) : _buf(std::make_shared<buffer>(count)) {
+	CowVector(size_type count, const T& value) {
+		if (count == 0)
+			return;
+		_buf = std::make_shared<buffer>(count);
 		_buf->size = count;
 		for (size_t i = 0; i < count; ++i) {
 			new (_buf->data + i) T(value);
 		}
 	}
 
-	CowVector(std::initializer_list<T> init) : _buf(std::make_shared<buffer>(init.size())) {
+	CowVector(std::initializer_list<T> init) {
+		if (init.size() == 0)
+			return;
+		_buf = std::make_shared<buffer>(init.size());
 		_buf->size = init.size();
 		size_t i = 0;
 		for (const auto& item : init) {
@@ -231,6 +240,8 @@ public:
 	template <typename InputIt>
 	CowVector(InputIt first, InputIt last) {
 		size_t count = std::distance(first, last);
+		if (count == 0)
+			return;
 		_buf = std::make_shared<buffer>(count);
 		_buf->size = count;
 		size_t i = 0;
@@ -411,6 +422,9 @@ public:
 	void resize(size_type count) { resize(count, T()); }
 
 	void resize(size_type count, const T& value) {
+		if (count == size()) {
+			return;
+		}
 		if (count > size()) {
 			ensure_capacity(count);
 			for (size_t i = _buf->size; i < count; ++i) {
@@ -433,7 +447,7 @@ public:
 
 	size_t use_count() const noexcept { return _buf ? _buf.use_count() : 0; }
 
-	operator std::span<T>() const noexcept { return std::span(_buf->data, size()); }
+	operator std::span<const T>() const noexcept { return std::span<const T>(data(), size()); }
 };
 
 // Non-member functions

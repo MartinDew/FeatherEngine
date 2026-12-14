@@ -74,6 +74,12 @@ enum class VariantOperator : uint8_t {
 	MAX
 };
 
+template <class T>
+constexpr bool is_cow_vector = false;
+
+template <class T>
+constexpr bool is_cow_vector<CowVector<T>> = true;
+
 #define VARIANT_TYPE_OPTION(class_name, variant_name)                                                                  \
 	else if constexpr (std::is_same_v<T, class_name>) {                                                                \
 		return VariantType::variant_name;                                                                              \
@@ -115,15 +121,21 @@ consteval VariantType get_variant_type() {
 	else if constexpr (std::is_same_v<Transform, T>) {
 		return VariantType::TRANSFORM;
 	}
-	else if constexpr (std::is_same_v<T, std::string> || std::is_same_v<T, std::string_view>) {
+	else if constexpr (
+			std::is_same_v<T, String> || std::is_same_v<T, std::string> || std::is_same_v<T, std::string_view>
+	)
+	{
 		return VariantType::STRING;
 	}
-	else if constexpr (std::is_same_v<T, VariantArray> || std::is_array_v<T> || is_contiguous_container<T>) {
+	// Before ARRAY: ByteArray is a CowVector too.
+	VARIANT_TYPE_OPTION(ByteArray, BYTE_ARRAY)
+	else if constexpr (
+			std::is_same_v<T, VariantArray> || std::is_array_v<T> || is_contiguous_container<T> || is_cow_vector<T>
+	) {
 		return VariantType::ARRAY;
 	}
 	VARIANT_TYPE_OPTION(RID, RID)
 	VARIANT_TYPE_OPTION(Path, PATH)
-	VARIANT_TYPE_OPTION(ByteArray, BYTE_ARRAY)
 	VARIANT_TYPE_OPTION(Callable, CALLABLE)
 	// object
 	else if constexpr (
@@ -201,7 +213,7 @@ class FEATHER_REFLECTION_API Variant {
 			Quaternion,
 			Matrix,
 			Transform,
-			std::string,
+			String,
 			Path,
 			VariantArray,
 			RID,
@@ -241,7 +253,7 @@ public:
 					   , _type { VariantType::OBJECT } {}
 
 	// String literal constructor
-	inline Variant(const char* str) : _data(std::string(str)), _type(VariantType::STRING) {}
+	inline Variant(const char* str) : _data(String(str)), _type(VariantType::STRING) {}
 
 	// An empty optional is NIL.
 	template <VariantCompatible T>
@@ -270,13 +282,14 @@ public:
 			_data = std::move(value);
 		}
 		else if constexpr (type == VariantType::STRING) {
-			_data = std::string(value);
+			_data = String(value);
 		}
 		else if constexpr (type == VariantType::ARRAY) {
 			if constexpr (std::is_same_v<T, VariantArray>)
 				_data = std::move(value);
 			else {
-				_data = VariantArray { value.begin(), value.end() };
+				// Const iteration, so a CowVector sharing its buffer with the caller isn't cloned to be read.
+				_data = VariantArray { std::cbegin(value), std::cend(value) };
 			}
 		}
 		else if constexpr (type == VariantType::OBJECT) {
@@ -349,7 +362,23 @@ public:
 			}
 			else if constexpr (std::is_same_v<T, std::string_view>) {
 				// Views this Variant's string, so it lives only as long as the Variant holds it.
-				return T(std::get<std::string>(_data));
+				return std::get<String>(_data).view();
+			}
+			else if constexpr (std::is_same_v<T, std::string>) {
+				return std::get<String>(_data).to_std_string();
+			}
+			else if constexpr (is_cow_vector<T>) {
+				const VariantArray& array = std::get<VariantArray>(_data);
+				T result;
+				result.reserve(array.size());
+				for (const Variant& element : array) {
+					auto value = element.as<typename T::value_type>();
+					if (!value) {
+						return std::unexpected(value.error());
+					}
+					result.push_back(std::move(*value));
+				}
+				return result;
 			}
 			else if constexpr (std::is_enum_v<T>) {
 				return static_cast<T>(std::get<int64_t>(_data));
@@ -474,6 +503,7 @@ public:
 	inline operator Matrix() const { return as<Matrix>().value(); }
 	inline operator Transform() const { return as<Transform>().value(); }
 	inline operator std::string() const { return as<std::string>().value(); }
+	inline operator String() const { return as<String>().value(); }
 	inline operator Path() const { return as<Path>().value(); }
 	inline operator ByteArray() const { return as<ByteArray>().value(); }
 	inline operator RID() const { return as<RID>().value(); }

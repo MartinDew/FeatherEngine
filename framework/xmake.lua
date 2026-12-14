@@ -7,3 +7,5 @@ option_end()
 
 target("framework")
     add_rules("feather.module")
+    -- Below reflection: its builtin types are described here, and reflection builds their ClassInfos.
+    set_values("feather.external_bind", true)

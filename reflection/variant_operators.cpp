@@ -29,7 +29,7 @@ FEATHER_VARIANT_STORAGE(QUATERNION, Quaternion)
 FEATHER_VARIANT_STORAGE(MATRIX, Matrix)
 FEATHER_VARIANT_STORAGE(TRANSFORM, Transform)
 FEATHER_VARIANT_STORAGE(RID, RID)
-FEATHER_VARIANT_STORAGE(STRING, std::string)
+FEATHER_VARIANT_STORAGE(STRING, String)
 FEATHER_VARIANT_STORAGE(ARRAY, VariantArray)
 FEATHER_VARIANT_STORAGE(PATH, Path)
 FEATHER_VARIANT_STORAGE(BYTE_ARRAY, ByteArray)
@@ -223,7 +223,7 @@ auto apply(const A& a, const B& b, const Variant& va, const Variant& vb) {
 			return Unsupported {};
 		}
 	}
-	else if constexpr (Op == Add && std::is_same_v<A, std::string> && std::is_same_v<B, std::string>) {
+	else if constexpr (Op == Add && std::is_same_v<A, String> && std::is_same_v<B, String>) {
 		return a + b;
 	}
 	else if constexpr (Op == Add && std::is_same_v<A, VariantArray> && std::is_same_v<B, VariantArray>) {
@@ -312,8 +312,8 @@ auto apply(const A& a, const B& b, const Variant& va, const Variant& vb) {
 		return !va.booleanize();
 	}
 	else if constexpr (Op == In) {
-		if constexpr (std::is_same_v<A, std::string> && std::is_same_v<B, std::string>) {
-			return b.find(a) != std::string::npos;
+		if constexpr (std::is_same_v<A, String> && std::is_same_v<B, String>) {
+			return b.contains(a.view());
 		}
 		else if constexpr (std::is_same_v<B, VariantArray>) {
 			return std::ranges::any_of(b, [&](const Variant& element) { return element == va; });

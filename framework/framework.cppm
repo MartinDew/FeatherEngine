@@ -12,5 +12,6 @@ export import :rid;
 export import :spinlock;
 export import :static_indexed_array;
 export import :static_string;
+export import :string;
 
 export import :register_framework_types;

@@ -148,6 +148,9 @@ bool visit_builtin_type(VariantType type, TVisit&& visit) {
 	case VariantType::VERTEX:
 		visit(std::type_identity<Vertex> {});
 		return true;
+	case VariantType::STRING:
+		visit(std::type_identity<String> {});
+		return true;
 	default:
 		return false;
 	}
@@ -284,7 +287,7 @@ bool Variant::booleanize() const {
 					return value != T {};
 				}
 				else if constexpr (
-						std::is_same_v<T, std::string> || std::is_same_v<T, Path> || std::is_same_v<T, VariantArray> ||
+						std::is_same_v<T, String> || std::is_same_v<T, Path> || std::is_same_v<T, VariantArray> ||
 						std::is_same_v<T, ByteArray>
 				)
 				{
@@ -322,7 +325,7 @@ std::string Variant::to_string() const {
 	case VariantType::FLOAT:
 		return std::format("{:f}", std::get<real_t>(_data));
 	case VariantType::STRING:
-		return std::get<std::string>(_data);
+		return std::get<String>(_data).to_std_string();
 	case VariantType::VECTOR2: {
 		auto& v = std::get<Vector2>(_data);
 		return std::format("({:f}, {:f})", v.x, v.y);
