@@ -29,3 +29,28 @@ struct Visitor : Ts... {
 	using Ts::operator()...;
 };
 }
+
+export namespace feather {
+
+// The return type and parameter tuple of a member function pointer or a static function pointer.
+template <class>
+struct function_traits;
+
+template <class C, class R, class... A>
+struct function_traits<R (C::*)(A...)> {
+	using ret = R;
+	using args = std::tuple<A...>;
+};
+template <class C, class R, class... A>
+struct function_traits<R (C::*)(A...) const> : function_traits<R (C::*)(A...)> {};
+template <class C, class R, class... A>
+struct function_traits<R (C::*)(A...) noexcept> : function_traits<R (C::*)(A...)> {};
+template <class C, class R, class... A>
+struct function_traits<R (C::*)(A...) const noexcept> : function_traits<R (C::*)(A...)> {};
+template <class R, class... A>
+struct function_traits<R (*)(A...)> {
+	using ret = R;
+	using args = std::tuple<A...>;
+};
+
+} // namespace feather

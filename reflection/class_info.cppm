@@ -267,21 +267,6 @@ struct FEATHER_REFLECTION_API ClassInfo {
 namespace reflection_detail {
 
 template <class>
-struct member_function_traits;
-
-template <class C, class R, class... A>
-struct member_function_traits<R (C::*)(A...)> {
-	using ret = R;
-	using args = std::tuple<A...>;
-};
-template <class C, class R, class... A>
-struct member_function_traits<R (C::*)(A...) const> : member_function_traits<R (C::*)(A...)> {};
-template <class C, class R, class... A>
-struct member_function_traits<R (C::*)(A...) noexcept> : member_function_traits<R (C::*)(A...)> {};
-template <class C, class R, class... A>
-struct member_function_traits<R (C::*)(A...) const noexcept> : member_function_traits<R (C::*)(A...)> {};
-
-template <class>
 struct data_member_traits;
 
 template <class C, class U>
@@ -306,10 +291,10 @@ struct accessor_value<Accessor, IsGetter> {
 			return std::type_identity<typename data_member_traits<decltype(Accessor)>::type> {};
 		}
 		else if constexpr (IsGetter) {
-			return std::type_identity<typename member_function_traits<decltype(Accessor)>::ret> {};
+			return std::type_identity<typename function_traits<decltype(Accessor)>::ret> {};
 		}
 		else {
-			using args = typename member_function_traits<decltype(Accessor)>::args;
+			using args = typename function_traits<decltype(Accessor)>::args;
 			static_assert(std::tuple_size_v<args> == 1, "A property setter takes exactly one argument");
 			return std::type_identity<std::tuple_element_t<0, args>> {};
 		}
@@ -388,7 +373,7 @@ constexpr void add_method(ClassInfo& info, const MethodDesc<Function, Strict, De
 	using F = decltype(Function);
 
 	if constexpr (std::is_member_function_pointer_v<F>) {
-		using Traits = member_function_traits<F>;
+		using Traits = function_traits<F>;
 		[&]<class... A>(std::type_identity<std::tuple<A...>>) {
 			using R = typename Traits::ret;
 			if constexpr (VariantBindable<R, A...>) {

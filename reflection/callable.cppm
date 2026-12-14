@@ -16,6 +16,10 @@ class FEATHER_REFLECTION_API Callable {
 	std::shared_ptr<const State> _state;
 	uint8_t _param_amount = 0;
 
+	// Wraps `function` to read its arguments from Variants. Defined in :callable_templates.
+	template <class TRet, class... TArgs>
+	static Function _marshal(std::function<TRet(TArgs...)> function);
+
 public:
 	Callable() = default;
 

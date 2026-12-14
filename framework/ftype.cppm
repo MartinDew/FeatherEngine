@@ -1,6 +1,7 @@
 export module feather.framework:ftype;
 
 import std.compat;
+import :functions;
 import :static_string;
 
 export namespace feather {
@@ -27,33 +28,16 @@ struct PropertyDesc {
 
 namespace ftype_detail {
 
-template <class>
-struct function_args;
-template <class C, class R, class... A>
-struct function_args<R (C::*)(A...)> {
-	using type = std::tuple<std::decay_t<A>...>;
-};
-template <class C, class R, class... A>
-struct function_args<R (C::*)(A...) const> : function_args<R (C::*)(A...)> {};
-template <class C, class R, class... A>
-struct function_args<R (C::*)(A...) noexcept> : function_args<R (C::*)(A...)> {};
-template <class C, class R, class... A>
-struct function_args<R (C::*)(A...) const noexcept> : function_args<R (C::*)(A...)> {};
-template <class R, class... A>
-struct function_args<R (*)(A...)> {
-	using type = std::tuple<std::decay_t<A>...>;
-};
-
-template <class Tuple, size_t Skip, size_t... I>
-auto tail_of(std::index_sequence<I...>) -> std::tuple<std::tuple_element_t<Skip + I, Tuple>...>;
+template <class Args, size_t Skip, size_t... I>
+auto decayed_tail(std::index_sequence<I...>) -> std::tuple<std::decay_t<std::tuple_element_t<Skip + I, Args>>...>;
 
 } // namespace ftype_detail
 
 // The tuple of the last N parameter types of a member or static function pointer, decayed.
 template <auto Function, size_t N>
-using default_args_t = decltype(ftype_detail::tail_of<
-								typename ftype_detail::function_args<decltype(Function)>::type,
-								std::tuple_size_v<typename ftype_detail::function_args<decltype(Function)>::type> - N>(
+using default_args_t = decltype(ftype_detail::decayed_tail<
+								typename function_traits<decltype(Function)>::args,
+								std::tuple_size_v<typename function_traits<decltype(Function)>::args> - N>(
 		std::make_index_sequence<N> {}
 ));
 

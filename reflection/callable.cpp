@@ -11,7 +11,9 @@ struct Callable::State {
 	std::vector<Variant> default_args;
 };
 
-Callable::Callable(Function function, uint8_t param_amount) : Callable(std::move(function), param_amount, {}) {}
+Callable::Callable(Function function, uint8_t param_amount)
+		: _state { function ? std::make_shared<const State>(State { std::move(function), {} }) : nullptr }
+		, _param_amount { param_amount } {}
 
 Callable::Callable(Function function, uint8_t param_amount, std::vector<Variant> default_args)
 		: _state { function ? std::make_shared<const State>(State { std::move(function), std::move(default_args) })
