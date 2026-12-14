@@ -222,7 +222,7 @@ struct FEATHER_REFLECTION_API ClassInfo {
 		Variant (*invoke)(void* self, std::span<Variant> args) = nullptr;
 
 		// Like invoke, but fills in default_args for the parameters `args` leaves out.
-		Variant call(void* self, std::span<Variant> args) const {
+		inline Variant call(void* self, std::span<Variant> args) const {
 			if (args.size() == param_count) {
 				return invoke(self, args);
 			}
