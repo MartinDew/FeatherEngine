@@ -9,9 +9,9 @@ namespace feather {
 
 namespace {
 
-static_assert(static_cast<uint8_t>(JobPriority::High) == static_cast<uint8_t>(flight::Priority::High));
-static_assert(static_cast<uint8_t>(JobPriority::Normal) == static_cast<uint8_t>(flight::Priority::Normal));
-static_assert(static_cast<uint8_t>(JobPriority::Low) == static_cast<uint8_t>(flight::Priority::Low));
+static_assert(std::to_underlying(JobPriority::High) == std::to_underlying(flight::Priority::High));
+static_assert(std::to_underlying(JobPriority::Normal) == std::to_underlying(flight::Priority::Normal));
+static_assert(std::to_underlying(JobPriority::Low) == std::to_underlying(flight::Priority::Low));
 
 flight::Priority to_flight(JobPriority priority) {
 	return static_cast<flight::Priority>(priority);
