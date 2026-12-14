@@ -108,6 +108,9 @@ def generate_header(source_file: Path, output_file: Path, base_path: Path,
 // compiler uses, and the consteval validation step below converts to the
 // final unsigned byte array with an explicit, well-defined cast rather than
 // relying on brace-init narrowing checks that vary by toolchain.
+// Never defined: calling it during constant evaluation is the compile error (a `throw` would need exceptions).
+void {var_name}_embedded_byte_out_of_range();
+
 consteval auto {var_name}_validate() {{
     int raw[] = {{
 #embed "{embed_name}" suffix(,)
@@ -126,7 +129,7 @@ consteval auto {var_name}_validate() {{
         // outside that range means the assumption above doesn't hold for
         // this compiler and needs investigating.
         if (v < -128 || v > 255) {{
-            throw "{var_name}: embedded byte out of expected range -- #embed representation assumption violated";
+            {var_name}_embedded_byte_out_of_range();
         }}
         out[i] = static_cast<uint8_t>(v);
     }}

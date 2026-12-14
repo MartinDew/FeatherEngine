@@ -25,6 +25,15 @@ function apply(target)
         target:add("ldflags", "-fsanitize=address,undefined", {force = true})
     end
 
+    if not has_config("enable_exceptions") then
+        if is_msvc() and not is_clang_cl() then
+            target:add("cxflags", "/EHs-c-", {force = true})
+            target:add("defines", "_HAS_EXCEPTIONS=0")
+        else
+            target:add("cxflags", "-fno-exceptions", {force = true})
+        end
+    end
+
     -- Reflection's bare [[get]]/[[set(...)]]/[[method]] attributes just need
     -- compilers to ignore them (FCLASS/FSTRUCT).
     if is_msvc() then

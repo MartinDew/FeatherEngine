@@ -33,6 +33,11 @@ option("production")
     set_description("Enable production flags (implies use_lto, static_cpp, static_deps)")
 option_end()
 
+option("enable_exceptions")
+    set_default(false)
+    set_description("Compile with C++ exceptions enabled (off by default: -fno-exceptions, /EHs-c-)")
+option_end()
+
 option("enable_sanitizers")
     set_default(false)
     set_description("Enable AddressSanitizer + UBSan (debug mode + LLVM/Clang only)")
