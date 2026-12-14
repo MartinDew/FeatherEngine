@@ -553,6 +553,10 @@ Variant Variant::call_internal(std::string_view method_name, TArgs&&... args) {
 	return _internal_call(method_name, params, false);
 }
 
+// `args` followed by the defaults for the parameters it leaves out. Asserts that every missing parameter has one.
+[[nodiscard]] FEATHER_REFLECTION_API std::vector<Variant>
+pad_with_defaults(std::span<Variant> args, std::span<const Variant> defaults, size_t param_count);
+
 } // namespace feather
 
 // Not exported: the marshalling behind Callable and ClassDB's method thunks, which instantiate it in user code.

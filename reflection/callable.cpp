@@ -6,16 +6,28 @@ using namespace std::literals;
 
 namespace feather {
 
+struct Callable::State {
+	Function function;
+	std::vector<Variant> default_args;
+};
+
 Callable::Callable(Function function, uint8_t param_amount)
-		: _function { function ? std::make_shared<const Function>(std::move(function)) : nullptr }
+		: _state { function ? std::make_shared<const State>(State { std::move(function), {} }) : nullptr }
 		, _param_amount { param_amount } {}
 
+Callable::Callable(Function function, uint8_t param_amount, std::vector<Variant> default_args)
+		: _state { function ? std::make_shared<const State>(State { std::move(function), std::move(default_args) })
+							: nullptr }
+		, _param_amount { param_amount } {
+	fassert(!_state || _state->default_args.size() <= param_amount, "A Callable has more defaults than parameters");
+}
+
 bool Callable::is_valid() const {
-	return _function != nullptr;
+	return _state != nullptr;
 }
 
 bool Callable::operator==(const Callable& other) const {
-	return _function == other._function && _param_amount == other._param_amount;
+	return _state == other._state && _param_amount == other._param_amount;
 }
 
 Variant Callable::call(std::span<Variant> params) const {
@@ -25,14 +37,10 @@ Variant Callable::call(std::span<Variant> params) const {
 	}
 
 	if (params.size() != _param_amount) {
-		fassert(false,
-				std::format(
-						"Callable called with incorrect number of parameters. Expected {} and got {}",
-						_param_amount,
-						params.size()
-				));
+		std::vector<Variant> padded = pad_with_defaults(params, _state->default_args, _param_amount);
+		return _state->function(padded);
 	}
-	return (*_function)(params);
+	return _state->function(params);
 }
 
 } //namespace feather

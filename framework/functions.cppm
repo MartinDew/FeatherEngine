@@ -29,3 +29,34 @@ struct Visitor : Ts... {
 	using Ts::operator()...;
 };
 }
+
+export namespace feather {
+
+// The return type and parameter tuple of a member function pointer or a static function pointer. Left undefined for
+// anything else (lambdas, std::function, ref-qualified or noexcept static functions), so using one fails to compile.
+template <class>
+struct function_traits;
+
+// A non-const member function, e.g. &T::set_x. The class C is not exposed.
+template <class C, class R, class... A>
+struct function_traits<R (C::*)(A...)> {
+	using ret = R;
+	using args = std::tuple<A...>;
+};
+// A const member function, e.g. &T::get_x.
+template <class C, class R, class... A>
+struct function_traits<R (C::*)(A...) const> : function_traits<R (C::*)(A...)> {};
+// A noexcept member function.
+template <class C, class R, class... A>
+struct function_traits<R (C::*)(A...) noexcept> : function_traits<R (C::*)(A...)> {};
+// A const noexcept member function.
+template <class C, class R, class... A>
+struct function_traits<R (C::*)(A...) const noexcept> : function_traits<R (C::*)(A...)> {};
+// A static member function or free function pointer, e.g. &T::create.
+template <class R, class... A>
+struct function_traits<R (*)(A...)> {
+	using ret = R;
+	using args = std::tuple<A...>;
+};
+
+} // namespace feather
