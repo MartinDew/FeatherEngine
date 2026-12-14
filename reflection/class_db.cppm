@@ -57,8 +57,8 @@ public:
 		return get_class_info(FType<T>::name);
 	}
 
-	// Resolves `func_name` as Variant::call does: the nearest class up the hierarchy declaring it wins. Invalid when
-	// that method isn't static, or isn't public (the _internal variant skips the access check).
+	// Resolves `func_name` like Variant::call (nearest declaring class wins); invalid unless static and public. There's
+	// no instance version: a Variant doesn't own objects, so a Callable bound to one could outlive it.
 	static Callable get_static_method(const StaticString& class_name, std::string_view func_name);
 	// Like get static method but breaks access check
 	static Callable get_static_method_unsafe(const StaticString& class_name, std::string_view func_name);
