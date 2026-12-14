@@ -6,42 +6,6 @@ namespace feather {
 
 namespace {
 
-// C++ type held for each VariantType. The enum and InternalVariant orders differ, so this can't be index-based.
-template <VariantType>
-struct variant_storage;
-
-#define FEATHER_VARIANT_STORAGE(variant_type, cpp_type)                                                                \
-	template <>                                                                                                        \
-	struct variant_storage<VariantType::variant_type> {                                                                \
-		using type = cpp_type;                                                                                         \
-	};
-
-FEATHER_VARIANT_STORAGE(NIL, std::monostate)
-FEATHER_VARIANT_STORAGE(BOOL, bool)
-FEATHER_VARIANT_STORAGE(INT, int64_t)
-FEATHER_VARIANT_STORAGE(FLOAT, real_t)
-FEATHER_VARIANT_STORAGE(VECTOR3, Vector3)
-FEATHER_VARIANT_STORAGE(VECTOR2, Vector2)
-FEATHER_VARIANT_STORAGE(VERTEX, Vertex)
-FEATHER_VARIANT_STORAGE(COLOR, Color)
-FEATHER_VARIANT_STORAGE(VECTOR4, Vector4)
-FEATHER_VARIANT_STORAGE(QUATERNION, Quaternion)
-FEATHER_VARIANT_STORAGE(MATRIX, Matrix)
-FEATHER_VARIANT_STORAGE(TRANSFORM, Transform)
-FEATHER_VARIANT_STORAGE(RID, RID)
-FEATHER_VARIANT_STORAGE(STRING, String)
-FEATHER_VARIANT_STORAGE(ARRAY, VariantArray)
-FEATHER_VARIANT_STORAGE(PATH, Path)
-FEATHER_VARIANT_STORAGE(BYTE_ARRAY, ByteArray)
-FEATHER_VARIANT_STORAGE(OBJECT, Reflected*)
-FEATHER_VARIANT_STORAGE(VALUE, ValueBox)
-FEATHER_VARIANT_STORAGE(CALLABLE, Callable)
-
-#undef FEATHER_VARIANT_STORAGE
-
-template <VariantType T>
-using storage_t = typename variant_storage<T>::type;
-
 constexpr size_t operator_count = static_cast<size_t>(VariantOperator::MAX);
 constexpr size_t type_count = static_cast<size_t>(VariantType::INVALID);
 
@@ -373,8 +337,8 @@ using Evaluator = bool (*)(const Variant& a, const Variant& b, Variant& result, 
 
 template <VariantOperator Op, VariantType TA, VariantType TB>
 bool evaluate_thunk(const Variant& a, const Variant& b, Variant& result, std::string& error) {
-	using A = storage_t<TA>;
-	using B = storage_t<TB>;
+	using A = variant_storage_t<TA>;
+	using B = variant_storage_t<TB>;
 	const A& x = std::get<A>(a.internal());
 	const B& y = std::get<B>(b.internal());
 	if (!check_operands<Op>(x, y, error)) {
@@ -407,7 +371,7 @@ struct table_entry {
 	static constexpr auto op = static_cast<VariantOperator>(I / (type_count * type_count));
 	static constexpr auto a = static_cast<VariantType>((I / type_count) % type_count);
 	static constexpr auto b = static_cast<VariantType>(I % type_count);
-	static constexpr bool valid = supported<op, storage_t<a>, storage_t<b>>;
+	static constexpr bool valid = supported<op, variant_storage_t<a>, variant_storage_t<b>>;
 
 	static constexpr Evaluator evaluator() {
 		if constexpr (valid) {
@@ -420,7 +384,7 @@ struct table_entry {
 
 	static constexpr VariantType return_type() {
 		if constexpr (valid) {
-			return get_variant_type<result_t<op, storage_t<a>, storage_t<b>>>();
+			return get_variant_type<result_t<op, variant_storage_t<a>, variant_storage_t<b>>>();
 		}
 		else {
 			return VariantType::INVALID;

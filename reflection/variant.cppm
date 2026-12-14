@@ -195,6 +195,42 @@ public:
 	bool operator==(const ValueBox& other) const;
 };
 
+// C++ type held for each VariantType. The enum and InternalVariant orders differ, so this can't be index-based.
+template <VariantType>
+struct variant_storage;
+
+#define FEATHER_VARIANT_STORAGE(variant_type, cpp_type)                                                                \
+	template <>                                                                                                        \
+	struct variant_storage<VariantType::variant_type> {                                                                \
+		using type = cpp_type;                                                                                         \
+	};
+
+FEATHER_VARIANT_STORAGE(NIL, std::monostate)
+FEATHER_VARIANT_STORAGE(BOOL, bool)
+FEATHER_VARIANT_STORAGE(INT, int64_t)
+FEATHER_VARIANT_STORAGE(FLOAT, real_t)
+FEATHER_VARIANT_STORAGE(VECTOR3, Vector3)
+FEATHER_VARIANT_STORAGE(VECTOR2, Vector2)
+FEATHER_VARIANT_STORAGE(VERTEX, Vertex)
+FEATHER_VARIANT_STORAGE(COLOR, Color)
+FEATHER_VARIANT_STORAGE(VECTOR4, Vector4)
+FEATHER_VARIANT_STORAGE(QUATERNION, Quaternion)
+FEATHER_VARIANT_STORAGE(MATRIX, Matrix)
+FEATHER_VARIANT_STORAGE(TRANSFORM, Transform)
+FEATHER_VARIANT_STORAGE(RID, RID)
+FEATHER_VARIANT_STORAGE(STRING, String)
+FEATHER_VARIANT_STORAGE(ARRAY, VariantArray)
+FEATHER_VARIANT_STORAGE(PATH, Path)
+FEATHER_VARIANT_STORAGE(BYTE_ARRAY, ByteArray)
+FEATHER_VARIANT_STORAGE(OBJECT, Reflected*)
+FEATHER_VARIANT_STORAGE(VALUE, ValueBox)
+FEATHER_VARIANT_STORAGE(CALLABLE, Callable)
+
+#undef FEATHER_VARIANT_STORAGE
+
+template <VariantType T>
+using variant_storage_t = typename variant_storage<T>::type;
+
 } // namespace feather
 
 export namespace feather {
@@ -348,26 +384,11 @@ public:
 			return *this;
 		}
 		else {
-			if (get_variant_type<T>() != _type)
+			constexpr VariantType type = get_variant_type<T>();
+			if (type != _type)
 				return std::unexpected("Variant type does not match requested type");
 
-			if constexpr (std::is_same_v<T, bool>) {
-				return std::get<bool>(_data);
-			}
-			else if constexpr (std::is_integral_v<T> && !std::is_same_v<T, bool>) {
-				return static_cast<T>(std::get<int64_t>(_data));
-			}
-			else if constexpr (std::is_floating_point_v<T>) {
-				return static_cast<T>(std::get<real_t>(_data));
-			}
-			else if constexpr (std::is_same_v<T, std::string_view>) {
-				// Views this Variant's string, so it lives only as long as the Variant holds it.
-				return std::get<String>(_data).view();
-			}
-			else if constexpr (std::is_same_v<T, std::string>) {
-				return std::get<String>(_data).to_std_string();
-			}
-			else if constexpr (is_cow_vector<T> && !std::is_same_v<T, ByteArray>) {
+			if constexpr (type == VariantType::ARRAY && is_cow_vector<T>) {
 				const VariantArray& array = std::get<VariantArray>(_data);
 				T result;
 				result.reserve(array.size());
@@ -380,10 +401,7 @@ public:
 				}
 				return result;
 			}
-			else if constexpr (std::is_enum_v<T>) {
-				return static_cast<T>(std::get<int64_t>(_data));
-			}
-			else if constexpr (is_reflected_value_type<T>) {
+			else if constexpr (type == VariantType::VALUE) {
 				const ValueBox& box = std::get<ValueBox>(_data);
 				if (!box.is_class(FType<T>::name)) {
 					return std::unexpected("Variant value is not of the requested class");
@@ -404,8 +422,11 @@ public:
 				}
 				return object;
 			}
-			else
-				return std::get<T>(_data);
+			else {
+				// The stored type converts to T: int64_t narrows, String views as std::string_view (alive only
+				// while this Variant holds it) or copies into std::string, and every other type is held as is.
+				return static_cast<T>(std::get<variant_storage_t<type>>(_data));
+			}
 		}
 	}
 
