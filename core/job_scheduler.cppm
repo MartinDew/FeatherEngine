@@ -52,9 +52,6 @@ class FEATHER_CORE_API JobScheduler : public Reflected, public flight::Scheduler
 public:
 	JobScheduler();
 
-	// The methods below hide flight's schedule/fire_and_forget templates; C++ code reaches those through native().
-	flight::Scheduler& native() { return *this; }
-
 	[[method]] Job schedule(const Callable& callable, JobPriority priority);
 	[[method]] Job schedule_with(const Callable& callable, const VariantArray& args, JobPriority priority);
 	[[method]] void fire_and_forget(const Callable& callable, JobPriority priority);
