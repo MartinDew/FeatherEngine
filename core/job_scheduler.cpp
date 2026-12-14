@@ -85,20 +85,4 @@ void JobScheduler::fire_and_forget(const Callable& callable, JobPriority priorit
 	flight::Scheduler::fire_and_forget(to_flight(priority), call_task(callable, {}));
 }
 
-int64_t JobScheduler::get_worker_count() const {
-	return worker_count();
-}
-
-int64_t JobScheduler::get_reserved_threads() const {
-	return reserved_threads();
-}
-
-bool JobScheduler::reserve_thread() {
-	return flight::Scheduler::reserve_thread();
-}
-
-bool JobScheduler::drop_thread() {
-	return flight::Scheduler::drop_thread();
-}
-
 } // namespace feather

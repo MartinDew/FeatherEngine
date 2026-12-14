@@ -52,14 +52,17 @@ class FEATHER_CORE_API JobScheduler : public Reflected, public flight::Scheduler
 public:
 	JobScheduler();
 
-	[[method]] Job schedule(const Callable& callable, JobPriority priority);
-	[[method]] Job schedule_with(const Callable& callable, const VariantArray& args, JobPriority priority);
-	[[method]] void fire_and_forget(const Callable& callable, JobPriority priority);
+	[[method]]
+	Job schedule(const Callable& callable, JobPriority priority = JobPriority::Normal);
+	[[method]]
+	Job schedule_with(const Callable& callable, const VariantArray& args, JobPriority priority = JobPriority::Normal);
+	[[method]]
+	void fire_and_forget(const Callable& callable, JobPriority priority = JobPriority::Normal);
 
-	[[method]] int64_t get_worker_count() const;
-	[[method]] int64_t get_reserved_threads() const;
-	[[method]] bool reserve_thread();
-	[[method]] bool drop_thread();
+	[[method]] int64_t get_worker_count() const { return worker_count(); }
+	[[method]] int64_t get_reserved_threads() const { return reserved_threads(); }
+	[[method]] bool reserve_thread() { return flight::Scheduler::reserve_thread(); }
+	[[method]] bool drop_thread() { return flight::Scheduler::drop_thread(); }
 };
 
 } // namespace feather
