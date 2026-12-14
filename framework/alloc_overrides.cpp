@@ -7,7 +7,7 @@ namespace {
 
 [[noreturn]] void out_of_memory() {
 #if __cpp_exceptions
-	out_of_memory();
+	throw std::bad_alloc();
 #else
 	std::abort();
 #endif
