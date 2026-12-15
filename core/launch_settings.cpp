@@ -74,6 +74,9 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 	std::vector<std::pair<std::string, std::unique_ptr<args::ValueFlag<std::string>>>> flags;
 	std::vector<std::string> known_long { "help", "set", "list-settings" };
 	std::vector<char> known_short { 'h' };
+	// A bare toggle must not swallow the next argument (the project path) as its value.
+	std::vector<std::string> toggle_long;
+	std::vector<char> toggle_short;
 
 	for (const String& name : settings.get_setting_names()) {
 		const SettingInfo info = *settings.get_setting_info(name);
@@ -95,7 +98,10 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 
 		const std::string placeholder(info.get_key());
 		std::unique_ptr<args::ValueFlag<std::string>> flag;
-		if (info.get_type() == VariantType::BOOL)
+		if (info.get_type() == VariantType::BOOL) {
+			toggle_long.push_back(info.cli_long.to_std_string());
+			if (info.cli_short)
+				toggle_short.push_back(info.cli_short);
 			flag = std::make_unique<args::ImplicitValueFlag<std::string>>(
 					*group->second,
 					placeholder,
@@ -104,6 +110,7 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 					std::string("true"),
 					std::string()
 			);
+		}
 		else
 			flag = std::make_unique<args::ValueFlag<std::string>>(
 					*group->second, placeholder, get_setting_help(info).to_std_string(), std::move(matcher)
@@ -127,8 +134,11 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 		const bool known = !is_flag ||
 				(is_long ? std::ranges::contains(known_long, arg.substr(2, arg.find('=') - 2))
 						 : std::ranges::contains(known_short, arg[1]));
-		if (known)
-			kept.emplace_back(arg);
+		if (known) {
+			const bool is_toggle = is_long ? std::ranges::contains(toggle_long, arg.substr(2))
+										   : arg.size() == 2 && std::ranges::contains(toggle_short, arg[1]);
+			kept.emplace_back(is_toggle ? std::string(arg) + (is_long ? "=true" : "true") : std::string(arg));
+		}
 		else
 			std::println(std::cerr, "warning: ignoring unknown flag '{}'", arg);
 	}

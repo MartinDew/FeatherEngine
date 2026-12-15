@@ -87,12 +87,15 @@ void ProjectSettings::_register_settings() {
 	);
 
 	// todo once we have the editor, ownership should move
-	settings.register_setting({
-		.name = "application/create",
-		.default_value = false,
-		.description = "Creates the project's .fproj file when it doesn't exist yet, asking for a name; an existing one is left alone",
-		.cli_long = "create-project",
-	});
+	settings.register_setting(
+			{
+					.name = "application/create",
+					.default_value = false,
+					.description = "Creates the project's .fproj file when it doesn't exist yet, asking for a name; an "
+								   "existing one is left alone",
+					.cli_long = "create-project",
+			}
+	);
 }
 
 } //namespace feather
