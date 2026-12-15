@@ -40,7 +40,7 @@ bool ProjectSettings::init(const Path& project_path) {
 	// Todo migrate logic to editor when we have it.
 	if (_project_name.empty() && create_setting.get()) {
 		std::cout << "Write a project name\n";
-		// String does not support cin -_-
+		// TODO String does not support cin -_-
 		std::string temp;
 		std::cin >> temp;
 		_project_name = temp;
