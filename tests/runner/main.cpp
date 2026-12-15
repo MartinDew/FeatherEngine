@@ -10,6 +10,8 @@ class EngineEnvironment : public testing::Environment {
 	struct Singletons {
 		feather::ClassDB class_db;
 		feather::EngineSettings engine_settings;
+		feather::LaunchSettings launch_settings;
+		feather::ProjectSettings project_settings;
 		feather::FileSystem filesystem;
 		feather::JobScheduler job_scheduler;
 		feather::ResourceLoader resource_loader;
@@ -27,6 +29,10 @@ public:
 		feather::register_rendering_types();
 		feather::register_world_types();
 		feather::register_test_types_types();
+		// DisplayServer::is_headless() caches its first answer, so fix it before anything asks.
+		(void)feather::EngineSettings::get()->set_setting(
+				"display/window_mode", feather::Variant(std::string("headless")), feather::SettingSource::CommandLine
+		);
 	}
 
 	// Clearing first keeps ClassInfo destructors from outliving anything they reference.
