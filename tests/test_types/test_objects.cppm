@@ -13,6 +13,9 @@ import std.compat;
 import feather.framework;
 import feather.math;
 import feather.reflection;
+import feather.resources;
+import feather.core;
+import feather.rendering;
 import :test_values;
 
 export namespace feather {
@@ -65,6 +68,82 @@ class FEATHER_TEST_TYPES_API TestSingleton : public Reflected {
 public:
 	TestSingleton();
 	[[method]] int32_t bump() { return ++_counter; }
+};
+
+// A resource holding the text of the file it was loaded from.
+class FEATHER_TEST_TYPES_API TestResource : public Resource {
+	FCLASS();
+
+	std::string _text;
+	bool _loaded = false;
+
+public:
+	TestResource() = default;
+
+	void set_text(std::string text) {
+		_text = std::move(text);
+		_loaded = true;
+	}
+	const std::string& get_text() const { return _text; }
+	bool is_loaded() override { return _loaded; }
+};
+
+// Loads `.ftest` files into TestResource. Registers itself with ResourceLoader by being a ResourceFormatLoader.
+class FEATHER_TEST_TYPES_API TestFormatLoader : public ResourceFormatLoader {
+	FCLASS();
+
+protected:
+	std::shared_ptr<Resource> instantiate(const Path& path) override;
+	void load(std::shared_ptr<Resource> resource, const Path& path) override;
+
+public:
+	static inline std::atomic<int> instantiate_count { 0 };
+	static inline std::atomic<int> load_count { 0 };
+
+	TestFormatLoader() = default;
+	[[method]] bool recognize_extension(const std::string& extension) const override { return extension == "ftest"; }
+};
+
+// Needs an argument, so ClassDB cannot create it and ResourceLoader never adds it by itself.
+class FEATHER_TEST_TYPES_API TestManualFormatLoader : public ResourceFormatLoader {
+	FCLASS();
+
+	int _tag;
+
+protected:
+	std::shared_ptr<Resource> instantiate(const Path& path) override {
+		auto resource = std::make_shared<TestResource>();
+		resource->set_path(path);
+		return resource;
+	}
+	void load(std::shared_ptr<Resource> resource, const Path& path) override {
+		static_cast<TestResource&>(*resource).set_text(std::format("manual {}", _tag));
+	}
+
+public:
+	explicit TestManualFormatLoader(int tag) : _tag(tag) {}
+	[[method]] bool recognize_extension(const std::string& extension) const override { return extension == "fman"; }
+};
+
+// A renderer that keeps the last scene it was handed, for tests that check what the server submitted.
+class FEATHER_TEST_TYPES_API TestRecordingRenderer final : public Renderer {
+	FCLASS();
+
+protected:
+	void _on_resize() override { ++resize_count; }
+
+public:
+	static inline std::atomic<size_t> render_count { 0 };
+	static inline std::atomic<size_t> resize_count { 0 };
+	static inline std::mutex last_scene_mutex;
+	static inline RenderScene last_scene;
+
+	TestRecordingRenderer() = default;
+	void _render_scene(RenderScene capture) override {
+		std::lock_guard lock(last_scene_mutex);
+		last_scene = std::move(capture);
+		++render_count;
+	}
 };
 
 } //namespace feather
