@@ -21,7 +21,7 @@ public:
 };
 
 void VariantArray::ensure_unique() {
-	if (!_buffer || _buffer->use_count() > 1) {
+	if (_buffer->use_count() > 1) {
 		_buffer = std::make_unique<Buffer>(*_buffer);
 	}
 }
@@ -42,7 +42,9 @@ template VariantArray::VariantArray(const Variant*, const Variant*);
 // Copy and move
 VariantArray::VariantArray(const VariantArray& other) : _buffer(std::make_unique<Buffer>(*other._buffer)) {}
 
-VariantArray::VariantArray(VariantArray&& other) noexcept : _buffer(std::move(other._buffer)) {}
+// A moved-from array keeps an empty buffer so every member stays callable on it.
+VariantArray::VariantArray(VariantArray&& other) noexcept
+		: _buffer(std::exchange(other._buffer, std::make_unique<Buffer>())) {}
 
 VariantArray& VariantArray::operator=(const VariantArray& other) {
 	if (this != &other) {
@@ -53,7 +55,7 @@ VariantArray& VariantArray::operator=(const VariantArray& other) {
 
 VariantArray& VariantArray::operator=(VariantArray&& other) noexcept {
 	if (this != &other) {
-		_buffer = std::move(other._buffer);
+		_buffer.swap(other._buffer);
 	}
 	return *this;
 }
