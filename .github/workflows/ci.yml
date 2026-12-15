@@ -193,6 +193,7 @@ jobs:
       # Shared modules export functions only, so the test binary can't link against data members like the Setting handles.
       - name: Test
         if: ${{ !matrix.config.shared }}
+        timeout-minutes: 15
         run: xmake test -v -y
 
       # ── Upload artifacts ───────────────────────────────────────────────────
