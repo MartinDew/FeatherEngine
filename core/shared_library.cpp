@@ -36,12 +36,12 @@ void SharedLibrary::unload() {
 	_handle = nullptr;
 }
 
-Callable SharedLibrary::get_symbol(const String& name) const {
+Callable SharedLibrary::get_symbol(const char* name) const {
 	if (!_handle) {
 		return {};
 	}
 
-	auto sym = SDL_LoadFunction(_handle, name.c_str());
+	auto sym = SDL_LoadFunction(_handle, name);
 	if (!sym) {
 		return {};
 	}
