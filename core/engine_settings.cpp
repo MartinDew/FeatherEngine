@@ -58,6 +58,56 @@ static std::expected<Variant, String> _setting_string_to_variant(VariantType typ
 	return std::unexpected(std::format("'{}' is not a valid {}", text, Variant::get_type_name(type)));
 }
 
+// Brings `value` to the setting's type: text is parsed, an INT widens to FLOAT and a numeric array becomes a vector.
+static std::expected<Variant, String> _coerce_to_setting_type(VariantType type, const Variant& value) {
+	if (value.get_type() == type)
+		return value;
+
+	switch (value.get_type()) {
+	case VariantType::STRING:
+		return _setting_string_to_variant(type, value.as<String>().value());
+	case VariantType::INT:
+		if (type == VariantType::FLOAT)
+			return Variant(static_cast<real_t>(value.as<int64_t>().value()));
+		break;
+	case VariantType::ARRAY: {
+		const bool is_vector_like = type == VariantType::VECTOR2 || type == VariantType::VECTOR3 ||
+				type == VariantType::VECTOR4 || type == VariantType::QUATERNION || type == VariantType::COLOR;
+		if (!is_vector_like)
+			break;
+
+		std::vector<real_t> v;
+		for (const Variant& element : value.as<VariantArray>().value()) {
+			if (element.is_type(VariantType::FLOAT))
+				v.push_back(element.as<real_t>().value());
+			else if (element.is_type(VariantType::INT))
+				v.push_back(static_cast<real_t>(element.as<int64_t>().value()));
+			else
+				return std::unexpected("array elements must be numbers");
+		}
+		if (type == VariantType::VECTOR2 && v.size() == 2)
+			return Variant(Vector2 { v[0], v[1] });
+		if (type == VariantType::VECTOR3 && v.size() == 3)
+			return Variant(Vector3 { v[0], v[1], v[2] });
+		if (type == VariantType::VECTOR4 && v.size() == 4)
+			return Variant(Vector4 { v[0], v[1], v[2], v[3] });
+		if (type == VariantType::QUATERNION && v.size() == 4)
+			return Variant(Quaternion { v[0], v[1], v[2], v[3] });
+		if (type == VariantType::COLOR && (v.size() == 3 || v.size() == 4))
+			return Variant(Color { v[0], v[1], v[2], v.size() == 4 ? v[3] : real_t(1) });
+		break;
+	}
+	default:
+		break;
+	}
+
+	return std::unexpected(
+			std::format(
+					"expects a {}, got a {}", Variant::get_type_name(type), Variant::get_type_name(value.get_type())
+			)
+	);
+}
+
 FSINGLETON_INSTANCE(EngineSettings);
 
 EngineSettings::EngineSettings() {
@@ -132,21 +182,31 @@ std::expected<void, String> EngineSettings::_check_source(const SettingInfo& inf
 }
 
 std::expected<void, String>
-EngineSettings::_write_setting(std::string_view name, const std::optional<Variant>& value, SettingSource source) {
+EngineSettings::_write_setting(std::string_view name, const std::optional<Variant>& input, SettingSource source) {
 	std::vector<ChangedCallback> to_notify;
 	Variant new_value;
 	{
 		std::unique_lock lock(_mutex);
 		auto it = _settings.find(name);
-		if (it == _settings.end())
-			return std::unexpected(std::format("No setting named '{}'", name));
+		if (it == _settings.end()) {
+			if (!input || source == SettingSource::Default)
+				return std::unexpected(std::format("No setting named '{}'", name));
+			_pending[String(name)][std::to_underlying(source)] = *input;
+			return {};
+		}
 
 		Entry& entry = it->second;
 		if (auto allowed = _check_source(entry.info, source); !allowed)
 			return allowed;
-		if (value) {
-			if (auto valid = _validate(entry.info, *value); !valid)
+
+		std::optional<Variant> value;
+		if (input) {
+			auto coerced = _coerce_to_setting_type(entry.info.get_type(), *input);
+			if (!coerced)
+				return std::unexpected(std::format("Setting '{}' {}", name, coerced.error()));
+			if (auto valid = _validate(entry.info, *coerced); !valid)
 				return valid;
+			value = std::move(*coerced);
 		}
 
 		std::optional<Variant>& layer = entry.layers[std::to_underlying(source)];
@@ -154,7 +214,7 @@ EngineSettings::_write_setting(std::string_view name, const std::optional<Varian
 			return {};
 
 		const Variant old_value = _get_current_value(entry);
-		layer = value;
+		layer = std::move(value);
 		new_value = _get_current_value(entry);
 		if (old_value == new_value)
 			return {};
@@ -172,7 +232,7 @@ void EngineSettings::register_setting(SettingInfo info) {
 	fassert(!info.default_value.is_nil(), std::format("Setting '{}' needs a default value", info.name));
 
 	const String name = info.name;
-	std::array<std::optional<String>, source_count> pending;
+	std::array<std::optional<Variant>, source_count> pending;
 	{
 		std::unique_lock lock(_mutex);
 		fassert(!_settings.contains(name), std::format("Setting '{}' is already registered", name));
@@ -191,7 +251,7 @@ void EngineSettings::register_setting(SettingInfo info) {
 		if (!pending[i])
 			continue;
 		const auto source = static_cast<SettingSource>(i);
-		if (auto applied = set_setting_from_string(name, *pending[i], source); !applied)
+		if (auto applied = set_setting(name, *pending[i], source); !applied)
 			std::println(
 					std::cerr, "Ignoring {} override for '{}': {}", get_source_name(source), name, applied.error()
 			);
@@ -247,35 +307,36 @@ EngineSettings::set_setting(std::string_view name, const Variant& value, Setting
 
 std::expected<void, String>
 EngineSettings::set_setting_from_string(std::string_view name, std::string_view text, SettingSource source) {
-	VariantType type;
-	{
-		std::unique_lock lock(_mutex);
-		auto it = _settings.find(name);
-		if (it == _settings.end()) {
-			_pending[String(name)][std::to_underlying(source)] = String(text);
-			return {};
-		}
-		type = it->second.info.get_type();
-	}
-
-	auto value = _setting_string_to_variant(type, text);
-	if (!value)
-		return std::unexpected(std::format("Setting '{}': {}", name, value.error()));
-	return _write_setting(name, *value, source);
+	return _write_setting(name, Variant(String(text)), source);
 }
 
 std::expected<void, String> EngineSettings::clear_setting(std::string_view name, SettingSource source) {
 	return _write_setting(name, std::nullopt, source);
 }
 
-std::vector<String> EngineSettings::get_unconsumed_overrides() const {
+std::vector<std::pair<String, SettingSource>> EngineSettings::get_unconsumed_overrides() const {
 	std::shared_lock lock(_mutex);
-	std::vector<String> names;
+	std::vector<std::pair<String, SettingSource>> overrides;
 	for (const auto& [name, layers] : _pending) {
-		if (layers[std::to_underlying(SettingSource::CommandLine)])
-			names.push_back(name);
+		// A player's value for a setting nothing registered is left alone: its extension may just not be loaded.
+		for (std::size_t i = std::to_underlying(SettingSource::Project); i < source_count; ++i) {
+			if (layers[i] && i != std::to_underlying(SettingSource::User))
+				overrides.emplace_back(name, static_cast<SettingSource>(i));
+		}
 	}
-	return names;
+	return overrides;
+}
+
+std::vector<std::pair<String, Variant>>
+EngineSettings::get_layer_values(SettingSource source, std::optional<SettingScope> scope) const {
+	std::shared_lock lock(_mutex);
+	std::vector<std::pair<String, Variant>> values;
+	for (const auto& [name, entry] : _settings) {
+		const std::optional<Variant>& value = entry.layers[std::to_underlying(source)];
+		if (value && (!scope || entry.info.user_scope == scope))
+			values.emplace_back(name, *value);
+	}
+	return values;
 }
 
 std::size_t EngineSettings::connect_changed(std::string_view name, ChangedCallback callback) {

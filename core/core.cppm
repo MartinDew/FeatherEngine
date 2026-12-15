@@ -12,5 +12,7 @@ export import :shared_library;
 export import :window;
 export import :filesystem;
 export import :job_scheduler;
+export import :toml_serializer;
+export import :settings_loader;
 
 export import :register_core_types;

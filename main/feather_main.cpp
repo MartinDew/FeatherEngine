@@ -13,6 +13,7 @@ struct Main {
 	FileSystem _filesystem;
 	JobScheduler _job_scheduler;
 	ResourceLoader _resource_loader;
+	SettingsLoader _settings_loader;
 
 	int exit_code = 0;
 
@@ -41,8 +42,14 @@ int Main::run(int argc, char* argv[]) {
 	if (!_project_settings.init(_launch_settings.get_project_path()) && !Engine::is_demo())
 		return 1;
 
+	// After the project is found, before the engine reads any setting; the command line was applied above and wins.
+	_settings_loader.load_project();
+	_settings_loader.load_user();
+
 	DefaultEngine engine;
-	return engine.run() ? 0 : 1;
+	const bool ok = engine.run();
+	_settings_loader.save_user();
+	return ok ? 0 : 1;
 }
 
 Main::~Main() {

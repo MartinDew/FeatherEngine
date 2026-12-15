@@ -64,8 +64,8 @@ private:
 
 	mutable std::shared_mutex _mutex;
 	std::map<String, Entry, std::less<>> _settings;
-	// Text set before its setting registered, e.g. --set for a project extension loaded later.
-	std::map<String, std::array<std::optional<String>, source_count>, std::less<>> _pending;
+	// Values set before their setting registered, e.g. --set for a project extension loaded later.
+	std::map<String, std::array<std::optional<Variant>, source_count>, std::less<>> _pending;
 	std::size_t _next_callback_id = 1;
 	Delegate<std::string_view>::id_t _class_hook = 0;
 
@@ -117,16 +117,22 @@ public:
 		std::unreachable();
 	}
 
-	std::expected<void, String> set_setting(std::string_view name, const Variant& value, SettingSource source);
+	// Brings the value to the setting's type, so text, an INT for a FLOAT and a numeric array for a vector all work.
 	// An unregistered name is kept and applied when a setting of that name registers.
+	std::expected<void, String> set_setting(std::string_view name, const Variant& value, SettingSource source);
+	// The same as set_setting with a STRING value.
 	std::expected<void, String>
 	set_setting_from_string(std::string_view name, std::string_view text, SettingSource source);
 
 	// Drops a layer so a lower one shows through. The Default layer can't be cleared.
 	std::expected<void, String> clear_setting(std::string_view name, SettingSource source);
 
-	// Command line overrides that never matched a setting.
-	std::vector<String> get_unconsumed_overrides() const;
+	// Project and command line values that never matched a setting.
+	std::vector<std::pair<String, SettingSource>> get_unconsumed_overrides() const;
+
+	// The values one layer holds, optionally only for settings with that user scope.
+	std::vector<std::pair<String, Variant>>
+	get_layer_values(SettingSource source, std::optional<SettingScope> scope = {}) const;
 
 	std::size_t connect_changed(std::string_view name, ChangedCallback callback);
 	void disconnect_changed(std::string_view name, std::size_t id);

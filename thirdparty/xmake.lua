@@ -37,6 +37,9 @@ add_requires("rtm v2.3.1", {system = false, alias = "rtm"})
 -- SDL3 owns process-global state too; same reasoning as flecs above.
 add_requires("libsdl3 3.4.x", {system = false, alias = "sdl3", configs = {shared = FEATHER_FORCE_SHARED_DEPS or not FEATHER_STATIC_DEPS}})
 
+-- Header-only TOML parser and writer behind core's settings files; only a .cpp includes it.
+add_requires("toml++ v3.4.0", {system = false, alias = "tomlplusplus"})
+
 -- Only requested with the vex_renderer module (enable_vex_renderer, off on Apple).
 if has_config("enable_vex_renderer") and not is_plat("macosx") then
     local vex_mode = is_mode("debug") and "debug" or (is_mode("releasedbg") and "development" or "shipping")
