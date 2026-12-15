@@ -1,6 +1,5 @@
 target("feather_tests")
     set_kind("binary")
-    set_default(false)
     set_targetdir("$(builddir)/bin")
     add_rules("feather.binary")
     add_deps("world", "test_types")
