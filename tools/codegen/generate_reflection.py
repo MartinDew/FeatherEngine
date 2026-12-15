@@ -1325,7 +1325,8 @@ def process_header(header: Path, project_root: Path, registry: Registry, dir_nam
     # missing its GEN_BODY macro on a CRLF Windows checkout while earlier
     # classes in the same file still resolved. Path.open()'s newline param
     # works on all Python 3 versions, unlike Path.read_text()'s (3.13+ only).
-    raw = header.open(encoding="utf-8", errors="replace", newline="").read()
+    with header.open(encoding="utf-8", errors="replace", newline="") as f:
+        raw = f.read()
     text = blank_comments_and_literals(raw)
     occ = scan_fclass_occurrences(text)
     if not occ:
@@ -1352,7 +1353,8 @@ class EnumDecl:
 def scan_enums(header: Path) -> list:
     """Every FENUM() enum in a header. Only namespace-scope enums are supported, since the
     generated FEnum<T> names the enum unqualified."""
-    raw = header.open(encoding="utf-8", errors="replace", newline="").read()
+    with header.open(encoding="utf-8", errors="replace", newline="") as f:
+        raw = f.read()
     text = blank_comments_and_literals(raw)
     if "FENUM" not in text:
         return []
