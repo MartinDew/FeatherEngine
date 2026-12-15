@@ -47,6 +47,10 @@ Vector3 rad_to_deg(const Vector3& degrees) {
 }
 
 uint32_t round_up_to_next_pow_2(uint32_t x) {
+	if (x == 0) {
+		return 1;
+	}
+	--x;
 	x |= x >> 1;
 	x |= x >> 2;
 	x |= x >> 4;
@@ -74,13 +78,6 @@ Matrix convert_direction_vector_to_rotation_matrix(Vector3 forward) {
 			{ up.x, up.y, up.z, 0.0f },
 			{ 0.0f, 0.0f, 0.0f, 1.0f }
 	);
-}
-
-constexpr uint32_t RaiseToNextMultipleOf(uint32_t val, uint32_t multiple) {
-	if (val == 0)
-		return 0;
-
-	return val + (multiple - val % multiple);
 }
 
 } //namespace feather

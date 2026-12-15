@@ -93,25 +93,21 @@ FEATHER_MATH_API real_t rad_to_deg(real_t radians);
 FEATHER_MATH_API Vector3 deg_to_rad(const Vector3& degrees);
 FEATHER_MATH_API Vector3 rad_to_deg(const Vector3& radians);
 
+// The smallest power of two that is at least x; 0 gives 1, and anything above 2^31 wraps to 0.
 FEATHER_MATH_API uint32_t round_up_to_next_pow_2(uint32_t x);
 
 template <class T>
 	requires std::is_integral_v<T>
-bool is_power_of_two(T x) {
-	return (x & (x - 1)) == 0;
+constexpr bool is_power_of_two(T x) {
+	return x > 0 && (x & (x - 1)) == 0;
 }
 
-constexpr uint32_t raise_to_next_multiple_of(uint32_t val, uint32_t multiple);
+// The smallest multiple of `multiple` that is at least val; a multiple of 0 leaves val unchanged.
+constexpr uint32_t raise_to_next_multiple_of(uint32_t val, uint32_t multiple) {
+	return multiple == 0 ? val : (val + multiple - 1) / multiple * multiple;
+}
 
 FEATHER_MATH_API Matrix convert_direction_vector_to_rotation_matrix(Vector3 forward);
-
-inline bool is_power_of_two(int n) {
-	if (n == 0) {
-		return false;
-	}
-
-	return ceil(log2(n)) == floor(log2(n));
-}
 
 namespace math::matrices {
 
