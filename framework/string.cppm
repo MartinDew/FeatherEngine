@@ -291,12 +291,14 @@ static_assert(sizeof(String) == sizeof(std::shared_ptr<char>));
 
 template <>
 struct std::hash<feather::String> {
-	size_t operator()(const feather::String& s) const noexcept { return std::hash<std::string_view> {}(s.view()); }
+	inline size_t operator()(const feather::String& s) const noexcept {
+		return std::hash<std::string_view> {}(s.view());
+	}
 };
 
 template <>
 struct std::formatter<feather::String, char> : std::formatter<std::string_view> {
-	auto format(const feather::String& s, std::format_context& ctx) const {
+	inline auto format(const feather::String& s, std::format_context& ctx) const {
 		return std::formatter<std::string_view>::format(s.view(), ctx);
 	}
 };

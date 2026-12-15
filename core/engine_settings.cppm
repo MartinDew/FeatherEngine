@@ -24,7 +24,7 @@ enum class SettingScope {
 	Roaming
 };
 
-struct SettingInfo {
+struct FEATHER_CORE_API SettingInfo {
 	// "category/key"; the category groups the setting in --help and --list-settings.
 	std::string name;
 	// Also fixes the setting's type: every later value must be of the same VariantType.

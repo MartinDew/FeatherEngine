@@ -457,7 +457,7 @@ public:
 	static Variant _evaluate_or_assert(VariantOperator op, const Variant& a, const Variant& b);
 
 #define FEATHER_VARIANT_OPERATOR(sym, op, ret, unwrap)                                                                 \
-	friend ret operator sym(const Variant& a, const Variant& b) {                                                      \
+	friend inline ret operator sym(const Variant& a, const Variant& b) {                                               \
 		return _evaluate_or_assert(VariantOperator::op, a, b) unwrap;                                                  \
 	}                                                                                                                  \
 	template <VariantCompatible T>                                                                                     \
