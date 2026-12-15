@@ -38,10 +38,8 @@ bool ProjectSettings::init(const Path& project_path) {
 	}
 
 #if EDITOR_BUILD
-	// Todo migrate logic to editor when we have it.
 	if (_project_name.empty() && create_setting.get()) {
 		std::cout << "Write a project name\n";
-		// TODO String does not support cin -_-
 		std::string temp;
 		std::cin >> temp;
 		_project_name = temp;
@@ -95,7 +93,6 @@ void ProjectSettings::_register_settings() {
 	);
 
 #if EDITOR_BUILD
-	// todo once we have the editor, ownership should move
 	settings.register_setting(
 			{
 					.name = "application/create",
