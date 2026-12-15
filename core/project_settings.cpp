@@ -38,19 +38,12 @@ bool ProjectSettings::init(const Path& project_path) {
 	}
 
 	// Todo migrate logic to editor when we have it.
-	if (EngineSettings::get()->get_setting("application/create").booleanize()) {
-		auto values = EngineSettings::get()->get_layer_values(SettingSource::Project);
-
-		if (_project_name.empty()) {
-			std::cout << "Write a project name\n";
-			// String does not support cin -_-
-			std:: string temp;
-			std::cin >> temp;
-			_project_name = temp;
-		}
-
-		Path p = String::format("res://{}.fproj", _project_name).to_std_string();
-		fassert(SettingsLoader::write_file(p, values));
+	if (_project_name.empty() && create_setting.get()) {
+		std::cout << "Write a project name\n";
+		// String does not support cin -_-
+		std::string temp;
+		std::cin >> temp;
+		_project_name = temp;
 	}
 
 	if (_project_name.empty()) {
@@ -97,7 +90,7 @@ void ProjectSettings::_register_settings() {
 	settings.register_setting({
 		.name = "application/create",
 		.default_value = false,
-		.description = "Creates a new project. Will overwrite an existing fproj file so be careful!",
+		.description = "Creates the project's .fproj file when it doesn't exist yet, asking for a name; an existing one is left alone",
 		.cli_long = "create-project",
 	});
 }

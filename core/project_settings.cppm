@@ -30,6 +30,7 @@ public:
 	// Together they name the game's user:// directory, so changing either after release orphans player data.
 	static constexpr Setting<String> organization_setting { "application/organization" };
 	static constexpr Setting<String> name_setting { "application/name" };
+	static constexpr Setting<bool> create_setting { "application/create" };
 
 	ProjectSettings();
 	bool init(const Path& project_path);

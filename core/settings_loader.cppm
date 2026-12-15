@@ -38,6 +38,8 @@ public:
 	// After load_project: the user:// directory is named by the application settings the project file may set.
 	void load_user();
 	void save_user() const;
+	// Writes the project's .fproj from the Project layer; refuses to touch one that exists. After load_project.
+	bool create_project() const;
 	// Only on request: it rewrites the whole file, so a hand-written .fproj loses its comments and layout.
 	void save_project() const;
 

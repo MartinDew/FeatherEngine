@@ -106,6 +106,15 @@ void SettingsLoader::save_user() const {
 		_save(file);
 }
 
+bool SettingsLoader::create_project() const {
+	const Path path(std::format("res://{}.fproj", ProjectSettings::get()->get_project_name()));
+	if (FileSystem::get()->exists(path)) {
+		std::println(std::cerr, "warning: {} already exists, not creating the project", path.string());
+		return false;
+	}
+	return write_file(path, EngineSettings::get()->get_layer_values(SettingSource::Project));
+}
+
 void SettingsLoader::save_project() const {
 	for (const File& file : _project_files)
 		_save(file);
