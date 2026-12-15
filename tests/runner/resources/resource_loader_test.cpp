@@ -48,12 +48,12 @@ TEST(Resources_ResourceLoader, GenerateRidIsUniqueAcrossThreads) {
 }
 
 TEST(Resources_ResourceLoader, FormatLoadersRegisterThemselvesThroughClassDB) {
-	const int before = TestFormatLoader::instantiate_count;
+	const int before = TestFormatLoader::instantiate_count();
 	ProjectScope project;
 	ASSERT_TRUE(FileSystem::get()->write_text("res://self_registered.ftest", "hello"));
 	const auto resource = loader().load("res://self_registered.ftest");
 	ASSERT_NE(resource, nullptr);
-	EXPECT_EQ(TestFormatLoader::instantiate_count, before + 1);
+	EXPECT_EQ(TestFormatLoader::instantiate_count(), before + 1);
 }
 
 TEST(Resources_ResourceLoader, LoadsThroughTheMatchingLoader) {
@@ -70,16 +70,16 @@ TEST(Resources_ResourceLoader, LoadsThroughTheMatchingLoader) {
 TEST(Resources_ResourceLoader, LoadCachesByPath) {
 	ProjectScope project;
 	ASSERT_TRUE(FileSystem::get()->write_text("res://cache_me.ftest", "x"));
-	const int instantiated = TestFormatLoader::instantiate_count;
-	const int loaded = TestFormatLoader::load_count;
+	const int instantiated = TestFormatLoader::instantiate_count();
+	const int loaded = TestFormatLoader::load_count();
 
 	const auto first = loader().load("res://cache_me.ftest");
 	const auto second = loader().load("res://cache_me.ftest");
 	ASSERT_NE(first, nullptr);
 	EXPECT_EQ(first, second);
 	EXPECT_EQ(first->get_rid(), second->get_rid());
-	EXPECT_EQ(TestFormatLoader::instantiate_count, instantiated + 1);
-	EXPECT_EQ(TestFormatLoader::load_count, loaded + 1);
+	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 1);
+	EXPECT_EQ(TestFormatLoader::load_count(), loaded + 1);
 }
 
 TEST(Resources_ResourceLoader, EverySpellingOfAPathSharesOneResource) {
@@ -180,34 +180,34 @@ TEST(Resources_ResourceLoader, IndexProjectInstantiatesWithoutLoading) {
 	ASSERT_TRUE(FileSystem::get()->write_text("res://index/a.ftest", "a"));
 	ASSERT_TRUE(FileSystem::get()->write_text("res://index/deeper/b.ftest", "b"));
 	ASSERT_TRUE(FileSystem::get()->write_text("res://index/ignored.zzz_unknown", "c"));
-	const int instantiated = TestFormatLoader::instantiate_count;
-	const int loaded = TestFormatLoader::load_count;
+	const int instantiated = TestFormatLoader::instantiate_count();
+	const int loaded = TestFormatLoader::load_count();
 
 	loader().index_project();
-	EXPECT_EQ(TestFormatLoader::instantiate_count, instantiated + 2);
-	EXPECT_EQ(TestFormatLoader::load_count, loaded);
+	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 2);
+	EXPECT_EQ(TestFormatLoader::load_count(), loaded);
 
 	// A second pass finds everything indexed already.
 	loader().index_project();
-	EXPECT_EQ(TestFormatLoader::instantiate_count, instantiated + 2);
+	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 2);
 
 	// Loading an indexed resource fills it in place instead of making another.
 	const auto resource = loader().load<TestResource>("res://index/a.ftest");
 	ASSERT_NE(resource, nullptr);
 	EXPECT_EQ(resource->get_text(), "a");
-	EXPECT_EQ(TestFormatLoader::instantiate_count, instantiated + 2);
-	EXPECT_EQ(TestFormatLoader::load_count, loaded + 1);
+	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 2);
+	EXPECT_EQ(TestFormatLoader::load_count(), loaded + 1);
 	EXPECT_EQ(loader().load("res://index/a.ftest"), resource);
-	EXPECT_EQ(TestFormatLoader::load_count, loaded + 1);
+	EXPECT_EQ(TestFormatLoader::load_count(), loaded + 1);
 }
 
 TEST(Resources_ResourceLoader, IndexProjectSkipsFilesAlreadyLoaded) {
 	ProjectScope project;
 	ASSERT_TRUE(FileSystem::get()->write_text("res://preloaded.ftest", "x"));
 	const auto resource = loader().load("res://preloaded.ftest");
-	const int instantiated = TestFormatLoader::instantiate_count;
+	const int instantiated = TestFormatLoader::instantiate_count();
 	loader().index_project();
-	EXPECT_EQ(TestFormatLoader::instantiate_count, instantiated);
+	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated);
 	EXPECT_EQ(loader().load("res://preloaded.ftest"), resource);
 }
 

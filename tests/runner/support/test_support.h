@@ -127,3 +127,20 @@ public:
 
 	const feather::Path& get_path() const { return _path; }
 };
+
+// The engine's own constants are data members of exported classes, which a shared build can't import,
+// so tests spell the same names and values themselves.
+inline constexpr size_t test_npos = std::string_view::npos;
+
+namespace test_settings {
+
+inline constexpr feather::Setting<std::string> renderer_setting { "rendering/renderer" };
+inline constexpr feather::Setting<bool> single_thread_setting { "rendering/single_thread" };
+inline constexpr feather::Setting<std::string> organization_setting { "application/organization" };
+inline constexpr feather::Setting<std::string> name_setting { "application/name" };
+inline constexpr feather::Setting<std::string> window_mode_setting { "display/window_mode" };
+inline constexpr feather::Setting<bool> editor_setting { "engine/editor" };
+inline constexpr feather::Setting<bool> demo_setting { "engine/demo" };
+inline constexpr feather::Setting<bool> dump_db_setting { "engine/dump_db" };
+
+} // namespace test_settings

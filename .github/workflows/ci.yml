@@ -205,7 +205,7 @@ jobs:
 
       # ── Configure ─────────────────────────────────────────────────────────
       - name: Configure
-        run: xmake f -c -m ${{ matrix.mode }} ${{ matrix.config.toolchain_flag }} --tests=${{ matrix.config.shared && 'n' || 'y' }} -y
+        run: xmake f -c -m ${{ matrix.mode }} ${{ matrix.config.toolchain_flag }} --tests=y -y
 
       # ── Dump failed package install logs (helps diagnose cmake build errors) ─
       - name: Dump failed package logs
@@ -234,8 +234,6 @@ jobs:
           retention-days: 7
 
       # ── Test (after the upload, so a failing test still leaves the binaries) ──
-      # Shared modules export functions only, so the test binary can't link against data members like the Setting handles.
       - name: Test
-        if: ${{ !matrix.config.shared }}
         timeout-minutes: 15
         run: xmake test -v -y

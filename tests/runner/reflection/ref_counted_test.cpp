@@ -10,8 +10,8 @@ namespace {
 class RefCounted_Fixture : public testing::Test {
 protected:
 	int destroyed_before = 0;
-	void SetUp() override { destroyed_before = TestCounted::destroyed_count; }
-	int destroyed() const { return TestCounted::destroyed_count - destroyed_before; }
+	void SetUp() override { destroyed_before = TestCounted::destroyed_count(); }
+	int destroyed() const { return TestCounted::destroyed_count() - destroyed_before; }
 };
 
 } // namespace

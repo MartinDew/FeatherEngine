@@ -5,6 +5,8 @@ import feather.test_types;
 
 using namespace feather;
 
+#include "../support/test_support.h"
+
 namespace {
 
 // DisplayServer and RenderingServer outlive the WorldSim because its systems submit to the server.
@@ -15,11 +17,11 @@ protected:
 	std::unique_ptr<WorldSim> sim;
 
 	void SetUp() override {
-		TestRecordingRenderer::render_count = 0;
-		TestEcsModule::import_count = 0;
+		TestRecordingRenderer::render_count() = 0;
+		TestEcsModule::import_count() = 0;
 		display = std::make_unique<DisplayServer>();
 		rendering = std::make_unique<RenderingServer>();
-		(void)RenderingServer::single_thread_setting.set(true, SettingSource::CommandLine);
+		(void)test_settings::single_thread_setting.set(true, SettingSource::CommandLine);
 		rendering->init();
 		rendering->use_renderer("TestRecordingRenderer");
 		sim = std::make_unique<WorldSim>();
@@ -29,13 +31,13 @@ protected:
 		rendering.reset();
 		display.reset();
 		(void)EngineSettings::get()->clear_setting("rendering/single_thread", SettingSource::CommandLine);
-		std::lock_guard lock(TestRecordingRenderer::last_scene_mutex);
-		TestRecordingRenderer::last_scene = RenderScene();
+		std::lock_guard lock(TestRecordingRenderer::last_scene_mutex());
+		TestRecordingRenderer::last_scene() = RenderScene();
 	}
 
 	static RenderScene get_last_scene() {
-		std::lock_guard lock(TestRecordingRenderer::last_scene_mutex);
-		return TestRecordingRenderer::last_scene;
+		std::lock_guard lock(TestRecordingRenderer::last_scene_mutex());
+		return TestRecordingRenderer::last_scene();
 	}
 };
 
@@ -78,23 +80,23 @@ TEST_F(World_WorldSim, InitRegistersReflectedComponentsAndModules) {
 
 TEST_F(World_WorldSim, InitImportsEveryEcsModuleOnce) {
 	sim->init();
-	EXPECT_EQ(TestEcsModule::import_count.load(), 1);
+	EXPECT_EQ(TestEcsModule::import_count().load(), 1);
 }
 
 TEST_F(World_WorldSim, ModuleRegisteredBeforeInitDoesNotImportIntoAMissingWorld) {
-	const int before = TestEcsModule::import_count;
+	const int before = TestEcsModule::import_count();
 	ClassDB::register_class<TestEcsModule>();
-	EXPECT_EQ(TestEcsModule::import_count.load(), before);
+	EXPECT_EQ(TestEcsModule::import_count().load(), before);
 	sim->init();
-	EXPECT_EQ(TestEcsModule::import_count.load(), before + 1);
+	EXPECT_EQ(TestEcsModule::import_count().load(), before + 1);
 }
 
 TEST_F(World_WorldSim, ModuleRegisteredAfterInitIsImportedOnce) {
 	sim->init();
-	ASSERT_EQ(TestEcsModule::import_count.load(), 1);
+	ASSERT_EQ(TestEcsModule::import_count().load(), 1);
 	// Registering again stands in for an extension loading a class later; flecs imports a module only once.
 	ClassDB::register_class<TestEcsModule>();
-	EXPECT_EQ(TestEcsModule::import_count.load(), 1);
+	EXPECT_EQ(TestEcsModule::import_count().load(), 1);
 }
 
 TEST_F(World_WorldSim, ClassRegisteredAfterInitBecomesAComponent) {
@@ -148,7 +150,7 @@ TEST_F(World_WorldSim, SceneQueryOnlySeesTheActiveScene) {
 TEST_F(World_WorldSim, UpdateWithoutEntitiesCommitsAnEmptyFrame) {
 	sim->init();
 	sim->update(0.016);
-	ASSERT_GE(TestRecordingRenderer::render_count.load(), 1u);
+	ASSERT_GE(TestRecordingRenderer::render_count().load(), 1u);
 	EXPECT_EQ(get_last_scene().get_entity_count(), 0u);
 }
 

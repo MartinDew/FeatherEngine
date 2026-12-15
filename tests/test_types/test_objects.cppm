@@ -36,9 +36,10 @@ class FEATHER_TEST_TYPES_API TestCounted : public RefCounted {
 	FCLASS();
 
 public:
-	static inline std::atomic<int> destroyed_count { 0 };
+	// Data members don't cross DLLs, so the state sits behind a function.
+	static std::atomic<int>& destroyed_count();
 
-	~TestCounted() override { ++destroyed_count; }
+	~TestCounted() override { ++destroyed_count(); }
 };
 
 // A second RefCounted class, for casts between unrelated ones.
@@ -113,8 +114,10 @@ protected:
 	void load(std::shared_ptr<Resource> resource, const Path& path) override;
 
 public:
-	static inline std::atomic<int> instantiate_count { 0 };
-	static inline std::atomic<int> load_count { 0 };
+	// Data members don't cross DLLs, so the state sits behind a function.
+	static std::atomic<int>& instantiate_count();
+	// Data members don't cross DLLs, so the state sits behind a function.
+	static std::atomic<int>& load_count();
 
 	TestFormatLoader() = default;
 	[[method]] bool recognize_extension(std::string_view extension) const override { return extension == "ftest"; }
@@ -146,19 +149,23 @@ class FEATHER_TEST_TYPES_API TestRecordingRenderer final : public Renderer {
 	FCLASS();
 
 protected:
-	void _on_resize() override { ++resize_count; }
+	void _on_resize() override { ++resize_count(); }
 
 public:
-	static inline std::atomic<size_t> render_count { 0 };
-	static inline std::atomic<size_t> resize_count { 0 };
-	static inline std::mutex last_scene_mutex;
-	static inline RenderScene last_scene;
+	// Data members don't cross DLLs, so the state sits behind a function.
+	static std::atomic<size_t>& render_count();
+	// Data members don't cross DLLs, so the state sits behind a function.
+	static std::atomic<size_t>& resize_count();
+	// Data members don't cross DLLs, so the state sits behind a function.
+	static std::mutex& last_scene_mutex();
+	// Data members don't cross DLLs, so the state sits behind a function.
+	static RenderScene& last_scene();
 
 	TestRecordingRenderer() = default;
 	void _render_scene(RenderScene capture) override {
-		std::lock_guard lock(last_scene_mutex);
-		last_scene = std::move(capture);
-		++render_count;
+		std::lock_guard lock(last_scene_mutex());
+		last_scene() = std::move(capture);
+		++render_count();
 	}
 };
 
@@ -176,11 +183,12 @@ class FEATHER_TEST_TYPES_API TestEcsModule : public EcsModule {
 	FCLASS(EcsModule);
 
 public:
-	static inline std::atomic<int> import_count { 0 };
+	// Data members don't cross DLLs, so the state sits behind a function.
+	static std::atomic<int>& import_count();
 
 	TestEcsModule() = default;
 	TestEcsModule(World world) {
-		++import_count;
+		++import_count();
 		world.module<TestEcsModule>();
 	}
 };
