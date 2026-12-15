@@ -120,7 +120,7 @@ jobs:
       - name: Cache xmake packages
         uses: actions/cache@v4
         with:
-          path: ~/.xmake/packages
+          path: ${{ runner.os == 'Windows' && '~/AppData/Local/.xmake/packages' || '~/.xmake/packages' }}
           key: xmake-pkgs-${{ runner.os }}-${{ matrix.config.name }}-${{ matrix.mode }}-${{ hashFiles('**/xmake.lua', 'thirdparty/packages/**') }}-vex${{ steps.pkgkey.outputs.vex }}-${{ steps.pkgkey.outputs.week }}
 
       # ── CMake/Ninja ───────────────────────────────────────────────────────
