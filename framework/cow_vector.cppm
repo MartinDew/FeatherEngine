@@ -137,6 +137,7 @@ public:
 			return *this;
 		}
 		iterator operator+(difference_type n) const { return iterator(ptr_ + n); }
+		friend iterator operator+(difference_type n, const iterator& it) { return it + n; }
 		iterator operator-(difference_type n) const { return iterator(ptr_ - n); }
 		difference_type operator-(const iterator& other) const { return ptr_ - other.ptr_; }
 		reference operator[](difference_type n) const { return ptr_[n]; }
@@ -191,6 +192,7 @@ public:
 			return *this;
 		}
 		const_iterator operator+(difference_type n) const { return const_iterator(ptr_ + n); }
+		friend const_iterator operator+(difference_type n, const const_iterator& it) { return it + n; }
 		const_iterator operator-(difference_type n) const { return const_iterator(ptr_ - n); }
 		difference_type operator-(const const_iterator& other) const { return ptr_ - other.ptr_; }
 		reference operator[](difference_type n) const { return ptr_[n]; }
@@ -237,7 +239,7 @@ public:
 		}
 	}
 
-	template <typename InputIt>
+	template <std::input_iterator InputIt>
 	CowVector(InputIt first, InputIt last) {
 		size_t count = std::distance(first, last);
 		if (count == 0)
@@ -393,20 +395,21 @@ public:
 		}
 	}
 
-	void push_back(const T& value) {
-		ensure_capacity(size() + 1);
-		new (_buf->data + _buf->size) T(value);
-		++_buf->size;
-	}
+	void push_back(const T& value) { emplace_back(value); }
 
-	void push_back(T&& value) {
-		ensure_capacity(size() + 1);
-		new (_buf->data + _buf->size) T(std::move(value));
-		++_buf->size;
-	}
+	void push_back(T&& value) { emplace_back(std::move(value)); }
 
+	// Growing frees the old storage, so an argument that refers to an element is copied out before that.
 	template <typename... Args>
 	reference emplace_back(Args&&... args) {
+		if (size() == capacity()) {
+			T grown(std::forward<Args>(args)...);
+			ensure_capacity(size() + 1);
+			T* ptr = _buf->data + _buf->size;
+			new (ptr) T(std::move(grown));
+			++_buf->size;
+			return *ptr;
+		}
 		ensure_capacity(size() + 1);
 		T* ptr = _buf->data + _buf->size;
 		new (ptr) T(std::forward<Args>(args)...);
@@ -429,9 +432,15 @@ public:
 			return;
 		}
 		if (count > size()) {
+			// As in emplace_back, growing must not free the storage `value` may live in.
+			std::optional<T> copy;
+			if (count > capacity()) {
+				copy.emplace(value);
+			}
+			const T& source = copy ? *copy : value;
 			ensure_capacity(count);
 			for (size_t i = _buf->size; i < count; ++i) {
-				new (_buf->data + i) T(value);
+				new (_buf->data + i) T(source);
 			}
 		}
 		else if (count < size()) {
