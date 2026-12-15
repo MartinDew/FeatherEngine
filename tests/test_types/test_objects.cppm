@@ -16,6 +16,7 @@ import feather.reflection;
 import feather.resources;
 import feather.core;
 import feather.rendering;
+import feather.world;
 import :test_values;
 
 export namespace feather {
@@ -143,6 +144,29 @@ public:
 		std::lock_guard lock(last_scene_mutex);
 		last_scene = std::move(capture);
 		++render_count;
+	}
+};
+
+// A value type used as an ECS component.
+struct FEATHER_TEST_TYPES_API TestHealth {
+	FSTRUCT();
+
+	[[get, set]] int32_t hp = 10;
+
+	bool operator==(const TestHealth&) const = default;
+};
+
+// Counts how often a world imports it, which is how tests see WorldSim's import order.
+class FEATHER_TEST_TYPES_API TestEcsModule : public EcsModule {
+	FCLASS(EcsModule);
+
+public:
+	static inline std::atomic<int> import_count { 0 };
+
+	TestEcsModule() = default;
+	TestEcsModule(World world) {
+		++import_count;
+		world.module<TestEcsModule>();
 	}
 };
 
