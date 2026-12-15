@@ -57,19 +57,25 @@ Window::Window() : _internal_event(), _fullscreen_mode() {
 
 	SDL_GetWindowPosition(_internal_window, &_properties.x, &_properties.y);
 
-	// Add an sdl event watch to call on resize
-	SDL_AddEventWatch(
-			[](void* userdata, SDL_Event* event) {
-				if (event->type == SDL_EVENT_WINDOW_RESIZED || event->type == SDL_EVENT_WINDOW_EXPOSED) {
-					static_cast<Window*>(userdata)->_on_resize();
-				}
-				else if (event->type == SDL_EVENT_WINDOW_MOVED) {
-					static_cast<Window*>(userdata)->_on_move();
-				}
-				return false;
-			},
-			this
-	);
+	SDL_AddEventWatch(&Window::_watch_event, this);
+}
+
+// The watch holds `this`, so it must be removed before the window dies.
+Window::~Window() {
+	SDL_RemoveEventWatch(&Window::_watch_event, this);
+	if (_internal_window)
+		SDL_DestroyWindow(_internal_window);
+	SDL_QuitSubSystem(SDL_INIT_VIDEO);
+}
+
+bool Window::_watch_event(void* userdata, SDL_Event* event) {
+	if (event->type == SDL_EVENT_WINDOW_RESIZED || event->type == SDL_EVENT_WINDOW_EXPOSED) {
+		static_cast<Window*>(userdata)->_on_resize();
+	}
+	else if (event->type == SDL_EVENT_WINDOW_MOVED) {
+		static_cast<Window*>(userdata)->_on_move();
+	}
+	return false;
 }
 
 void Window::_on_resize() {

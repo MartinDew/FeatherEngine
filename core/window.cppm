@@ -35,11 +35,15 @@ private:
 	using NotificationDelegate = Delegate<>;
 	std::array<NotificationDelegate, std::to_underlying(Notification::COUNT)> _notification_listeners;
 
+	static bool _watch_event(void* userdata, SDL_Event* event);
 	void _on_resize();
 	void _on_move();
 
 public:
 	Window();
+	~Window();
+	Window(const Window&) = delete;
+	Window& operator=(const Window&) = delete;
 
 	// Resolve events
 	bool update();
