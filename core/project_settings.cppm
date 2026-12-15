@@ -30,7 +30,9 @@ public:
 	// Together they name the game's user:// directory, so changing either after release orphans player data.
 	static constexpr Setting<String> organization_setting { "application/organization" };
 	static constexpr Setting<String> name_setting { "application/name" };
+#if EDITOR_BUILD
 	static constexpr Setting<bool> create_setting { "application/create" };
+#endif
 
 	ProjectSettings();
 	bool init(const Path& project_path);
@@ -38,9 +40,11 @@ public:
 	inline Path get_project_path() const { return _project_path; }
 	// The .fproj file's stem.
 	String get_project_name() const;
+#if EDITOR_BUILD
 	// Read here, not through create_setting: a constexpr member of an exported class can't be linked from the
 	// executable.
 	bool is_create_requested() const;
+#endif
 	String get_organization() const;
 	// The name setting, else the project name, else "untitled".
 	String get_application_name() const;

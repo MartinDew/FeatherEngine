@@ -106,6 +106,7 @@ void SettingsLoader::save_user() const {
 		_save(file);
 }
 
+#if EDITOR_BUILD
 bool SettingsLoader::create_project() const {
 	const Path path(std::format("res://{}.fproj", ProjectSettings::get()->get_project_name()));
 	if (FileSystem::get()->exists(path)) {
@@ -114,6 +115,7 @@ bool SettingsLoader::create_project() const {
 	}
 	return write_file(path, EngineSettings::get()->get_layer_values(SettingSource::Project));
 }
+#endif
 
 void SettingsLoader::save_project() const {
 	for (const File& file : _project_files)

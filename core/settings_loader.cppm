@@ -39,7 +39,9 @@ public:
 	void load_user();
 	void save_user() const;
 	// Writes the project's .fproj from the Project layer; refuses to touch one that exists. After load_project.
+#if EDITOR_BUILD
 	bool create_project() const;
+#endif
 	// Only on request: it rewrites the whole file, so a hand-written .fproj loses its comments and layout.
 	void save_project() const;
 

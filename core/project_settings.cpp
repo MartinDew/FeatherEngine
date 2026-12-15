@@ -37,6 +37,7 @@ bool ProjectSettings::init(const Path& project_path) {
 		}
 	}
 
+#if EDITOR_BUILD
 	// Todo migrate logic to editor when we have it.
 	if (_project_name.empty() && create_setting.get()) {
 		std::cout << "Write a project name\n";
@@ -45,6 +46,7 @@ bool ProjectSettings::init(const Path& project_path) {
 		std::cin >> temp;
 		_project_name = temp;
 	}
+#endif
 
 	if (_project_name.empty()) {
 		std::cerr << "No .fproj file found in project directory: " << _project_path.string() << std::endl;
@@ -54,9 +56,11 @@ bool ProjectSettings::init(const Path& project_path) {
 	return true;
 }
 
+#if EDITOR_BUILD
 bool ProjectSettings::is_create_requested() const {
 	return create_setting.get();
 }
+#endif
 
 String ProjectSettings::get_project_name() const {
 	return _project_name;
@@ -90,6 +94,7 @@ void ProjectSettings::_register_settings() {
 			}
 	);
 
+#if EDITOR_BUILD
 	// todo once we have the editor, ownership should move
 	settings.register_setting(
 			{
@@ -100,6 +105,7 @@ void ProjectSettings::_register_settings() {
 					.cli_long = "create-project",
 			}
 	);
+#endif
 }
 
 } //namespace feather
