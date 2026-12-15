@@ -48,6 +48,31 @@ rule("feather.link_modules")
     end)
 rule_end()
 
+-- Setup every engine binary shares (the executable, the test runner). Packages with process-global
+-- state link here, not in the modules; shared modules need the global allocator in each binary.
+rule("feather.binary")
+    add_deps("feather.base", "feather.link_modules")
+    on_load(function (target)
+        target:add("packages", "flecs", "assimp", "sdl3")
+        if not has_config("static_modules") then
+            target:add("files", path.join(FEATHER_ROOT, "framework", "alloc_overrides.cpp"))
+        end
+        if target:is_plat("linux") then
+            target:add("rpathdirs", "$ORIGIN", "$ORIGIN/lib", "$ORIGIN/runtime")
+            -- Lets a dlopen'd project DLL resolve engine symbols at runtime.
+            target:add("ldflags", "-rdynamic", {force = true})
+        end
+        if target:is_plat("mingw") then
+            target:add("syslinks", "stdc++exp")
+            target:add("ldflags", "-static-libgcc", "-static-libstdc++",
+                "-Wl,-Bstatic,--whole-archive", "-lwinpthread", "-Wl,--no-whole-archive,-Bdynamic",
+                -- GNU ld needs --out-implib explicitly (link.exe does this automatically).
+                "-Wl,--out-implib," .. path.join(target:targetdir(), "lib" .. target:name() .. ".a"),
+                {force = true})
+        end
+    end)
+rule_end()
+
 -- Copies raw_resources/shaders next to the executable. Modules deploy their own files with
 -- their own rule (vex_renderer.deploy_runtime): rules stack across a target, closures don't.
 rule("feather.deploy_shaders")
