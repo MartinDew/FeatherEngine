@@ -16,7 +16,7 @@ A setting holds one optional value per `SettingSource`, lowest precedence first:
 
 **Default < Project < User < CommandLine**
 
-The current value is the highest layer that has one (`get_setting_source` reports which). `Default` is always set and cannot be changed or cleared. `User` is accepted only for settings with a `user_scope`. `set_setting` and `set_setting_from_string` validate type and allowed values; `clear_setting` drops a layer so a lower one shows through. `connect_changed` registers a callback that fires when the current value changes. A value set from text for a name that is not registered yet (a `--set` for a project extension) is held and applied when the setting registers; any that never match are reported by `get_unconsumed_overrides`.
+The current value is the highest layer that has one (`get_setting_source` reports which). `Default` is always set and cannot be changed or cleared. `User` is accepted only for settings with a `user_scope`. `set_setting` brings the value to the setting's type (text, an INT for a FLOAT, a numeric array for a vector) and checks allowed values, failing when either can't be done; `set_setting_from_string` is the same with a STRING value. `clear_setting` drops a layer so a lower one shows through. `connect_changed` registers a callback that fires when the current value changes. A Project or CommandLine value for a name that is not registered yet (a project extension's setting in the `.fproj` or a `--set`) is held and applied when the setting registers; `get_unconsumed_overrides` lists the ones that never matched, with their layer.
 
 ### Registering and reading
 
@@ -30,6 +30,10 @@ renderer_setting.set("VexRenderer");             // User layer; fails without a 
 ```
 
 Engine settings: `engine/editor` (editor builds), `engine/demo` and `engine/dump_db` (non-production builds), `display/window_mode` (`windowed` or `headless`), `rendering/renderer`, `rendering/single_thread`, `application/organization` and `application/name`.
+
+## SettingsLoader
+
+Fills the `Project` layer from the project's `.fproj` and the `User` layer from the player's `user://machine.fsettings` and `user://roaming.fsettings`, one per `SettingScope`. All three are TOML (`TomlSerializer`). `Main` calls `load_project()` after `ProjectSettings::init` and `load_user()` after it, because the project file may set the application names that name `user://`; `save_user()` writes the player's values back on exit. A file that failed to parse is never saved over, and values for settings that never registered survive a save. Editor builds also have `--create-project` (with `--new-project-name`), which writes a missing `.fproj` from the `Project` layer.
 
 ## LaunchSettings
 

@@ -29,16 +29,17 @@ Dependencies between modules are expressed as xmake `add_deps` plus the `enable_
 
 ## Startup order
 
-1. `main()` calls `feather::run`, which constructs `Main`. Its members are constructed in this order: `ClassDB`, `EngineSettings`, `LaunchSettings`, `ProjectSettings`, `FileSystem`, `JobScheduler`, `ResourceLoader`.
+1. `main()` calls `feather::run`, which constructs `Main`. Its members are constructed in this order: `ClassDB`, `EngineSettings`, `LaunchSettings`, `ProjectSettings`, `FileSystem`, `JobScheduler`, `ResourceLoader`, `SettingsLoader`.
    - `EngineSettings` hooks `ClassDB::on_class_registered`, so any class that declares a static `_register_settings` registers its settings as it enters the database.
    - `ResourceLoader` subscribes to `on_subclass_registered("ResourceFormatLoader")`, so each reflected loader registers itself.
 2. `Main::setup_db()` calls the generated `register_<layer>_types()` for framework, math, reflection, core, resources, rendering and world, in that order (parents before children), then `register_modules()`, which calls `register_vex_renderer()` when `FEATHER_VEX_RENDERER_ENABLED` is set. Settings are registered during this step.
 3. `LaunchSettings::parse` runs after every startup setting is registered, so `--help` and `--list-settings` see them all and `--renderer` can list the registered renderers.
 4. `ProjectSettings::init` locates the `.fproj` file. It fails unless `--demo` was passed, and `Main` then exits.
-5. `DefaultEngine` is constructed: `DisplayServer`, `RenderingServer` and `WorldSim` as members, then `RenderingServer::init()` creates the renderer by name through `ClassDB` (`NullRenderer` when headless, else `rendering/renderer`, else the first concrete non-null `Renderer`). Because this precedes `index_project()`, a renderer must come from the engine or a built-in module.
-6. `DefaultEngine::run`:
+5. `SettingsLoader::load_project()` fills the `Project` layer from the `.fproj`, then `load_user()` fills the `User` layer from `user://`. The command line was applied in step 3 and still wins.
+6. `DefaultEngine` is constructed: `DisplayServer`, `RenderingServer` and `WorldSim` as members, then `RenderingServer::init()` creates the renderer by name through `ClassDB` (`NullRenderer` when headless, else `rendering/renderer`, else the first concrete non-null `Renderer`). Because this precedes `index_project()`, a renderer must come from the engine or a built-in module.
+7. `DefaultEngine::run`:
    1. `ResourceLoader::index_project()` indexes `res://`; project extension DLLs are loaded and their classes join `ClassDB`.
-   2. Command-line overrides that matched no setting are reported.
+   2. Project and command-line values that matched no setting are reported.
    3. `--dump-db` prints `ClassDB` and returns.
    4. `WorldSim::init()` (see below).
    5. The demo scene is built if `--demo`; SIGINT/SIGTERM handlers are installed.
@@ -63,8 +64,9 @@ Dependencies between modules are expressed as xmake `add_deps` plus the `enable_
 
 1. `DefaultEngine::run` calls `RenderingServer::stop()`, which requests stop and joins the render thread.
 2. `DefaultEngine` is destroyed, tearing down `WorldSim` (which unsubscribes its `ClassDB` delegates), `RenderingServer` and `DisplayServer`.
-3. `unregister_modules()` runs at the end of the `Main` constructor.
-4. `~Main` calls `ClassDB::clear()` first, then the members are destroyed in reverse order (`ResourceLoader` last among the engine services, which drops the cached `Extension` resources and unmaps their libraries).
+3. `SettingsLoader::save_user()` writes the player's settings back to `user://`.
+4. `unregister_modules()` runs at the end of the `Main` constructor.
+5. `~Main` calls `ClassDB::clear()` first, then the members are destroyed in reverse order (`ResourceLoader` last among the engine services, which drops the cached `Extension` resources and unmaps their libraries).
 
 ### Load-bearing: `ClassDB::clear` before extension DLLs unmap
 
