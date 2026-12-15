@@ -21,7 +21,7 @@ public:
 		if (listeners.empty())
 			return;
 		for (auto&& l : listeners) {
-			l(std::forward<Args>(args)...);
+			l(args...);
 		}
 	}
 
