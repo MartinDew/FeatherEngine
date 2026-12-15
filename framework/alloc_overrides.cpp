@@ -1,7 +1,9 @@
 #include "alloc.h"
 
-#include <cstdlib>
 #include <new>
+#include <utility>
+
+import feather.framework;
 
 namespace {
 
@@ -9,7 +11,8 @@ namespace {
 #if __cpp_exceptions
 	throw std::bad_alloc();
 #else
-	std::abort();
+	fassert(false, "Out of memory");
+	std::unreachable();
 #endif
 }
 
