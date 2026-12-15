@@ -132,6 +132,8 @@ TEST(Math_Vertex, EqualityComparesEveryField) {
 	EXPECT_TRUE(base == (Vertex { 1, 2, 3, 0, 1, 0, 0.25f, 0.75f }));
 	EXPECT_FALSE(base == (Vertex { 9, 2, 3, 0, 1, 0, 0.25f, 0.75f }));
 	EXPECT_FALSE(base == (Vertex { 1, 2, 3, 1, 1, 0, 0.25f, 0.75f }));
+	EXPECT_FALSE(base == (Vertex { 1, 2, 3, 0, 1, 0, 0.5f, 0.75f }));
+	EXPECT_FALSE(base == (Vertex { 1, 2, 3, 0, 1, 0, 0.25f, 0.5f }));
 }
 
 TEST(Math_AABB, ConstructorsAndEquality) {
