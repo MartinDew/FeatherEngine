@@ -3,7 +3,20 @@
 import std;
 import feather.test_types;
 
+#include "support/test_support.h"
+
+std::optional<feather::ProjectSettings>& get_project_settings_slot() {
+	static std::optional<feather::ProjectSettings> slot;
+	return slot;
+}
+
 namespace {
+
+// Owns the process-wide ProjectSettings through the slot that ProjectSettingsScope replaces.
+struct ProjectSettingsSlot {
+	ProjectSettingsSlot() { get_project_settings_slot().emplace(); }
+	~ProjectSettingsSlot() { get_project_settings_slot().reset(); }
+};
 
 // ClassDB and the settings singletons can only be built once per process, so every test shares this one set.
 class EngineEnvironment : public testing::Environment {
@@ -11,7 +24,7 @@ class EngineEnvironment : public testing::Environment {
 		feather::ClassDB class_db;
 		feather::EngineSettings engine_settings;
 		feather::LaunchSettings launch_settings;
-		feather::ProjectSettings project_settings;
+		ProjectSettingsSlot project_settings;
 		feather::FileSystem filesystem;
 		feather::JobScheduler job_scheduler;
 		feather::ResourceLoader resource_loader;

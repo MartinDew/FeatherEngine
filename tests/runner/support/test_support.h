@@ -26,19 +26,32 @@ public:
 	std::filesystem::path operator/(const std::filesystem::path& child) const { return _path / child; }
 };
 
-// Points ProjectSettings at a temp project holding `<name>.fproj` and restores the previous project on destruction.
-class ProjectScope {
+// The process-wide ProjectSettings, defined by the runner's main.cpp.
+std::optional<feather::ProjectSettings>& get_project_settings_slot();
+
+// Gives the test its own uninitialized ProjectSettings and puts a fresh one back on destruction.
+class ProjectSettingsScope {
+	static void _replace() {
+		auto& slot = get_project_settings_slot();
+		slot.reset();
+		slot.emplace();
+	}
+
+public:
+	ProjectSettingsScope() { _replace(); }
+	~ProjectSettingsScope() { _replace(); }
+	ProjectSettingsScope(const ProjectSettingsScope&) = delete;
+	ProjectSettingsScope& operator=(const ProjectSettingsScope&) = delete;
+};
+
+// Gives the test its own ProjectSettings pointed at a temp project holding `<name>.fproj`.
+class ProjectScope : ProjectSettingsScope {
 	TempDir _dir;
-	feather::Path _previous = feather::ProjectSettings::get()->get_project_path();
 
 public:
 	explicit ProjectScope(const std::string& name = "sample") {
 		std::ofstream(_dir / (name + ".fproj")) << "{}\n";
 		feather::ProjectSettings::get()->init(_dir.get_path());
-	}
-	~ProjectScope() {
-		// The original project path has no .fproj, so init only restores the path and clears the name.
-		feather::ProjectSettings::get()->init(_previous);
 	}
 	ProjectScope(const ProjectScope&) = delete;
 	ProjectScope& operator=(const ProjectScope&) = delete;

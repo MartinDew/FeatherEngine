@@ -89,20 +89,19 @@ TEST(Core_FileSystem, GlobalizeOfMissingPathStillResolves) {
 
 TEST(Core_FileSystem, ProjectInsideEngineDirectoryPrefersTheProject) {
 	// The engine root is the executable's directory; a project below it must still globalize as res://.
+	ProjectSettingsScope project_settings;
 	const Path engine_root = fs().localize_path("engine://");
 	TempDir inside_dir; // not under engine; use a real nested project instead
 	const Path nested =
 			engine_root / std::format("feather_nested_{}", std::chrono::steady_clock::now().time_since_epoch().count());
 	std::filesystem::create_directories(nested);
 	std::ofstream(nested / "nested.fproj") << "{}\n";
-	const Path previous = ProjectSettings::get()->get_project_path();
 	ASSERT_TRUE(ProjectSettings::get()->init(nested));
 
 	ASSERT_TRUE(fs().write_text("res://inside.txt", "x"));
 	EXPECT_EQ(fs().globalize_path(nested / "inside.txt"), Path("res://inside.txt"));
 	EXPECT_EQ(fs().globalize_path(engine_root / "other.bin"), Path("engine://other.bin"));
 
-	ProjectSettings::get()->init(previous);
 	std::filesystem::remove_all(nested);
 }
 

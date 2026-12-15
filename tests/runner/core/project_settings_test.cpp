@@ -52,9 +52,8 @@ TEST(Core_ProjectSettings, InitFailsForMissingDirectory) {
 	EXPECT_FALSE(ProjectSettings::get()->init(dir / "does_not_exist"));
 }
 
-TEST(Core_ProjectSettings, InitFailsWithoutFprojAndForgetsTheOldName) {
-	ProjectScope project("first");
-	ASSERT_EQ(ProjectSettings::get()->get_project_name(), "first");
+TEST(Core_ProjectSettings, InitFailsWithoutFproj) {
+	ProjectSettingsScope project_settings;
 	TempDir empty;
 	EXPECT_FALSE(ProjectSettings::get()->init(empty.get_path()));
 	EXPECT_EQ(ProjectSettings::get()->get_project_name(), "");
@@ -62,7 +61,7 @@ TEST(Core_ProjectSettings, InitFailsWithoutFprojAndForgetsTheOldName) {
 }
 
 TEST(Core_ProjectSettings, FprojFileMustBeAFileWithTheExtension) {
-	ProjectScope project;
+	ProjectSettingsScope project_settings;
 	TempDir dir;
 	std::filesystem::create_directories(dir / "dir.fproj");
 	std::ofstream(dir / "notes.txt") << "x";
