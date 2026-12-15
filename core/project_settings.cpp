@@ -93,8 +93,6 @@ void ProjectSettings::_register_settings() {
 	);
 
 #if EDITOR_BUILD
-	// TODO remove this setting, the name prompt in init() and the create_project call in Main once the new project
-	// dialog exists.
 	settings.register_setting(
 			{
 					.name = "application/create",
