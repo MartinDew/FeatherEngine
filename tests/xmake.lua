@@ -1,1 +1,1 @@
-includes("test_types", "runner")
+includes("test_types", "extension", "runner")
