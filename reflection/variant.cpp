@@ -28,24 +28,19 @@ ValueBox::ValueBox(const ClassInfo& info, const void* src) {
 	fassert(info.is_value_type && (src ? info.can_copy() : info.can_create()),
 			src ? "Boxing a value type that can't be copied" : "Boxing a value type that can't be default-constructed");
 	void* data = allocate_value(info);
-	try {
-		if (!src) {
-			if (info.lifecycle.default_construct) {
-				info.lifecycle.default_construct(data, 1);
-			}
-			else {
-				std::memset(data, 0, info.size);
-			}
-		}
-		else if (info.lifecycle.copy_construct) {
-			info.lifecycle.copy_construct(data, src, 1);
+	if (!src) {
+		if (info.lifecycle.default_construct) {
+			info.lifecycle.default_construct(data, 1);
 		}
 		else {
-			std::memcpy(data, src, info.size);
+			std::memset(data, 0, info.size);
 		}
-	} catch (...) {
-		free_value(data, info);
-		throw;
+	}
+	else if (info.lifecycle.copy_construct) {
+		info.lifecycle.copy_construct(data, src, 1);
+	}
+	else {
+		std::memcpy(data, src, info.size);
 	}
 	_info = &info;
 	_data = data;

@@ -1,6 +1,22 @@
 #include "alloc.h"
 
 #include <new>
+#include <utility>
+
+import feather.framework;
+
+namespace {
+
+[[noreturn]] void out_of_memory() {
+#if __cpp_exceptions
+	throw std::bad_alloc();
+#else
+	fassert(false, "Out of memory");
+	std::unreachable();
+#endif
+}
+
+} // namespace
 
 // Not `inline` -- replaceable global allocation functions aren't allowed to be.
 // Compiled once into every binary: the executable and, in shared mode, each module library.
@@ -9,7 +25,7 @@ void* operator new(std::size_t size) {
 	if (void* ptr = feather_alloc(size)) {
 		return ptr;
 	}
-	throw std::bad_alloc();
+	out_of_memory();
 }
 
 void* operator new[](std::size_t size) {
@@ -58,7 +74,7 @@ void* operator new(std::size_t size, std::align_val_t align) {
 	if (void* ptr = feather_alloc_aligned(size, static_cast<std::size_t>(align))) {
 		return ptr;
 	}
-	throw std::bad_alloc();
+	out_of_memory();
 }
 
 void* operator new[](std::size_t size, std::align_val_t align) {

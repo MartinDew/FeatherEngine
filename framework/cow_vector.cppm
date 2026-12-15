@@ -15,6 +15,7 @@ module;
 export module feather.framework:cow_vector;
 
 import std.compat;
+import :assert;
 
 export namespace feather {
 
@@ -282,17 +283,13 @@ public:
 
 	// Element access
 	reference at(size_type pos) {
-		if (pos >= size()) {
-			throw std::out_of_range("cow_vector::at");
-		}
+		fassert(pos < size(), "cow_vector::at out of range");
 		ensure_unique();
 		return _buf->data[pos];
 	}
 
 	const_reference at(size_type pos) const {
-		if (pos >= size()) {
-			throw std::out_of_range("cow_vector::at");
-		}
+		fassert(pos < size(), "cow_vector::at out of range");
 		return _buf->data[pos];
 	}
 
