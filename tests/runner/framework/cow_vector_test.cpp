@@ -318,12 +318,12 @@ TEST(Framework_CowVector, AssignInitializerList) {
 	EXPECT_EQ(other.size(), 4u);
 }
 
-TEST(Framework_CowVector, AtThrowsOutOfRange) {
+TEST(Framework_CowVectorDeathTest, AtOutOfRangeAsserts) {
 	CowVector<int> v { 1, 2, 3 };
-	EXPECT_THROW(v.at(3), std::out_of_range);
-	EXPECT_THROW(std::as_const(v).at(99), std::out_of_range);
+	EXPECT_DEATH((void)v.at(3), "");
+	EXPECT_DEATH((void)std::as_const(v).at(99), "");
 	CowVector<int> empty;
-	EXPECT_THROW(empty.at(0), std::out_of_range);
+	EXPECT_DEATH((void)empty.at(0), "");
 	EXPECT_EQ(v.at(2), 3);
 }
 

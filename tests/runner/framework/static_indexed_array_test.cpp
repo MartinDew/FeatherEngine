@@ -178,14 +178,14 @@ TEST(Framework_StaticIndexedArray, HasValueIsBoundsSafe) {
 	EXPECT_FALSE(array.has_value(std::numeric_limits<size_t>::max()));
 }
 
-TEST(Framework_StaticIndexedArray, RemoveOfInvalidIndexThrowsOutOfRange) {
+TEST(Framework_StaticIndexedArrayDeathTest, RemoveOfInvalidIndexAsserts) {
 	StaticIndexedArray<int> array;
-	EXPECT_THROW(array.remove(0), std::out_of_range);
+	EXPECT_DEATH(array.remove(0), "");
 	array.add(1);
 	array.add(2);
 	array.remove(0);
-	EXPECT_THROW(array.remove(0), std::out_of_range);
-	EXPECT_THROW(array.remove(5), std::out_of_range);
+	EXPECT_DEATH(array.remove(0), "");
+	EXPECT_DEATH(array.remove(5), "");
 }
 
 TEST(Framework_StaticIndexedArray, ClearAndReserve) {

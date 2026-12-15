@@ -120,13 +120,6 @@ TEST(Core_JobScheduler, FireAndForgetRuns) {
 	done.wait();
 }
 
-TEST(Core_JobScheduler, ThrowingJobYieldsNil) {
-	Job job = scheduler().schedule(Callable(std::function<int64_t()>([]() -> int64_t {
-		throw std::runtime_error("expected in test");
-	})));
-	EXPECT_TRUE(job.wait().is_nil());
-}
-
 TEST(Core_JobScheduler, HigherPriorityRunsFirstWhenWorkersAreBusy) {
 	// Occupy every worker, queue Low then High, and expect High to start first once one frees up.
 	const int64_t workers = scheduler().get_worker_count();

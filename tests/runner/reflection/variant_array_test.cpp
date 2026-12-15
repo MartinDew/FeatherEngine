@@ -77,12 +77,12 @@ TEST(Reflection_VariantArray, PushBackAndAccess) {
 	EXPECT_EQ(array.at(1), Variant(std::string("changed")));
 }
 
-TEST(Reflection_VariantArray, AtThrowsOutOfRange) {
+TEST(Reflection_VariantArrayDeathTest, AtOutOfRangeAborts) {
 	VariantArray array = make_ints(2);
-	EXPECT_THROW((void)array.at(2), std::out_of_range);
+	EXPECT_DEATH((void)array.at(2), "");
 	const VariantArray& view = array;
-	EXPECT_THROW((void)view.at(5), std::out_of_range);
-	EXPECT_NO_THROW((void)view.at(1));
+	EXPECT_DEATH((void)view.at(5), "");
+	EXPECT_EQ(view.at(1), array[1]);
 }
 
 TEST(Reflection_VariantArray, PopBackResizeClear) {
