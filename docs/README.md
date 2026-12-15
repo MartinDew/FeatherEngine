@@ -9,3 +9,4 @@
 - [rendering](architecture/rendering.md): `Renderer`, `NullRenderer`, `RenderingServer` and the double-buffered `RenderScene`.
 - [world](architecture/world.md): the reflected flecs `World`, component registration, `EntityHandle`, `WorldSim` and `EcsModule`s.
 - [Build system](build.md): xmake options, `link_mode`, the `feather.module` rule, codegen, the global allocator, cross-compiling and CI.
+- [Testing](testing.md): running the suite, the runner and `test_types` layout, death tests, writing a new test.
