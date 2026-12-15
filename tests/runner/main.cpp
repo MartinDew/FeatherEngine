@@ -1,0 +1,45 @@
+#include <gtest/gtest.h>
+
+import std;
+import feather.test_types;
+
+namespace {
+
+// ClassDB and the settings singletons can only be built once per process, so every test shares this one set.
+class EngineEnvironment : public testing::Environment {
+	struct Singletons {
+		feather::ClassDB class_db;
+		feather::EngineSettings engine_settings;
+		feather::FileSystem filesystem;
+		feather::JobScheduler job_scheduler;
+		feather::ResourceLoader resource_loader;
+	};
+	std::unique_ptr<Singletons> _singletons;
+
+public:
+	void SetUp() override {
+		_singletons = std::make_unique<Singletons>();
+		feather::register_framework_types();
+		feather::register_math_types();
+		feather::register_reflection_types();
+		feather::register_core_types();
+		feather::register_resources_types();
+		feather::register_rendering_types();
+		feather::register_world_types();
+		feather::register_test_types_types();
+	}
+
+	// Clearing first keeps ClassInfo destructors from outliving anything they reference.
+	void TearDown() override {
+		feather::ClassDB::clear();
+		_singletons.reset();
+	}
+};
+
+} // namespace
+
+int main(int argc, char** argv) {
+	testing::InitGoogleTest(&argc, argv);
+	testing::AddGlobalTestEnvironment(new EngineEnvironment);
+	return RUN_ALL_TESTS();
+}
