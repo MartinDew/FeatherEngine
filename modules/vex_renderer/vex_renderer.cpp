@@ -91,7 +91,7 @@ VexRenderer::VexRenderer()
 				  }
 		  )
 		, _use_reverse_z { true } {
-	auto main_window = DisplayServer::get().get_main_window();
+	auto& main_window = DisplayServer::get().get_main_window();
 	uint32_t width = main_window.properties.width;
 	uint32_t height = main_window.properties.height;
 
