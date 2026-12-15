@@ -31,8 +31,8 @@ target("feather")
     end)
     add_rules("feather.deploy_shaders", "feather.deploy_shared_deps")
 
-    -- Command line smoke tests run the real executable against a minimal project. xmake only checks stdout, and
-    -- --dump-db swallows a following argument, so it goes last.
+    -- Command line smoke tests run the real executable against a minimal project; xmake only checks stdout.
+    -- Boolean flags such as --dump-db take an optional value, so a positional argument must not follow one.
     if has_config("tests") then
         local smoke_project = path.join(os.projectdir(), "tests", "projects", "minimal")
         local function smoke(name, runargs, opt)
@@ -52,8 +52,9 @@ target("feather")
         if is_plat("linux") and get_config("link_mode") == "static" and not is_mode("release") then
             -- The extension is built but not linked; the project it lives in is assembled by its own target.
             add_deps("test_extension", {inherit = false})
+            local builddir = path.absolute(get_config("builddir") or "build", os.projectdir())
             smoke("extension_registers_its_classes", {"-w", "headless", "--dump-db"},
-                {rundir = path.join(os.projectdir(), "build", "test_projects", "extension"),
+                {rundir = path.join(builddir, "test_projects", "extension"),
                  pass_outputs = {".*Loaded extension 'test_extension'.*Class: ExtensionProvidedClass.*"}})
         end
         smoke("set_without_equals_fails", {"--set", "noequals"}, {should_fail = true})
