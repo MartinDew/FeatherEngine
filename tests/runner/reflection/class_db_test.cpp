@@ -86,3 +86,39 @@ TEST(Reflection_ClassDBDeathTest, RegisteringAChildBeforeItsParentAsserts) {
 			""
 	);
 }
+
+TEST(Reflection_ClassDB, DelegatesFireForEveryAncestorOnRegistration) {
+	std::vector<std::string> from_root, from_parent, from_unrelated, any_class;
+	auto root = ClassDB::on_subclass_registered("Reflected", [&](std::string_view n) { from_root.emplace_back(n); });
+	auto parent = ClassDB::on_subclass_registered("TestBase", [&](std::string_view n) { from_parent.emplace_back(n); });
+	auto unrelated = ClassDB::on_subclass_registered("TestSingleton", [&](std::string_view n) {
+		from_unrelated.emplace_back(n);
+	});
+	auto any = ClassDB::on_class_registered([&](std::string_view n) { any_class.emplace_back(n); });
+
+	ClassDB::register_class<TestObj>();
+
+	ClassDB::unregister_subclass_delegate("Reflected", root);
+	ClassDB::unregister_subclass_delegate("TestBase", parent);
+	ClassDB::unregister_subclass_delegate("TestSingleton", unrelated);
+	ClassDB::unregister_class_delegate(any);
+
+	EXPECT_EQ(from_root, std::vector<std::string> { "TestObj" });
+	EXPECT_EQ(from_parent, std::vector<std::string> { "TestObj" });
+	EXPECT_TRUE(from_unrelated.empty());
+	EXPECT_EQ(any_class, std::vector<std::string> { "TestObj" });
+}
+
+TEST(Reflection_ClassDB, ReregisteringKeepsTheChildrenList) {
+	ClassDB::register_class<TestBase>();
+	auto children = ClassDB::get_children_names("TestBase"_ss);
+	EXPECT_NE(std::ranges::find(children, "TestObj"_ss), children.end());
+}
+
+TEST(Reflection_ClassDB, UnregisteredDelegateNoLongerFires) {
+	int calls = 0;
+	auto id = ClassDB::on_class_registered([&](std::string_view) { ++calls; });
+	ClassDB::unregister_class_delegate(id);
+	ClassDB::register_class<TestObj>();
+	EXPECT_EQ(calls, 0);
+}
