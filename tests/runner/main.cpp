@@ -40,6 +40,8 @@ public:
 
 int main(int argc, char** argv) {
 	testing::InitGoogleTest(&argc, argv);
+	// The job scheduler's workers are already running, which fork()-only death tests can't survive.
+	GTEST_FLAG_SET(death_test_style, "threadsafe");
 	testing::AddGlobalTestEnvironment(new EngineEnvironment);
 	return RUN_ALL_TESTS();
 }
