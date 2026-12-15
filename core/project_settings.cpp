@@ -37,6 +37,16 @@ bool ProjectSettings::init(const Path& project_path) {
 		}
 	}
 
+#if EDITOR_BUILD
+	if (_project_name.empty() && create_setting.get()) {
+		_project_name = new_project_name_setting.get();
+		if (_project_name.empty()) {
+			std::cout << "Write a project name\n";
+			std::cin >> _project_name;
+		}
+	}
+#endif
+
 	if (_project_name.empty()) {
 		std::cerr << "No .fproj file found in project directory: " << _project_path.string() << std::endl;
 		return false;
@@ -44,6 +54,12 @@ bool ProjectSettings::init(const Path& project_path) {
 
 	return true;
 }
+
+#if EDITOR_BUILD
+bool ProjectSettings::is_create_requested() const {
+	return create_setting.get();
+}
+#endif
 
 String ProjectSettings::get_project_name() const {
 	return _project_name;
@@ -76,6 +92,27 @@ void ProjectSettings::_register_settings() {
 					.description = "Name of the game's user:// directory; empty uses the .fproj file's name",
 			}
 	);
+
+#if EDITOR_BUILD
+	settings.register_setting(
+			{
+					.name = "application/create",
+					.default_value = false,
+					.description = "Creates the project's .fproj file when it doesn't exist yet, asking for a name; an "
+								   "existing one is left alone",
+					.cli_long = "create-project",
+			}
+	);
+	settings.register_setting(
+			{
+					.name = "application/new_project_name",
+					.default_value = Variant(String()),
+					.description =
+							"Name for --create-project, which skips the name prompt; only useful for unattended runs",
+					.cli_long = "new-project-name",
+			}
+	);
+#endif
 }
 
 } //namespace feather

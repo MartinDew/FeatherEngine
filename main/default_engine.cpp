@@ -107,9 +107,11 @@ bool DefaultEngine::run() {
 	// initialization
 	ResourceLoader::get()->index_project();
 
-	// Project extensions register their settings while indexing, so a --set for anything else is a typo.
-	for (const String& name : EngineSettings::get()->get_unconsumed_overrides())
-		std::println(std::cerr, "warning: --set {} matches no setting", name);
+	// Project extensions register their settings while indexing, so a value for anything else is a typo.
+	for (const auto& [name, source] : EngineSettings::get()->get_unconsumed_overrides()) {
+		const std::string_view source_name = EngineSettings::get_source_name(source);
+		std::println(std::cerr, "warning: {} value for '{}' matches no setting", source_name, name);
+	}
 
 #if BETA
 	if (is_dump_db()) {

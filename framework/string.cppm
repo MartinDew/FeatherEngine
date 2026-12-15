@@ -260,6 +260,13 @@ public:
 	inline friend String operator+(const char* a, const String& b) { return std::string_view(a) + b; }
 
 	inline friend std::ostream& operator<<(std::ostream& stream, const String& s) { return stream << s.view(); }
+	// Reads one whitespace-delimited word, like std::string; a failed read leaves the String empty.
+	inline friend std::istream& operator>>(std::istream& stream, String& s) {
+		std::string word;
+		stream >> word;
+		s = String(word);
+		return stream;
+	}
 
 	// The String operand is deduced, never converted, so a type convertible to both String and its own comparison
 	// (Variant) keeps a single candidate; the other operand is anything that views as characters.
