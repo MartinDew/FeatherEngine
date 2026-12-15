@@ -33,7 +33,6 @@ jobs:
 
   build:
     name: ${{ matrix.config.name }} / ${{ matrix.mode }}
-    needs: format
     runs-on: ${{ matrix.config.os }}
     # Empty for Windows, which runs on the host.
     container: ${{ matrix.config.container }}
