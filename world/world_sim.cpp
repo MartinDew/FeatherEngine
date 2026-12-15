@@ -21,6 +21,7 @@ WorldSim::WorldSim() : fixed_tick { _world.timer().interval(Engine::simulation_t
 WorldSim::~WorldSim() {
 	ClassDB::unregister_subclass_delegate(EcsModule::get_class_static(), _subclass_delegate_id);
 	ClassDB::unregister_class_delegate(_class_delegate_id);
+	_instance = nullptr;
 }
 
 void WorldSim::init() {
