@@ -9,17 +9,17 @@ import std;
 namespace feather {
 
 std::string_view SettingInfo::get_category() const {
-	const std::size_t slash = name.find('/');
-	return slash == std::string::npos ? std::string_view {} : std::string_view(name).substr(0, slash);
+	const std::size_t slash = name.view().find('/');
+	return slash == String::npos ? std::string_view {} : name.view().substr(0, slash);
 }
 
 std::string_view SettingInfo::get_key() const {
-	const std::size_t slash = name.find('/');
-	return slash == std::string::npos ? std::string_view(name) : std::string_view(name).substr(slash + 1);
+	const std::size_t slash = name.view().find('/');
+	return slash == String::npos ? name.view() : name.view().substr(slash + 1);
 }
 
 // Parses `text` as a BOOL (true/false/1/0/on/off/yes/no), INT, FLOAT, STRING or PATH; other types are an error.
-static std::expected<Variant, std::string> _setting_string_to_variant(VariantType type, std::string_view text) {
+static std::expected<Variant, String> _setting_string_to_variant(VariantType type, std::string_view text) {
 	const auto parse_number = [text]<class T>(T& out) -> bool {
 		const char* end = text.data() + text.size();
 		auto [ptr, ec] = std::from_chars(text.data(), end, out);
@@ -28,8 +28,7 @@ static std::expected<Variant, std::string> _setting_string_to_variant(VariantTyp
 
 	switch (type) {
 	case VariantType::BOOL: {
-		std::string lower(text);
-		std::ranges::transform(lower, lower.begin(), [](unsigned char c) { return std::tolower(c); });
+		const String lower = String(text).to_lower();
 		if (lower == "true" || lower == "1" || lower == "on" || lower == "yes")
 			return Variant(true);
 		if (lower == "false" || lower == "0" || lower == "off" || lower == "no")
@@ -49,7 +48,7 @@ static std::expected<Variant, std::string> _setting_string_to_variant(VariantTyp
 		break;
 	}
 	case VariantType::STRING:
-		return Variant(std::string(text));
+		return Variant(String(text));
 	case VariantType::PATH:
 		return Variant(Path(text));
 	default:
@@ -84,7 +83,7 @@ void EngineSettings::_register_class_settings(std::string_view class_name) {
 	}
 }
 
-std::expected<void, std::string> EngineSettings::_validate(const SettingInfo& info, const Variant& value) {
+std::expected<void, String> EngineSettings::_validate(const SettingInfo& info, const Variant& value) {
 	if (value.get_type() != info.get_type()) {
 		return std::unexpected(
 				std::format(
@@ -100,13 +99,16 @@ std::expected<void, std::string> EngineSettings::_validate(const SettingInfo& in
 	if (!info.get_allowed_values || value == info.default_value)
 		return {};
 
-	const std::vector<std::string> allowed = info.get_allowed_values();
+	const std::vector<String> allowed = info.get_allowed_values();
 	if (std::ranges::contains(allowed, value.to_string()))
 		return {};
 
-	std::string list;
-	for (const std::string& option : allowed)
-		list += list.empty() ? option : ", " + option;
+	String list;
+	for (const String& option : allowed) {
+		if (!list.empty())
+			list += ", ";
+		list += option;
+	}
 	return std::unexpected(
 			std::format("'{}' is not a valid value for '{}' (expected one of: {})", value.to_string(), info.name, list)
 	);
@@ -120,7 +122,7 @@ SettingSource EngineSettings::_get_current_source(const Entry& entry) {
 	std::unreachable();
 }
 
-std::expected<void, std::string> EngineSettings::_check_source(const SettingInfo& info, SettingSource source) {
+std::expected<void, String> EngineSettings::_check_source(const SettingInfo& info, SettingSource source) {
 	if (source == SettingSource::Default)
 		return std::unexpected("The default value can't be changed");
 
@@ -129,7 +131,7 @@ std::expected<void, std::string> EngineSettings::_check_source(const SettingInfo
 	return {};
 }
 
-std::expected<void, std::string>
+std::expected<void, String>
 EngineSettings::_write_setting(std::string_view name, const std::optional<Variant>& value, SettingSource source) {
 	std::vector<ChangedCallback> to_notify;
 	Variant new_value;
@@ -169,8 +171,8 @@ EngineSettings::_write_setting(std::string_view name, const std::optional<Varian
 void EngineSettings::register_setting(SettingInfo info) {
 	fassert(!info.default_value.is_nil(), std::format("Setting '{}' needs a default value", info.name));
 
-	const std::string name = info.name;
-	std::array<std::optional<std::string>, source_count> pending;
+	const String name = info.name;
+	std::array<std::optional<String>, source_count> pending;
 	{
 		std::unique_lock lock(_mutex);
 		fassert(!_settings.contains(name), std::format("Setting '{}' is already registered", name));
@@ -207,9 +209,9 @@ bool EngineSettings::has_setting(std::string_view name) const {
 	return _settings.contains(name);
 }
 
-std::vector<std::string> EngineSettings::get_setting_names() const {
+std::vector<String> EngineSettings::get_setting_names() const {
 	std::shared_lock lock(_mutex);
-	std::vector<std::string> names;
+	std::vector<String> names;
 	names.reserve(_settings.size());
 	for (const auto& [name, entry] : _settings)
 		names.push_back(name);
@@ -238,19 +240,19 @@ SettingSource EngineSettings::get_setting_source(std::string_view name) const {
 	return _get_current_source(it->second);
 }
 
-std::expected<void, std::string>
+std::expected<void, String>
 EngineSettings::set_setting(std::string_view name, const Variant& value, SettingSource source) {
 	return _write_setting(name, value, source);
 }
 
-std::expected<void, std::string>
+std::expected<void, String>
 EngineSettings::set_setting_from_string(std::string_view name, std::string_view text, SettingSource source) {
 	VariantType type;
 	{
 		std::unique_lock lock(_mutex);
 		auto it = _settings.find(name);
 		if (it == _settings.end()) {
-			_pending[std::string(name)][std::to_underlying(source)] = std::string(text);
+			_pending[String(name)][std::to_underlying(source)] = String(text);
 			return {};
 		}
 		type = it->second.info.get_type();
@@ -262,13 +264,13 @@ EngineSettings::set_setting_from_string(std::string_view name, std::string_view 
 	return _write_setting(name, *value, source);
 }
 
-std::expected<void, std::string> EngineSettings::clear_setting(std::string_view name, SettingSource source) {
+std::expected<void, String> EngineSettings::clear_setting(std::string_view name, SettingSource source) {
 	return _write_setting(name, std::nullopt, source);
 }
 
-std::vector<std::string> EngineSettings::get_unconsumed_overrides() const {
+std::vector<String> EngineSettings::get_unconsumed_overrides() const {
 	std::shared_lock lock(_mutex);
-	std::vector<std::string> names;
+	std::vector<String> names;
 	for (const auto& [name, layers] : _pending) {
 		if (layers[std::to_underlying(SettingSource::CommandLine)])
 			names.push_back(name);

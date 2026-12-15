@@ -119,7 +119,7 @@ public:
 
 	static std::vector<StaticString> get_children_names(StaticString object_name, bool exclusive = false);
 
-	static std::string get_children_names_string(StaticString object_name, bool exclusive = false);
+	static String get_children_names_string(StaticString object_name, bool exclusive = false);
 
 	static bool has_parent(StaticString object_name, StaticString parent_name);
 };

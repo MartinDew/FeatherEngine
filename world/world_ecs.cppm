@@ -66,11 +66,11 @@ public:
 		return m;
 	}
 
-	[[method]] [[nodiscard]] EntityHandle create_entity(const std::string& name);
-	[[method]] [[nodiscard]] EntityHandle get_entity(const std::string& path) const;
+	[[method]] [[nodiscard]] EntityHandle create_entity(const String& name);
+	[[method]] [[nodiscard]] EntityHandle get_entity(const String& path) const;
 	// The component for a ClassDB class, found by its C++ type's symbol, or for a builtin type by name; invalid when
 	// there is none.
-	[[method]] [[nodiscard]] EntityHandle get_component(const std::string& class_name) const;
+	[[method]] [[nodiscard]] EntityHandle get_component(const String& class_name) const;
 	// Null for components registered without reflection.
 	[[nodiscard]] const ClassInfo* get_component_class_info(Entity component) const;
 };

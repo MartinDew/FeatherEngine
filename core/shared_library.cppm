@@ -16,16 +16,16 @@ public:
 	SharedLibrary();
 	~SharedLibrary();
 
-	bool load(const std::string& path);
+	bool load(const String& path);
 	void unload();
 
-	[[nodiscard]] static std::string get_last_error();
+	[[nodiscard]] static String get_last_error();
 
-	[[nodiscard]] Callable get_symbol(const std::string& name) const;
+	[[nodiscard]] Callable get_symbol(const String& name) const;
 	[[nodiscard]] bool is_loaded() const;
 
 	template <typename Fn>
-	[[nodiscard]] Fn get_typed_symbol(const std::string& name) const {
+	[[nodiscard]] Fn get_typed_symbol(const String& name) const {
 		if (!_handle)
 			return nullptr;
 		auto sym = SDL_LoadFunction(_handle, name.c_str());

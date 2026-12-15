@@ -49,11 +49,11 @@ bool is_folder_name(std::string_view name) {
 	});
 }
 
-std::string checked_folder_name(const std::string& name, std::string_view label, std::string_view fallback) {
+String checked_folder_name(const String& name, std::string_view label, std::string_view fallback) {
 	if (is_folder_name(name))
 		return name;
 	std::println(std::cerr, "{} '{}' is not a valid folder name, using '{}'", label, name, fallback);
-	return std::string(fallback);
+	return String(fallback);
 }
 
 // Absolute, with symlinks and `..` resolved as far as the path exists; empty on failure.
@@ -124,11 +124,11 @@ std::optional<ByteArray> FileSystem::read_bytes(const Path& path) const {
 	return data;
 }
 
-std::optional<std::string> FileSystem::read_text(const Path& path) const {
+std::optional<String> FileSystem::read_text(const Path& path) const {
 	auto bytes = read_bytes(path);
 	if (!bytes)
 		return std::nullopt;
-	return std::string(reinterpret_cast<const char*>(bytes->data()), bytes->size());
+	return String(reinterpret_cast<const char*>(bytes->data()), bytes->size());
 }
 
 bool FileSystem::write_bytes(const Path& path, std::span<const std::byte> data) const {
@@ -199,8 +199,8 @@ bool FileSystem::remove_all(const Path& path) const {
 
 Path FileSystem::get_user_data_path() const {
 	const ProjectSettings& project = *ProjectSettings::get();
-	std::string organization = project.get_organization();
-	std::string application = project.get_application_name();
+	String organization = project.get_organization();
+	String application = project.get_application_name();
 
 	std::lock_guard lock(_cache_mutex);
 	if (!_user_root || _user_root->organization != organization || _user_root->application != application) {

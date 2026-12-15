@@ -33,8 +33,8 @@ struct FEATHER_WORLD_API EntityHandle {
 	[[method]] [[nodiscard]] bool is_valid() const;
 	[[method]] void destroy();
 
-	[[method]] [[nodiscard]] std::string get_name() const;
-	[[method]] void set_name(const std::string& name);
+	[[method]] [[nodiscard]] String get_name() const;
+	[[method]] void set_name(const String& name);
 
 	[[method]] [[nodiscard]] EntityHandle get_parent() const;
 	// An invalid parent unparents.

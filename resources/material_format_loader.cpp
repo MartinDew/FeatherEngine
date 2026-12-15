@@ -4,7 +4,7 @@ import std;
 
 namespace feather {
 
-bool MaterialFormatLoader::recognize_extension(const std::string& extension) const {
+bool MaterialFormatLoader::recognize_extension(std::string_view extension) const {
 	return extension == "mat";
 }
 

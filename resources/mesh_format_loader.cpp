@@ -12,8 +12,8 @@ namespace feather {
 
 MeshFormatLoader::MeshFormatLoader() : _importer { std::make_unique<Assimp::Importer>() } {}
 
-bool MeshFormatLoader::recognize_extension(const std::string& extension) const {
-	return _importer->IsExtensionSupported(extension);
+bool MeshFormatLoader::recognize_extension(std::string_view extension) const {
+	return _importer->IsExtensionSupported(std::string(extension));
 }
 
 MeshFormatLoader::~MeshFormatLoader() = default;

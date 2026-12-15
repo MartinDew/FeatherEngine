@@ -24,9 +24,9 @@ class FEATHER_RESOURCES_API Shader : public Resource {
 	};
 
 	ShaderSourceType _shader_source_type = ShaderSourceType::INVALID;
-	std::string _shader_source = "";
-	std::string _vertex_entry = "VSMain";
-	std::string _pixel_entry = "PSMain";
+	String _shader_source = "";
+	String _vertex_entry = "VSMain";
+	String _pixel_entry = "PSMain";
 
 public:
 	Shader() = default;

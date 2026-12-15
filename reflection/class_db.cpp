@@ -87,8 +87,8 @@ std::vector<StaticString> ClassDB::get_children_names(StaticString object_name, 
 	return {};
 }
 
-std::string ClassDB::get_children_names_string(StaticString object_name, bool exclusive) {
-	std::string children_str;
+String ClassDB::get_children_names_string(StaticString object_name, bool exclusive) {
+	String children_str;
 	auto children = get_children_names(object_name, exclusive);
 	for (auto& child : children) {
 		children_str += child.str();

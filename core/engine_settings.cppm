@@ -26,15 +26,15 @@ enum class SettingScope {
 
 struct FEATHER_CORE_API SettingInfo {
 	// "category/key"; the category groups the setting in --help and --list-settings.
-	std::string name;
+	String name;
 	// Also fixes the setting's type: every later value must be of the same VariantType.
 	Variant default_value;
-	std::string description;
+	String description;
 	// Long and short command line flag; an empty cli_long exposes the setting only through --set.
-	std::string cli_long;
+	String cli_long;
 	char cli_short = 0;
 	// Evaluated on use so it can list classes registered after the setting.
-	std::function<std::vector<std::string>()> get_allowed_values {};
+	std::function<std::vector<String>()> get_allowed_values {};
 	// Read once at startup; changing it later has no effect until the engine restarts.
 	bool restart_required = true;
 	// Set when the player may change it, saying whether their value stays on this machine or may roam.
@@ -63,20 +63,20 @@ private:
 	};
 
 	mutable std::shared_mutex _mutex;
-	std::map<std::string, Entry, std::less<>> _settings;
+	std::map<String, Entry, std::less<>> _settings;
 	// Text set before its setting registered, e.g. --set for a project extension loaded later.
-	std::map<std::string, std::array<std::optional<std::string>, source_count>, std::less<>> _pending;
+	std::map<String, std::array<std::optional<String>, source_count>, std::less<>> _pending;
 	std::size_t _next_callback_id = 1;
 	Delegate<std::string_view>::id_t _class_hook = 0;
 
-	static std::expected<void, std::string> _validate(const SettingInfo& info, const Variant& value);
+	static std::expected<void, String> _validate(const SettingInfo& info, const Variant& value);
 	static SettingSource _get_current_source(const Entry& entry);
 	static const Variant& _get_current_value(const Entry& entry) {
 		return *entry.layers[std::to_underlying(_get_current_source(entry))];
 	}
-	static std::expected<void, std::string> _check_source(const SettingInfo& info, SettingSource source);
+	static std::expected<void, String> _check_source(const SettingInfo& info, SettingSource source);
 	// Sets or, given nullopt, clears a layer. Takes the lock itself and runs callbacks after releasing it.
-	std::expected<void, std::string>
+	std::expected<void, String>
 	_write_setting(std::string_view name, const std::optional<Variant>& value, SettingSource source);
 	// Runs the class's own static _register_settings, if it declares one; inherited ones are skipped.
 	static void _register_class_settings(std::string_view class_name);
@@ -89,7 +89,7 @@ public:
 	void unregister_setting(std::string_view name);
 
 	bool has_setting(std::string_view name) const;
-	std::vector<std::string> get_setting_names() const;
+	std::vector<String> get_setting_names() const;
 	std::optional<SettingInfo> get_setting_info(std::string_view name) const;
 
 	Variant get_setting(std::string_view name) const;
@@ -117,16 +117,16 @@ public:
 		std::unreachable();
 	}
 
-	std::expected<void, std::string> set_setting(std::string_view name, const Variant& value, SettingSource source);
+	std::expected<void, String> set_setting(std::string_view name, const Variant& value, SettingSource source);
 	// An unregistered name is kept and applied when a setting of that name registers.
-	std::expected<void, std::string>
+	std::expected<void, String>
 	set_setting_from_string(std::string_view name, std::string_view text, SettingSource source);
 
 	// Drops a layer so a lower one shows through. The Default layer can't be cleared.
-	std::expected<void, std::string> clear_setting(std::string_view name, SettingSource source);
+	std::expected<void, String> clear_setting(std::string_view name, SettingSource source);
 
 	// Command line overrides that never matched a setting.
-	std::vector<std::string> get_unconsumed_overrides() const;
+	std::vector<String> get_unconsumed_overrides() const;
 
 	std::size_t connect_changed(std::string_view name, ChangedCallback callback);
 	void disconnect_changed(std::string_view name, std::size_t id);
@@ -145,10 +145,10 @@ public:
 	T get() const { return EngineSettings::get()->get_setting_value<T>(_name); }
 	SettingSource get_source() const { return EngineSettings::get()->get_setting_source(_name); }
 	// The player's value; fails for a setting without a user_scope.
-	std::expected<void, std::string> set(T value) const {
+	std::expected<void, String> set(T value) const {
 		return EngineSettings::get()->set_setting(_name, Variant(std::move(value)), SettingSource::User);
 	}
-	std::expected<void, std::string> set(T value, SettingSource source) const {
+	std::expected<void, String> set(T value, SettingSource source) const {
 		return EngineSettings::get()->set_setting(_name, Variant(std::move(value)), source);
 	}
 };

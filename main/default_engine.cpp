@@ -108,7 +108,7 @@ bool DefaultEngine::run() {
 	ResourceLoader::get()->index_project();
 
 	// Project extensions register their settings while indexing, so a --set for anything else is a typo.
-	for (const std::string& name : EngineSettings::get()->get_unconsumed_overrides())
+	for (const String& name : EngineSettings::get()->get_unconsumed_overrides())
 		std::println(std::cerr, "warning: --set {} matches no setting", name);
 
 #if BETA

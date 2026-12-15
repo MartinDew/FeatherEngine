@@ -23,7 +23,7 @@ protected:
 	inline bool requires_immediate_load() const override { return true; }
 
 public:
-	bool recognize_extension(const std::string& extension) const override;
+	bool recognize_extension(std::string_view extension) const override;
 };
 
 } // namespace feather

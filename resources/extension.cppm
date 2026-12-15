@@ -22,8 +22,8 @@ class FEATHER_RESOURCES_API Extension final : public Resource {
 
 	friend class ExtensionFormatLoader;
 
-	std::string _extension_name;
-	std::string _entry_point;
+	String _extension_name;
+	String _entry_point;
 	std::shared_ptr<SharedLibrary> _library_handle;
 
 public:
@@ -34,8 +34,8 @@ public:
 
 	inline bool is_loaded() override { return _library_handle != nullptr; }
 
-	inline const std::string& get_name() const { return _extension_name; }
-	inline const std::string& get_entry_point() const { return _entry_point; }
+	inline const String& get_name() const { return _extension_name; }
+	inline const String& get_entry_point() const { return _entry_point; }
 };
 
 } // namespace feather

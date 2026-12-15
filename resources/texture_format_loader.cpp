@@ -4,7 +4,7 @@ import std;
 
 namespace feather {
 
-bool TextureFormatLoader::recognize_extension(const std::string& extension) const {
+bool TextureFormatLoader::recognize_extension(std::string_view extension) const {
 	return extension == "png" || extension == "jpg" || extension == "jpeg" || extension == "tga" || extension == "bmp";
 }
 

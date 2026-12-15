@@ -31,17 +31,15 @@ void ResourceLoader::register_resource(std::shared_ptr<Resource> res) {
 	get()->_cache[res->_rid] = res;
 }
 
-static std::string strip_extension(const Path& path) {
-	std::string ext = path.extension().string();
-	if (!ext.empty() && ext[0] == '.')
-		ext = ext.substr(1);
-	return ext;
+static String strip_extension(const Path& path) {
+	const std::string ext = path.extension().string();
+	return String(std::string_view(ext).substr(ext.starts_with('.') ? 1 : 0));
 }
 
 std::shared_ptr<Resource> ResourceLoader::load(const Path& path) {
 	auto extension = strip_extension(path);
 	auto localized = FileSystem::get()->localize_path(path);
-	auto key = FileSystem::get()->globalize_path(localized).string();
+	const String key = FileSystem::get()->globalize_path(localized).string();
 
 	auto it = get()->_path_cache.find(key);
 	if (it != get()->_path_cache.end()) {
@@ -104,7 +102,7 @@ void ResourceLoader::index_project() {
 		if (!fs.is_file(path))
 			continue;
 
-		auto key = fs.globalize_path(path).string();
+		const String key = fs.globalize_path(path).string();
 		if (self._path_cache.contains(key))
 			continue;
 
