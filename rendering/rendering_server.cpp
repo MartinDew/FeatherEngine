@@ -50,6 +50,7 @@ RenderingServer::RenderingServer() {
 RenderingServer::~RenderingServer() {
 	_render_thread.request_stop();
 	_wait_cv.notify_all();
+	_instance = nullptr;
 }
 
 void RenderingServer::_register_settings() {
