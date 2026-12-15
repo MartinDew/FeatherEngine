@@ -27,6 +27,9 @@ void ComplexMesh::add_vertices(const VariantArray vertices) {
 	if (_mesh_data) {
 		raw_vertices = _mesh_data->get_vertices();
 	}
+	else {
+		_mesh_data = std::make_shared<MeshData>();
+	}
 	raw_vertices.reserve(raw_vertices.size() + vertices.size());
 	for (const auto& v : vertices) {
 		if (v.is_type(VariantType::VERTEX)) {
@@ -41,6 +44,9 @@ void ComplexMesh::add_indices(const VariantArray indices) {
 	CowVector<uint32_t> raw_indices;
 	if (_mesh_data) {
 		raw_indices = _mesh_data->get_indices();
+	}
+	else {
+		_mesh_data = std::make_shared<MeshData>();
 	}
 	raw_indices.reserve(raw_indices.size() + indices.size());
 	for (const auto& v : indices) {
