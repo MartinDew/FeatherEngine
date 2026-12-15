@@ -34,9 +34,9 @@ TYPED_TEST_SUITE(Math_Quaternion, QuaternionTypes);
 
 #define QUAT_TYPES                                                                                                     \
 	using Q = TypeParam;                                                                                               \
-	using R = typename Traits<Q>::R;                                                                                   \
-	using V = typename Traits<Q>::V;                                                                                   \
-	using M = typename Traits<Q>::M;                                                                                   \
+	using R [[maybe_unused]] = typename Traits<Q>::R;                                                                  \
+	using V [[maybe_unused]] = typename Traits<Q>::V;                                                                  \
+	using M [[maybe_unused]] = typename Traits<Q>::M;                                                                  \
 	constexpr R eps = Traits<Q>::eps;                                                                                  \
 	constexpr R half_pi = R(std::numbers::pi / 2);                                                                     \
 	(void)eps;                                                                                                         \

@@ -36,10 +36,10 @@ TYPED_TEST_SUITE(Math_Matrix, MatrixTypes);
 
 #define MATRIX_TYPES                                                                                                   \
 	using M = TypeParam;                                                                                               \
-	using R = typename Traits<M>::R;                                                                                   \
-	using V = typename Traits<M>::V3;                                                                                  \
-	using V4 = typename Traits<M>::V4;                                                                                 \
-	using Q = typename Traits<M>::Q;                                                                                   \
+	using R [[maybe_unused]] = typename Traits<M>::R;                                                                  \
+	using V [[maybe_unused]] = typename Traits<M>::V3;                                                                 \
+	using V4 [[maybe_unused]] = typename Traits<M>::V4;                                                                \
+	using Q [[maybe_unused]] = typename Traits<M>::Q;                                                                  \
 	constexpr R eps = Traits<M>::eps;                                                                                  \
 	constexpr R half_pi = R(std::numbers::pi / 2);                                                                     \
 	(void)eps;                                                                                                         \

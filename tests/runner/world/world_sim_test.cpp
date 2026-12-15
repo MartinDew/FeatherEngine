@@ -28,7 +28,7 @@ protected:
 		sim.reset();
 		rendering.reset();
 		display.reset();
-		EngineSettings::get()->clear_setting("rendering/single_thread", SettingSource::CommandLine);
+		(void)EngineSettings::get()->clear_setting("rendering/single_thread", SettingSource::CommandLine);
 		std::lock_guard lock(TestRecordingRenderer::last_scene_mutex);
 		TestRecordingRenderer::last_scene = RenderScene();
 	}

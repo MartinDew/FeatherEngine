@@ -98,7 +98,8 @@ jobs:
             libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libdecor-0-dev \
             libasound2-dev libpulse-dev libaudio-dev libjack-jackd2-dev libsndio-dev \
             libpipewire-0.3-dev libdbus-1-dev libibus-1.0-dev libudev-dev libthai-dev \
-            libfribidi-dev liburing-dev
+            libfribidi-dev liburing-dev \
+            libvulkan1 mesa-vulkan-drivers
 
       # ── Checkout ──────────────────────────────────────────────────────────
       - name: Checkout

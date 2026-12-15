@@ -225,9 +225,9 @@ TEST(Core_EngineSettings, PendingTextAppliesWhenSettingRegisters) {
 		ScopedSetting scoped(make_info("test/late", Variant(int64_t(0))));
 		EXPECT_EQ(s.get_setting_value<int64_t>("test/late"), 7);
 		EXPECT_EQ(s.get_setting_source("test/late"), SettingSource::CommandLine);
-		s.clear_setting("test/late", SettingSource::CommandLine);
+		(void)s.clear_setting("test/late", SettingSource::CommandLine);
 		EXPECT_EQ(s.get_setting_value<int64_t>("test/late"), 3);
-		s.clear_setting("test/late", SettingSource::Project);
+		(void)s.clear_setting("test/late", SettingSource::Project);
 	}
 	EXPECT_FALSE(std::ranges::contains(s.get_unconsumed_overrides(), std::string("test/late")));
 }

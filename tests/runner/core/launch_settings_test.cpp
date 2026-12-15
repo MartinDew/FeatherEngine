@@ -23,7 +23,7 @@ public:
 	}
 	~ParseScope() {
 		for (const std::string& name : _touched)
-			EngineSettings::get()->clear_setting(name, SettingSource::CommandLine);
+			(void)EngineSettings::get()->clear_setting(name, SettingSource::CommandLine);
 		std::vector<std::string> args { "feather", _previous_project.string() };
 		std::vector<char*> argv;
 		for (std::string& arg : args)
