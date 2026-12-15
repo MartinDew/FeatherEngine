@@ -142,7 +142,7 @@ TEST(Core_EngineSettings, UserLayerNeedsUserScope) {
 
 TEST(Core_EngineSettings, AllowedValues) {
 	SettingInfo info = make_info("test/mode", Variant(std::string()));
-	info.get_allowed_values = [] { return std::vector<std::string> { "a", "b" }; };
+	info.get_allowed_values = [] { return std::vector<String> { "a", "b" }; };
 	ScopedSetting scoped(std::move(info));
 
 	EXPECT_TRUE(settings().set_setting("test/mode", Variant(std::string("a")), SettingSource::Project));
@@ -157,7 +157,7 @@ TEST(Core_EngineSettings, AllowedValues) {
 }
 
 TEST(Core_EngineSettings, AllowedValuesAreEvaluatedOnUse) {
-	std::vector<std::string> allowed { "x" };
+	std::vector<String> allowed { "x" };
 	SettingInfo info = make_info("test/dynamic", Variant(std::string("x")));
 	info.get_allowed_values = [&allowed] { return allowed; };
 	ScopedSetting scoped(std::move(info));

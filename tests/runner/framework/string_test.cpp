@@ -64,7 +64,6 @@ TEST(Framework_String, ConversionsToStdTypes) {
 	String s = "text";
 	std::string_view view = s;
 	EXPECT_EQ(view, "text");
-	EXPECT_EQ(static_cast<std::string>(s), "text");
 	EXPECT_EQ(s.to_std_string(), "text");
 }
 

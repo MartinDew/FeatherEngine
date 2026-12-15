@@ -75,17 +75,17 @@ public:
 class FEATHER_TEST_TYPES_API TestResource : public Resource {
 	FCLASS();
 
-	std::string _text;
+	String _text;
 	bool _loaded = false;
 
 public:
 	TestResource() = default;
 
-	void set_text(std::string text) {
+	void set_text(String text) {
 		_text = std::move(text);
 		_loaded = true;
 	}
-	const std::string& get_text() const { return _text; }
+	const String& get_text() const { return _text; }
 	bool is_loaded() override { return _loaded; }
 };
 
@@ -102,7 +102,7 @@ public:
 	static inline std::atomic<int> load_count { 0 };
 
 	TestFormatLoader() = default;
-	[[method]] bool recognize_extension(const std::string& extension) const override { return extension == "ftest"; }
+	[[method]] bool recognize_extension(std::string_view extension) const override { return extension == "ftest"; }
 };
 
 // Needs an argument, so ClassDB cannot create it and ResourceLoader never adds it by itself.
@@ -123,7 +123,7 @@ protected:
 
 public:
 	explicit TestManualFormatLoader(int tag) : _tag(tag) {}
-	[[method]] bool recognize_extension(const std::string& extension) const override { return extension == "fman"; }
+	[[method]] bool recognize_extension(std::string_view extension) const override { return extension == "fman"; }
 };
 
 // A renderer that keeps the last scene it was handed, for tests that check what the server submitted.
