@@ -36,6 +36,7 @@ public:
 #endif
 
 	ProjectSettings();
+	~ProjectSettings();
 	bool init(const Path& project_path);
 
 	inline Path get_project_path() const { return _project_path; }
