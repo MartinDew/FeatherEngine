@@ -33,7 +33,7 @@ if is_plat("linux") and get_config("link_mode") == "static" then
         target("feather")
             add_deps("test_extension", {inherit = false})
             add_tests("smoke_extension_registers_its_classes", {
-                runargs = {"-w", "headless", "--dump-db"},
+                runargs = {"-w", "headless", "--dump-db"}, run_timeout = 60000,
                 rundir = path.join(builddir, "test_projects", "extension"),
                 pass_outputs = {".*Loaded extension 'test_extension'.*Class: ExtensionProvidedClass.*"}})
     end

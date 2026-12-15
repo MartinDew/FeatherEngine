@@ -3,7 +3,7 @@
 local smoke_project = path.join(os.projectdir(), "tests", "projects", "minimal")
 
 local function smoke(name, runargs, opt)
-    add_tests("smoke_" .. name, table.join({runargs = runargs, rundir = smoke_project}, opt or {}))
+    add_tests("smoke_" .. name, table.join({runargs = runargs, rundir = smoke_project, run_timeout = 60000}, opt or {}))
 end
 
 target("feather")

@@ -7,5 +7,5 @@ target("feather_tests")
     add_files("**.cpp")
     -- One xmake test entry per area; a test's suite name starts with its area.
     for _, area in ipairs({"Framework", "Math", "Reflection", "Core", "Resources", "Rendering", "World"}) do
-        add_tests(area:lower(), {runargs = {"--gtest_filter=" .. area .. "_*"}})
+        add_tests(area:lower(), {runargs = {"--gtest_filter=" .. area .. "_*"}, run_timeout = 300000})
     end
