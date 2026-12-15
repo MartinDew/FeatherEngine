@@ -40,8 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Pull requests build one mode; master builds all three.
-        mode: ${{ fromJSON(github.event_name == 'pull_request' && '["releasedbg"]' || '["debug","releasedbg","release"]') }}
+        mode: [ debug, releasedbg, release ]
         config:
           # Disabled for now due to a lack of resources to test on MacOS. If you want to test on MacOS, uncomment the following lines and add a MacOS runner.
           # ── macOS (Apple Clang) ──────────────────────────────────────────
