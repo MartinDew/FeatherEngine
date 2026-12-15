@@ -15,7 +15,7 @@ target("feather")
     set_default(true)
     set_basename("feather")
     set_targetdir("$(builddir)/bin")
-    add_rules("feather.base", "feather.link_modules")
+    add_rules("feather.binary")
 
     add_files("*.cppm", "*.cpp")
     add_deps("world")
@@ -29,24 +29,5 @@ target("feather")
             end
         end
     end)
-    -- Linked here, not in the modules: one copy of their process-global state.
-    add_packages("flecs", "assimp", "sdl3")
-    if not has_config("static_modules") then
-        add_files(path.join(os.projectdir(), "framework", "alloc_overrides.cpp"))
-    end
     add_rules("feather.deploy_shaders", "feather.deploy_shared_deps")
-
-    if is_plat("linux") then
-        add_rpathdirs("$ORIGIN", "$ORIGIN/lib", "$ORIGIN/runtime")
-        -- Lets a dlopen'd project DLL resolve engine symbols at runtime.
-        add_ldflags("-rdynamic", {force = true})
-    end
-    if is_plat("mingw") then
-        add_syslinks("stdc++exp")
-        add_ldflags("-static-libgcc", "-static-libstdc++",
-            "-Wl,-Bstatic,--whole-archive", "-lwinpthread", "-Wl,--no-whole-archive,-Bdynamic",
-            -- GNU ld needs --out-implib explicitly (link.exe does this automatically).
-            "-Wl,--out-implib,$(builddir)/bin/libfeather.a",
-            {force = true})
-    end
 target_end()
