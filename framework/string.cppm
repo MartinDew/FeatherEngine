@@ -257,6 +257,7 @@ public:
 	}
 	inline friend String operator+(const String& a, const String& b) { return a + b.view(); }
 	inline friend String operator+(const String& a, const char* b) { return a + std::string_view(b); }
+	inline friend String operator+(const char* a, const String& b) { return std::string_view(a) + b; }
 
 	inline friend std::ostream& operator<<(std::ostream& stream, const String& s) { return stream << s.view(); }
 
