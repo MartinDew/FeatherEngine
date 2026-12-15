@@ -111,6 +111,23 @@ VexRenderer::VexRenderer()
 			}
 	);
 
+	// Setup samplers
+	std::array<vex::StaticTextureSampler, 3> samplers {
+		vex::StaticTextureSampler::CreateSampler(vex::FilterMode::Linear, vex::AddressMode::Clamp),
+		vex::StaticTextureSampler::CreateSampler(vex::FilterMode::Point, vex::AddressMode::Clamp),
+		[&] {
+			vex::StaticTextureSampler s;
+			s.minFilter = FilterMode::Linear;
+			s.magFilter = FilterMode::Linear;
+			s.addressU = vex::AddressMode::Clamp;
+			s.addressV = vex::AddressMode::Clamp;
+			s.compareOp = _use_reverse_z ? vex::CompareOp::GreaterEqual : vex::CompareOp::Less;
+			return s;
+		}(),
+	};
+
+	graphics.SetStaticSamplers(samplers);
+
 	vex::CommandContext ctx = graphics.CreateCommandContext(vex::QueueType::Graphics);
 
 	// Create GPU buffers
@@ -195,23 +212,6 @@ VexRenderer::VexRenderer()
 									  .usage = vex::TextureBindingUsage::ShaderRead }
 		);
 	}
-
-	// Setup samplers
-	std::array<vex::StaticTextureSampler, 3> samplers {
-		vex::StaticTextureSampler::CreateSampler(vex::FilterMode::Linear, vex::AddressMode::Clamp),
-		vex::StaticTextureSampler::CreateSampler(vex::FilterMode::Point, vex::AddressMode::Clamp),
-		[&] {
-			vex::StaticTextureSampler s;
-			s.minFilter = FilterMode::Linear;
-			s.magFilter = FilterMode::Linear;
-			s.addressU = vex::AddressMode::Clamp;
-			s.addressV = vex::AddressMode::Clamp;
-			s.compareOp = _use_reverse_z ? vex::CompareOp::GreaterEqual : vex::CompareOp::Less;
-			return s;
-		}(),
-	};
-
-	graphics.SetStaticSamplers(samplers);
 
 	// Initialize shader compiler with the shader directory on the include path
 	// (needed for Slang import resolution even when compiling from embedded source)

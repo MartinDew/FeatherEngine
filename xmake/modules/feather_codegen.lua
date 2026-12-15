@@ -34,7 +34,7 @@ local function _run_if_changed(target, name, argv, inputs, outputs_dir)
     end
     depend.on_changed(function ()
         cprint("${cyan}[codegen]${reset} %s", name)
-        os.vrunv("python3", argv, {curdir = os.projectdir()})
+        os.vrunv("python", argv, {curdir = os.projectdir()})
         return {outputs = os.files(path.join(outputs_dir, "**.gen.*"))}
     end, {dependfile = dependfile, files = inputs, values = argv, changed = outputs_missing})
 end
