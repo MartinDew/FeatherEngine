@@ -6,54 +6,26 @@ import :cow_vector;
 export {
 using Byte = std::byte;
 
+// One entry point so an array never also decays into the pointer form. A pointer has no known extent when null,
+// so only the pointer form yields a dynamic-extent span.
 template <class T>
-std::span<const Byte, sizeof(T)> to_bytes(const T& obj) {
-	static_assert(std::is_trivially_copyable_v<T>, "Type must be trivially copyable for Byte conversion");
-
-	return std::span<const Byte, sizeof(T)>(reinterpret_cast<const Byte*>(&obj), sizeof(T));
-}
-
-template <class T>
-std::span<Byte, sizeof(T)> to_bytes(T& obj) {
-	static_assert(std::is_trivially_copyable_v<T>, "Type must be trivially copyable for Byte conversion");
-
-	return std::span<Byte, sizeof(T)>(reinterpret_cast<Byte*>(&obj), sizeof(T));
-}
-
-template <class T>
-std::span<const Byte, sizeof(T)> to_bytes(const T* ptr) {
-	static_assert(std::is_trivially_copyable_v<T>, "Type must be trivially copyable for Byte conversion");
-
-	if (!ptr) {
-		return {};
+auto to_bytes(T&& obj) {
+	using Value = std::remove_reference_t<T>;
+	if constexpr (std::is_pointer_v<std::remove_cv_t<Value>>) {
+		using Pointee = std::remove_pointer_t<std::remove_cv_t<Value>>;
+		static_assert(std::is_trivially_copyable_v<Pointee>, "Type must be trivially copyable for Byte conversion");
+		using Element = std::conditional_t<std::is_const_v<Pointee>, const Byte, Byte>;
+		if (!obj) {
+			return std::span<Element> {};
+		}
+		return std::span<Element>(reinterpret_cast<Element*>(obj), sizeof(Pointee));
 	}
-
-	return std::span<const Byte, sizeof(T)>(reinterpret_cast<const Byte*>(ptr), sizeof(T));
-}
-
-template <class T>
-std::span<Byte, sizeof(T)> to_bytes(T* ptr) {
-	static_assert(std::is_trivially_copyable_v<T>, "Type must be trivially copyable for Byte conversion");
-
-	if (!ptr) {
-		return {};
+	else {
+		static_assert(std::is_trivially_copyable_v<Value>, "Type must be trivially copyable for Byte conversion");
+		// A temporary can only be read.
+		using Element = std::conditional_t<std::is_const_v<Value> || !std::is_lvalue_reference_v<T>, const Byte, Byte>;
+		return std::span<Element, sizeof(Value)>(reinterpret_cast<Element*>(std::addressof(obj)), sizeof(Value));
 	}
-
-	return std::span<Byte, sizeof(T)>(reinterpret_cast<Byte*>(ptr), sizeof(T));
-}
-
-// Array overloads
-template <class T, std::size_t N>
-std::span<const Byte, sizeof(T) * N> to_bytes(const T (&arr)[N]) {
-	static_assert(std::is_trivially_copyable_v<T>, "Type must be trivially copyable for Byte conversion");
-	return std::span<const Byte, sizeof(T) * N>(reinterpret_cast<const Byte*>(arr), sizeof(T) * N);
-}
-
-template <class T, std::size_t N>
-std::span<Byte, sizeof(T) * N> to_bytes(T (&arr)[N]) {
-	static_assert(std::is_trivially_copyable_v<T>, "Type must be trivially copyable for Byte conversion");
-
-	return std::span<Byte, sizeof(T) * N>(reinterpret_cast<Byte*>(arr), sizeof(T) * N);
 }
 }
 
