@@ -1,5 +1,5 @@
 -- Only where a shared library can resolve the executable's exported engine symbols at load time.
-if is_plat("linux") and has_config("static_modules") then
+if is_plat("linux") and get_config("link_mode") == "static" then
 
 option("enable_test_extension")
     set_default(true)

@@ -46,7 +46,7 @@ target("feather")
         smoke("unknown_flag_is_skipped", {"--no-such-flag", "--help"}, {pass_outputs = {".*OPTIONS.*"}})
         smoke("list_settings", {"--list-settings"}, {pass_outputs = {".*display/window_mode.*rendering/renderer.*rendering/single_thread.*"}})
         smoke("list_settings_shows_overrides", {"-w", "headless", "--list-settings"}, {pass_outputs = {".*display/window_mode : String = headless %[command_line%].*"}})
-        if is_plat("linux") and has_config("static_modules") then
+        if is_plat("linux") and get_config("link_mode") == "static" then
             -- The extension is built but not linked; the project it lives in is assembled by its own target.
             add_deps("test_extension", {inherit = false})
             smoke("extension_registers_its_classes", {"-w", "headless", "--dump-db"},
