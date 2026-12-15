@@ -53,7 +53,7 @@ public:
 	[[nodiscard]] inline Entity& get_current_scene() { return _current_scene; }
 
 	[[nodiscard]]
-	Entity create_scene(const std::string& name) const;
+	Entity create_scene(const String& name) const;
 
 	// The world this simulation owns; the one scripts reach.
 	[[method]] [[nodiscard]] inline World* get_world() { return &_world; }

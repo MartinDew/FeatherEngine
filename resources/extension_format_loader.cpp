@@ -4,7 +4,7 @@ import std;
 
 namespace feather {
 
-bool ExtensionFormatLoader::recognize_extension(const std::string& extension) const {
+bool ExtensionFormatLoader::recognize_extension(std::string_view extension) const {
 	return extension == "dll" || extension == "so" || extension == "dylib";
 }
 

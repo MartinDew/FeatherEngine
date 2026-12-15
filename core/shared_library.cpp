@@ -14,7 +14,7 @@ SharedLibrary::~SharedLibrary() {
 	unload();
 }
 
-bool SharedLibrary::load(const std::string& path) {
+bool SharedLibrary::load(const String& path) {
 	unload();
 
 	_handle = SDL_LoadObject(path.c_str());
@@ -22,7 +22,7 @@ bool SharedLibrary::load(const std::string& path) {
 	return _handle != nullptr;
 }
 
-std::string SharedLibrary::get_last_error() {
+String SharedLibrary::get_last_error() {
 	const char* err = SDL_GetError();
 	return err ? err : "";
 }
@@ -36,12 +36,12 @@ void SharedLibrary::unload() {
 	_handle = nullptr;
 }
 
-Callable SharedLibrary::get_symbol(const std::string& name) const {
+Callable SharedLibrary::get_symbol(const char* name) const {
 	if (!_handle) {
 		return {};
 	}
 
-	auto sym = SDL_LoadFunction(_handle, name.c_str());
+	auto sym = SDL_LoadFunction(_handle, name);
 	if (!sym) {
 		return {};
 	}

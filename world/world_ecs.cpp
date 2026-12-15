@@ -186,15 +186,15 @@ void World::register_reflected_components() {
 	}
 }
 
-EntityHandle World::create_entity(const std::string& name) {
+EntityHandle World::create_entity(const String& name) {
 	return name.empty() ? entity() : entity(name.c_str());
 }
 
-EntityHandle World::get_entity(const std::string& path) const {
+EntityHandle World::get_entity(const String& path) const {
 	return lookup(path.c_str());
 }
 
-EntityHandle World::get_component(const std::string& class_name) const {
+EntityHandle World::get_component(const String& class_name) const {
 	const ClassInfo* info = ClassDB::get_class_info(StaticString(class_name));
 	// Built-ins aren't in ClassDB: find the component linked to their ClassInfo by name.
 	if (!info || info->cpp_name.str().empty()) {

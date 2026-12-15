@@ -304,7 +304,7 @@ constexpr bool supported = !std::is_same_v<result_t<Op, A, B>, Unsupported> && V
 
 // Errors that depend on the operand values rather than their types.
 template <VariantOperator Op, class A, class B>
-bool check_operands(const A& a, const B& b, std::string& error) {
+bool check_operands(const A& a, const B& b, String& error) {
 	using enum VariantOperator;
 	if constexpr (std::is_same_v<A, int64_t> && std::is_same_v<B, int64_t>) {
 		if constexpr (Op == Divide || Op == Module) {
@@ -333,10 +333,10 @@ bool check_operands(const A& a, const B& b, std::string& error) {
 	return true;
 }
 
-using Evaluator = bool (*)(const Variant& a, const Variant& b, Variant& result, std::string& error);
+using Evaluator = bool (*)(const Variant& a, const Variant& b, Variant& result, String& error);
 
 template <VariantOperator Op, VariantType TA, VariantType TB>
-bool evaluate_thunk(const Variant& a, const Variant& b, Variant& result, std::string& error) {
+bool evaluate_thunk(const Variant& a, const Variant& b, Variant& result, String& error) {
 	using A = variant_storage_t<TA>;
 	using B = variant_storage_t<TB>;
 	const A& x = std::get<A>(a.internal());
@@ -506,7 +506,7 @@ VariantType Variant::get_operator_return_type(VariantOperator op, VariantType a,
 	return return_type_table[table_index(op, a, b)];
 }
 
-std::expected<Variant, std::string> Variant::evaluate(VariantOperator op, const Variant& a, const Variant& b) {
+std::expected<Variant, String> Variant::evaluate(VariantOperator op, const Variant& a, const Variant& b) {
 	if (op >= VariantOperator::MAX || !valid_type(a._type) || !valid_type(b._type)) {
 		return std::unexpected("Invalid operator or operand type");
 	}
@@ -526,7 +526,7 @@ std::expected<Variant, std::string> Variant::evaluate(VariantOperator op, const 
 		);
 	}
 	Variant result;
-	std::string error;
+	String error;
 	if (!evaluator(a, b, result, error)) {
 		return std::unexpected(std::move(error));
 	}
@@ -535,7 +535,7 @@ std::expected<Variant, std::string> Variant::evaluate(VariantOperator op, const 
 
 Variant Variant::_evaluate_or_assert(VariantOperator op, const Variant& a, const Variant& b) {
 	auto result = evaluate(op, a, b);
-	fassert(result.has_value(), result.has_value() ? std::string {} : result.error());
+	fassert(result.has_value(), result.has_value() ? String {} : result.error());
 	return result ? std::move(result.value()) : Variant {};
 }
 

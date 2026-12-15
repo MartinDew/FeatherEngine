@@ -90,7 +90,6 @@ struct FEATHER_FRAMEWORK_API StaticString {
 
 	constexpr operator std::string_view() const noexcept { return _view; }
 	constexpr std::string_view str() const noexcept { return _view; }
-	constexpr operator std::string() const { return std::string(_view); }
 	// The hash only rejects fast: two names sharing a crc32 must still compare unequal.
 	constexpr bool operator==(const StaticString& other) const noexcept {
 		return _hash == other._hash && _view == other._view;

@@ -22,12 +22,12 @@ DisplayServer& DisplayServer::get() {
 void DisplayServer::_register_settings() {
 	EngineSettings::get()->register_setting(
 			{
-					.name = std::string(window_mode_setting.get_name()),
-					.default_value = Variant(std::string("windowed")),
+					.name = String(window_mode_setting.get_name()),
+					.default_value = Variant(String("windowed")),
 					.description = "The window mode to use",
 					.cli_long = "window-mode",
 					.cli_short = 'w',
-					.get_allowed_values = [] { return std::vector<std::string> { "windowed", "headless" }; },
+					.get_allowed_values = [] { return std::vector<String> { "windowed", "headless" }; },
 					.user_scope = SettingScope::Machine,
 			}
 	);

@@ -18,25 +18,30 @@ LaunchSettings::LaunchSettings()
 	_instance = nullptr;
 }
 
-static std::string get_setting_help(const SettingInfo& info) {
-	std::vector<std::string> notes;
-	if (const std::string fallback = info.default_value.to_string(); !fallback.empty())
-		notes.push_back(std::format("default: {}", fallback));
+static String get_setting_help(const SettingInfo& info) {
+	std::vector<String> notes;
+	if (const String fallback = info.default_value.to_string(); !fallback.empty())
+		notes.push_back(String::format("default: {}", fallback));
 	if (info.get_allowed_values) {
-		std::string list;
-		for (const std::string& option : info.get_allowed_values())
-			list += list.empty() ? option : ", " + option;
-		notes.push_back(std::format("one of: {}", list));
+		String list;
+		for (const String& option : info.get_allowed_values()) {
+			if (!list.empty())
+				list += ", ";
+			list += option;
+		}
+		notes.push_back(String::format("one of: {}", list));
 	}
 
-	std::string text = info.description;
-	for (std::size_t i = 0; i < notes.size(); ++i)
-		text += (i == 0 ? " (" : "; ") + notes[i];
+	String text = info.description;
+	for (std::size_t i = 0; i < notes.size(); ++i) {
+		text += i == 0 ? " (" : "; ";
+		text += notes[i];
+	}
 	return notes.empty() ? text : text + ")";
 }
 
 static void print_settings(const EngineSettings& settings) {
-	for (const std::string& name : settings.get_setting_names()) {
+	for (const String& name : settings.get_setting_names()) {
 		const SettingInfo info = *settings.get_setting_info(name);
 		std::println(
 				"{} : {} = {} [{}]",
@@ -70,7 +75,7 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 	std::vector<std::string> known_long { "help", "set", "list-settings" };
 	std::vector<char> known_short { 'h' };
 
-	for (const std::string& name : settings.get_setting_names()) {
+	for (const String& name : settings.get_setting_names()) {
 		const SettingInfo info = *settings.get_setting_info(name);
 		if (info.cli_long.empty())
 			continue;
@@ -86,7 +91,7 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 		std::vector<char> shorts;
 		if (info.cli_short)
 			shorts.push_back(info.cli_short);
-		args::Matcher matcher { shorts, std::vector<std::string> { info.cli_long } };
+		args::Matcher matcher { shorts, std::vector<std::string> { info.cli_long.to_std_string() } };
 
 		const std::string placeholder(info.get_key());
 		std::unique_ptr<args::ValueFlag<std::string>> flag;
@@ -94,17 +99,17 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 			flag = std::make_unique<args::ImplicitValueFlag<std::string>>(
 					*group->second,
 					placeholder,
-					get_setting_help(info),
+					get_setting_help(info).to_std_string(),
 					std::move(matcher),
 					std::string("true"),
 					std::string()
 			);
 		else
 			flag = std::make_unique<args::ValueFlag<std::string>>(
-					*group->second, placeholder, get_setting_help(info), std::move(matcher)
+					*group->second, placeholder, get_setting_help(info).to_std_string(), std::move(matcher)
 			);
-		flags.emplace_back(name, std::move(flag));
-		known_long.push_back(info.cli_long);
+		flags.emplace_back(name.to_std_string(), std::move(flag));
+		known_long.push_back(info.cli_long.to_std_string());
 		if (info.cli_short)
 			known_short.push_back(info.cli_short);
 	}

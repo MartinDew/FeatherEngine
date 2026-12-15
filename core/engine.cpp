@@ -24,7 +24,7 @@ void Engine::_register_settings() {
 #if EDITOR_BUILD
 	settings.register_setting(
 			{
-					.name = std::string(editor_setting.get_name()),
+					.name = String(editor_setting.get_name()),
 					.default_value = Variant(false),
 					.description = "Run in editor mode",
 					.cli_long = "editor",
@@ -35,7 +35,7 @@ void Engine::_register_settings() {
 #if BETA
 	settings.register_setting(
 			{
-					.name = std::string(demo_setting.get_name()),
+					.name = String(demo_setting.get_name()),
 					.default_value = Variant(false),
 					.description = "Run the demo scene without a project; nothing is saved",
 					.cli_long = "demo",
@@ -43,7 +43,7 @@ void Engine::_register_settings() {
 	);
 	settings.register_setting(
 			{
-					.name = std::string(dump_db_setting.get_name()),
+					.name = String(dump_db_setting.get_name()),
 					.default_value = Variant(false),
 					.description = "Print the class database and exit",
 					.cli_long = "dump-db",

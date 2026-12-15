@@ -383,7 +383,7 @@ public:
 
 	// Type conversion with std::expected
 	template <VariantCompatible T>
-	std::expected<T, std::string> as() const {
+	std::expected<T, String> as() const {
 		if constexpr (std::is_same_v<T, Variant>) {
 			return *this;
 		}
@@ -438,12 +438,12 @@ public:
 	bool operator==(const Variant& other) const;
 
 	// String conversion for debugging
-	std::string to_string() const;
+	String to_string() const;
 	static std::string_view get_type_name(VariantType type);
 
 	// Evaluates `a op b`. Equal/NotEqual on unrelated types give false/true instead of an error; operator== above
 	// stays strict (same type and value).
-	static std::expected<Variant, std::string> evaluate(VariantOperator op, const Variant& a, const Variant& b = {});
+	static std::expected<Variant, String> evaluate(VariantOperator op, const Variant& a, const Variant& b = {});
 	// Result type of `a op b` for these operand types, or INVALID when the combination isn't supported.
 	static VariantType get_operator_return_type(VariantOperator op, VariantType a, VariantType b = VariantType::NIL);
 	static std::string_view get_operator_name(VariantOperator op);
@@ -488,7 +488,7 @@ public:
 	inline const InternalVariant& internal() const { return _data; }
 
 	// Object property access
-	std::string get_name() const;
+	String get_name() const;
 
 	// Script-facing: only AccessLevel::Public members are reachable (get/call
 	// return NIL, set returns false otherwise).
@@ -525,7 +525,6 @@ public:
 	inline operator Quaternion() const { return as<Quaternion>().value(); }
 	inline operator Matrix() const { return as<Matrix>().value(); }
 	inline operator Transform() const { return as<Transform>().value(); }
-	inline operator std::string() const { return as<std::string>().value(); }
 	inline operator String() const { return as<String>().value(); }
 	inline operator Path() const { return as<Path>().value(); }
 	inline operator ByteArray() const { return as<ByteArray>().value(); }

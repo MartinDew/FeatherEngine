@@ -35,7 +35,7 @@ protected:
 
 public:
 	[[method]]
-	virtual bool recognize_extension(const std::string& extension) const = 0;
+	virtual bool recognize_extension(std::string_view extension) const = 0;
 };
 
 } // namespace feather

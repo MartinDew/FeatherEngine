@@ -32,7 +32,7 @@ public:
 	[[method]]
 	std::optional<ByteArray> read_bytes(const Path& path) const;
 	[[method]]
-	std::optional<std::string> read_text(const Path& path) const;
+	std::optional<String> read_text(const Path& path) const;
 
 	bool write_bytes(const Path& path, std::span<const Byte> data) const;
 	// Reflected as write_bytes: Variant holds byte arrays as ByteArray.
@@ -85,8 +85,8 @@ private:
 	};
 
 	struct UserRoot {
-		std::string organization;
-		std::string application;
+		String organization;
+		String application;
 		Path path;
 	};
 

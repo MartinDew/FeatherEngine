@@ -23,7 +23,7 @@ class FEATHER_RESOURCES_API ResourceLoader : public Reflected {
 	std::atomic<size_t> m_counter { 1 };
 
 	std::unordered_map<RID, std::shared_ptr<Resource>> _cache;
-	std::unordered_map<std::string, std::shared_ptr<Resource>> _path_cache;
+	std::unordered_map<String, std::shared_ptr<Resource>> _path_cache;
 	std::vector<std::shared_ptr<ResourceFormatLoader>> _format_loaders;
 
 public:

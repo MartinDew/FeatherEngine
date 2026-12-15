@@ -309,18 +309,18 @@ bool Variant::booleanize() const {
 	);
 }
 
-std::string Variant::to_string() const {
+String Variant::to_string() const {
 	switch (_type) {
 	case VariantType::NIL:
 		return "nil";
 	case VariantType::BOOL:
 		return std::get<bool>(_data) ? "true" : "false";
 	case VariantType::INT:
-		return std::to_string(std::get<int64_t>(_data));
+		return String::format("{}", std::get<int64_t>(_data));
 	case VariantType::FLOAT:
 		return std::format("{:f}", std::get<real_t>(_data));
 	case VariantType::STRING:
-		return std::get<String>(_data).to_std_string();
+		return std::get<String>(_data);
 	case VariantType::VECTOR2: {
 		auto& v = std::get<Vector2>(_data);
 		return std::format("({:f}, {:f})", v.x, v.y);
@@ -348,15 +348,15 @@ std::string Variant::to_string() const {
 	case VariantType::VERTEX:
 		return "[Vertex]"; // expand if Vertex gains a meaningful string form
 	case VariantType::PATH:
-		return std::get<Path>(_data).string(); // assumes Path has to_string()
+		return String(std::get<Path>(_data).string());
 	case VariantType::RID:
-		return "RID(" + std::to_string(std::get<RID>(_data).id) + ")"; // assumes RID has .id
+		return String::format("RID({})", std::get<RID>(_data).id);
 	case VariantType::ARRAY:
 		return "[Array]";
 	case VariantType::BYTE_ARRAY:
 		return std::format("[ByteArray: {}]", std::get<ByteArray>(_data).size());
 	case VariantType::OBJECT:
-		return "[Object] : " + get_name();
+		return String::format("[Object] : {}", get_name());
 	case VariantType::VALUE: {
 		const ValueBox& box = std::get<ValueBox>(_data);
 		return box.get_class_info() ? std::format("[{}]", box.get_class_info()->name.str()) : "[Value]";
@@ -369,12 +369,12 @@ std::string Variant::to_string() const {
 	return "[Unknown]";
 }
 
-std::string Variant::get_name() const {
+String Variant::get_name() const {
 	if (_type != VariantType::OBJECT) {
 		return to_string();
 	}
 	Reflected* object = _object();
-	return object ? std::string(object->get_class_name()) : "[Object: null]";
+	return object ? String(object->get_class_name()) : String("[Object: null]");
 }
 
 namespace {

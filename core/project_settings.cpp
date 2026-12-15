@@ -45,16 +45,16 @@ bool ProjectSettings::init(const Path& project_path) {
 	return true;
 }
 
-std::string ProjectSettings::get_project_name() const {
+String ProjectSettings::get_project_name() const {
 	return _project_name;
 }
 
-std::string ProjectSettings::get_organization() const {
+String ProjectSettings::get_organization() const {
 	return organization_setting.get();
 }
 
-std::string ProjectSettings::get_application_name() const {
-	std::string name = name_setting.get();
+String ProjectSettings::get_application_name() const {
+	String name = name_setting.get();
 	if (!name.empty())
 		return name;
 	return _project_name.empty() ? "untitled" : _project_name;
@@ -64,15 +64,15 @@ void ProjectSettings::_register_settings() {
 	EngineSettings& settings = *EngineSettings::get();
 	settings.register_setting(
 			{
-					.name = std::string(organization_setting.get_name()),
-					.default_value = Variant(std::string("feather")),
+					.name = String(organization_setting.get_name()),
+					.default_value = Variant(String("feather")),
 					.description = "Organization the game's user:// directory is grouped under",
 			}
 	);
 	settings.register_setting(
 			{
-					.name = std::string(name_setting.get_name()),
-					.default_value = Variant(std::string()),
+					.name = String(name_setting.get_name()),
+					.default_value = Variant(String()),
 					.description = "Name of the game's user:// directory; empty uses the .fproj file's name",
 			}
 	);

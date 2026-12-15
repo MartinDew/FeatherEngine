@@ -22,7 +22,7 @@ protected:
 	void load(std::shared_ptr<Resource> resource, const Path& path) override;
 
 public:
-	bool recognize_extension(const std::string& extension) const override;
+	bool recognize_extension(std::string_view extension) const override;
 };
 
 } // namespace feather

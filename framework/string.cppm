@@ -62,7 +62,6 @@ public:
 	[[nodiscard]] const char* data() const noexcept { return c_str(); }
 	[[nodiscard]] std::string_view view() const noexcept { return { c_str(), size() }; }
 	operator std::string_view() const noexcept { return view(); }
-	explicit operator std::string() const { return std::string(view()); }
 	[[nodiscard]] std::string to_std_string() const { return std::string(view()); }
 
 	// Reads never clone a shared buffer, so there is no mutable operator[]; set() is the write.
@@ -258,6 +257,9 @@ public:
 	}
 	inline friend String operator+(const String& a, const String& b) { return a + b.view(); }
 	inline friend String operator+(const String& a, const char* b) { return a + std::string_view(b); }
+	inline friend String operator+(const char* a, const String& b) { return std::string_view(a) + b; }
+
+	inline friend std::ostream& operator<<(std::ostream& stream, const String& s) { return stream << s.view(); }
 
 	// The String operand is deduced, never converted, so a type convertible to both String and its own comparison
 	// (Variant) keeps a single candidate; the other operand is anything that views as characters.

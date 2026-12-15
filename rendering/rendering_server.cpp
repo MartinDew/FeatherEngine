@@ -56,8 +56,8 @@ void RenderingServer::_register_settings() {
 	EngineSettings& settings = *EngineSettings::get();
 	settings.register_setting(
 			{
-					.name = std::string(renderer_setting.get_name()),
-					.default_value = Variant(std::string()),
+					.name = String(renderer_setting.get_name()),
+					.default_value = Variant(String()),
 					.description = "The renderer backend; empty picks the first non-null one",
 					.cli_long = "renderer",
 					.get_allowed_values = &RenderingServer::_get_renderer_names,
@@ -66,7 +66,7 @@ void RenderingServer::_register_settings() {
 	);
 	settings.register_setting(
 			{
-					.name = std::string(single_thread_setting.get_name()),
+					.name = String(single_thread_setting.get_name()),
 					.default_value = Variant(false),
 					.description = "Render on the main thread instead of a render thread",
 					.cli_long = "single-thread",
@@ -78,8 +78,8 @@ void RenderingServer::init() {
 	// Use a null renderer in headless mode, otherwise use the renderer specified in the settings.
 	// Eventually, it will be required to look into booting a renderer even if headless to support compute shaders among
 	// other things.
-	std::string renderer_name = DisplayServer::is_headless() ? std::string { NullRenderer::get_class_static().str() }
-															 : renderer_setting.get();
+	String renderer_name =
+			DisplayServer::is_headless() ? String { NullRenderer::get_class_static().str() } : renderer_setting.get();
 	if (renderer_name.empty())
 		renderer_name = _get_default_renderer_name();
 
@@ -97,8 +97,8 @@ void RenderingServer::init() {
 		_run();
 }
 
-std::vector<std::string> RenderingServer::_get_renderer_names() {
-	std::vector<std::string> names;
+std::vector<String> RenderingServer::_get_renderer_names() {
+	std::vector<String> names;
 	for (const StaticString& name : ClassDB::get_children_names("Renderer"_ss)) {
 		const ClassInfo* info = ClassDB::get_class_info(name.str());
 		if (info && !info->is_abstract)
@@ -107,9 +107,9 @@ std::vector<std::string> RenderingServer::_get_renderer_names() {
 	return names;
 }
 
-std::string RenderingServer::_get_default_renderer_name() {
-	const std::string null_name { NullRenderer::get_class_static().str() };
-	for (std::string& name : _get_renderer_names()) {
+String RenderingServer::_get_default_renderer_name() {
+	const String null_name { NullRenderer::get_class_static().str() };
+	for (String& name : _get_renderer_names()) {
 		if (name != null_name)
 			return name;
 	}

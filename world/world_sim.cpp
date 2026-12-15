@@ -66,7 +66,7 @@ void WorldSim::update(double delta) {
 	bool result = _world.progress(/*delta*/);
 }
 
-Entity WorldSim::create_scene(const std::string& name) const {
+Entity WorldSim::create_scene(const String& name) const {
 	Scene s { { name } };
 	return _world.entity(name.c_str()).set<Scene>(s);
 }

@@ -26,12 +26,12 @@ void EntityHandle::destroy() {
 	}
 }
 
-std::string EntityHandle::get_name() const {
+String EntityHandle::get_name() const {
 	const char* name = is_valid() ? ecs_get_name(world, id) : nullptr;
-	return name ? std::string(name) : std::string {};
+	return name ? String(name) : String {};
 }
 
-void EntityHandle::set_name(const std::string& name) {
+void EntityHandle::set_name(const String& name) {
 	if (is_valid()) {
 		Entity(*this).set_name(name.c_str());
 	}

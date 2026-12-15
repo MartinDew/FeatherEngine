@@ -26,7 +26,7 @@ class FEATHER_CORE_API DisplayServer {
 	static void _register_settings();
 
 public:
-	static constexpr Setting<std::string> window_mode_setting { "display/window_mode" };
+	static constexpr Setting<String> window_mode_setting { "display/window_mode" };
 
 	DisplayServer();
 	~DisplayServer();
