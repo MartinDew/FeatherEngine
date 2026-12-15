@@ -37,6 +37,26 @@ bool ProjectSettings::init(const Path& project_path) {
 		}
 	}
 
+	// Todo migrate logic to editor when we have it.
+	if (EngineSettings::get()->get_setting("application/create").booleanize()) {
+		auto values = EngineSettings::get()->get_layer_values(SettingSource::Project);
+		auto text = TomlSerializer::serialize(values);
+		// write res://<name>.fproj through a temporary file, then rename
+
+		if (_project_name.empty()) {
+			std::cout << "Write a project name\n";
+			// String does not support cin -_-
+			std:: string temp;
+			std::cin >> temp;
+			_project_name = temp;
+		}
+
+		if (text.has_value()) {
+			Path p = String::format("res://{}.fproj", _project_name).to_std_string();
+			fassert(FileSystem::get()->write_text(p, text.value()));
+		}
+	}
+
 	if (_project_name.empty()) {
 		std::cerr << "No .fproj file found in project directory: " << _project_path.string() << std::endl;
 		return false;
@@ -76,6 +96,14 @@ void ProjectSettings::_register_settings() {
 					.description = "Name of the game's user:// directory; empty uses the .fproj file's name",
 			}
 	);
+
+	// todo once we have the editor, ownership should move
+	settings.register_setting({
+		.name = "application/create",
+		.default_value = false,
+		.description = "Creates a new project. Will overwrite an existing fproj file so be careful!",
+		.cli_long = "create-project",
+	});
 }
 
 } //namespace feather
