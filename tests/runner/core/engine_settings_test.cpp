@@ -3,6 +3,8 @@
 import std;
 import feather.test_types;
 
+#include "../support/test_support.h"
+
 using namespace feather;
 
 namespace {
@@ -111,9 +113,16 @@ TEST(Core_EngineSettings, ClearingAnUnsetLayerSucceeds) {
 	EXPECT_EQ(settings().get_setting_value<int64_t>("test/unset"), 5);
 }
 
-TEST(Core_EngineSettings, UnknownSettingIsAnError) {
-	EXPECT_FALSE(settings().set_setting("test/missing", Variant(true), SettingSource::Project));
+TEST(Core_EngineSettings, UnknownSettingValueWaitsForRegistration) {
+	EXPECT_FALSE(settings().set_setting("test/missing", Variant(true), SettingSource::Default));
 	EXPECT_FALSE(settings().clear_setting("test/missing", SettingSource::Project));
+	EXPECT_TRUE(settings().set_setting("test/missing", Variant(true), SettingSource::Project));
+	EXPECT_TRUE(has_unconsumed_override("test/missing", SettingSource::Project));
+
+	// Registering consumes the pending value so the name is not left behind for the next test.
+	ScopedSetting scoped(make_info("test/missing", Variant(false)));
+	EXPECT_TRUE(settings().get_setting_value<bool>("test/missing"));
+	EXPECT_FALSE(has_unconsumed_override("test/missing", SettingSource::Project));
 }
 
 TEST(Core_EngineSettings, TypeValidation) {
@@ -218,8 +227,8 @@ TEST(Core_EngineSettings, PendingTextAppliesWhenSettingRegisters) {
 	ASSERT_TRUE(s.set_setting_from_string("test/late", "3", SettingSource::Project));
 	EXPECT_FALSE(s.has_setting("test/late"));
 
-	const auto unconsumed = s.get_unconsumed_overrides();
-	EXPECT_TRUE(std::ranges::contains(unconsumed, std::string("test/late")));
+	EXPECT_TRUE(has_unconsumed_override("test/late", SettingSource::CommandLine));
+	EXPECT_TRUE(has_unconsumed_override("test/late", SettingSource::Project));
 
 	{
 		ScopedSetting scoped(make_info("test/late", Variant(int64_t(0))));
@@ -229,13 +238,15 @@ TEST(Core_EngineSettings, PendingTextAppliesWhenSettingRegisters) {
 		EXPECT_EQ(s.get_setting_value<int64_t>("test/late"), 3);
 		(void)s.clear_setting("test/late", SettingSource::Project);
 	}
-	EXPECT_FALSE(std::ranges::contains(s.get_unconsumed_overrides(), std::string("test/late")));
+	EXPECT_FALSE(has_unconsumed_override("test/late", SettingSource::CommandLine));
+	EXPECT_FALSE(has_unconsumed_override("test/late", SettingSource::Project));
 }
 
-TEST(Core_EngineSettings, UnconsumedOverridesOnlyListCommandLine) {
+TEST(Core_EngineSettings, UnconsumedOverridesListProjectValues) {
 	auto& s = settings();
 	ASSERT_TRUE(s.set_setting_from_string("test/proj_only", "1", SettingSource::Project));
-	EXPECT_FALSE(std::ranges::contains(s.get_unconsumed_overrides(), std::string("test/proj_only")));
+	EXPECT_TRUE(has_unconsumed_override("test/proj_only", SettingSource::Project));
+	EXPECT_FALSE(has_unconsumed_override("test/proj_only", SettingSource::CommandLine));
 	// Registering consumes the pending text so the name is not left behind for the next test.
 	ScopedSetting scoped(make_info("test/proj_only", Variant(int64_t(0))));
 	s.clear_setting("test/proj_only", SettingSource::Project);
@@ -246,7 +257,7 @@ TEST(Core_EngineSettings, PendingTextWithBadValueIsDropped) {
 	ASSERT_TRUE(s.set_setting_from_string("test/bad_pending", "nope", SettingSource::CommandLine));
 	ScopedSetting scoped(make_info("test/bad_pending", Variant(int64_t(9))));
 	EXPECT_EQ(s.get_setting_value<int64_t>("test/bad_pending"), 9);
-	EXPECT_FALSE(std::ranges::contains(s.get_unconsumed_overrides(), std::string("test/bad_pending")));
+	EXPECT_FALSE(has_unconsumed_override("test/bad_pending"));
 }
 
 TEST(Core_EngineSettings, ChangedCallbackFiresOnEffectiveChangeOnly) {

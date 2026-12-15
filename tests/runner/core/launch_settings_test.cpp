@@ -3,6 +3,8 @@
 import std;
 import feather.test_types;
 
+#include "../support/test_support.h"
+
 using namespace feather;
 
 namespace {
@@ -148,16 +150,12 @@ TEST(Core_LaunchSettings, InvalidAllowedValueFails) {
 TEST(Core_LaunchSettings, SetForUnregisteredNameIsKeptAsUnconsumed) {
 	ParseScope scope;
 	EXPECT_EQ(scope.parse({ "--set", "ext/unknown_key=1" }), LaunchSettings::ParseResult::Ok);
-	EXPECT_TRUE(
-			std::ranges::contains(EngineSettings::get()->get_unconsumed_overrides(), std::string("ext/unknown_key"))
-	);
+	EXPECT_TRUE(has_unconsumed_override("ext/unknown_key"));
 
 	// Registering the setting consumes it, which also clears the pending entry.
 	EngineSettings::get()->register_setting({ .name = "ext/unknown_key", .default_value = Variant(int64_t(0)) });
 	EXPECT_EQ(EngineSettings::get()->get_setting_value<int64_t>("ext/unknown_key"), 1);
-	EXPECT_FALSE(
-			std::ranges::contains(EngineSettings::get()->get_unconsumed_overrides(), std::string("ext/unknown_key"))
-	);
+	EXPECT_FALSE(has_unconsumed_override("ext/unknown_key"));
 	EngineSettings::get()->unregister_setting("ext/unknown_key");
 }
 

@@ -26,6 +26,15 @@ public:
 	std::filesystem::path operator/(const std::filesystem::path& child) const { return _path / child; }
 };
 
+// Whether a value for `name` from `source` is still waiting for its setting to register.
+inline bool
+has_unconsumed_override(std::string_view name, feather::SettingSource source = feather::SettingSource::CommandLine) {
+	return std::ranges::contains(
+			feather::EngineSettings::get()->get_unconsumed_overrides(),
+			std::pair<feather::String, feather::SettingSource>(name, source)
+	);
+}
+
 // The process-wide ProjectSettings, defined by the runner's main.cpp.
 std::optional<feather::ProjectSettings>& get_project_settings_slot();
 
