@@ -40,8 +40,6 @@ bool ProjectSettings::init(const Path& project_path) {
 	// Todo migrate logic to editor when we have it.
 	if (EngineSettings::get()->get_setting("application/create").booleanize()) {
 		auto values = EngineSettings::get()->get_layer_values(SettingSource::Project);
-		auto text = TomlSerializer::serialize(values);
-		// write res://<name>.fproj through a temporary file, then rename
 
 		if (_project_name.empty()) {
 			std::cout << "Write a project name\n";
@@ -51,10 +49,8 @@ bool ProjectSettings::init(const Path& project_path) {
 			_project_name = temp;
 		}
 
-		if (text.has_value()) {
-			Path p = String::format("res://{}.fproj", _project_name).to_std_string();
-			fassert(FileSystem::get()->write_text(p, text.value()));
-		}
+		Path p = String::format("res://{}.fproj", _project_name).to_std_string();
+		fassert(SettingsLoader::write_file(p, values));
 	}
 
 	if (_project_name.empty()) {

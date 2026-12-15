@@ -28,6 +28,9 @@ class FEATHER_CORE_API SettingsLoader {
 
 	// Parses the files on the job scheduler, then applies each in order so warnings and overrides are deterministic.
 	static void _load(std::span<File> files);
+	// The layer's current values, plus the file's entries for settings that never registered.
+	static std::vector<TomlSerializer::Entry> _get_values_to_save(const File& file);
+	static void _save(const File& file);
 
 public:
 	// Needs ProjectSettings::init to have found the .fproj.
@@ -35,6 +38,11 @@ public:
 	// After load_project: the user:// directory is named by the application settings the project file may set.
 	void load_user();
 	void save_user() const;
+	// Only on request: it rewrites the whole file, so a hand-written .fproj loses its comments and layout.
+	void save_project() const;
+
+	// Writes `values` as TOML through a temporary file renamed over `path`; unchanged text isn't rewritten.
+	static bool write_file(const Path& path, std::span<const TomlSerializer::Entry> values);
 };
 
 } // namespace feather
