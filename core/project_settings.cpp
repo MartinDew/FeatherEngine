@@ -16,6 +16,7 @@ ProjectSettings::ProjectSettings() : _project_path(FileSystem::get_current_path(
 
 bool ProjectSettings::init(const Path& project_path) {
 	auto& fs = *FileSystem::get();
+	_project_name.clear();
 
 	// Absolute, so res:// paths and the resource cache keys built from them survive a working-directory change.
 	std::error_code ec;
