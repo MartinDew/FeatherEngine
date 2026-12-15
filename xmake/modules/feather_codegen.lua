@@ -2,14 +2,7 @@
 -- Must be an import()-able module: rule scripts can't see xmake.lua globals.
 
 import("core.project.depend")
-import("lib.detect.find_tool")
-
--- Windows installs of Python usually provide only `python`, Linux/macOS often only `python3`.
-local function _python()
-    local tool = find_tool("python3") or find_tool("python")
-    assert(tool, "python not found: install Python 3 and put it on PATH")
-    return tool.program
-end
+import("detect.tools.find_python3")
 
 local function _codegen_scripts(root)
     return os.files(path.join(root, "tools", "codegen", "**.py"))
@@ -42,7 +35,7 @@ local function _run_if_changed(target, name, argv, inputs, outputs_dir)
     end
     depend.on_changed(function ()
         cprint("${cyan}[codegen]${reset} %s", name)
-        os.vrunv(_python(), argv, {curdir = os.projectdir()})
+        os.vrunv(assert(find_python3(), "Python 3 not found, install it and put it on PATH"), argv, {curdir = os.projectdir()})
         return {outputs = os.files(path.join(outputs_dir, "**.gen.*"))}
     end, {dependfile = dependfile, files = inputs, values = argv, changed = outputs_missing})
 end
