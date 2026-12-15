@@ -12,7 +12,7 @@ xmake test                        # one xmake test entry per area
 python -m unittest discover -s tests/codegen -v                   # codegen tests
 ```
 
-CI configures every job with `--tests=y` and runs `xmake test` after the build, on Linux (gcc) and Windows (clang-cl, including the shared-module job). The codegen tests run in their own job.
+CI configures every job with `--tests=y` and runs `xmake test` after the build, on Linux (gcc) and Windows (clang-cl). The Windows shared-module job builds without tests for now. The codegen tests run in their own job.
 
 ## Layout
 
@@ -25,7 +25,9 @@ CI configures every job with `--tests=y` and runs `xmake test` after the build, 
 
 ## How the runner works
 
-`ClassDB`, `EngineSettings`, `FileSystem`, `JobScheduler` and `ResourceLoader` can each be constructed only once per process. A gtest `Environment` in `tests/runner/main.cpp` builds them in the order `Main` does, calls every `register_<module>_types()`, and clears `ClassDB` at teardown before anything those types reference goes away. Tests therefore share one engine state: a test that registers a setting, sets a settings layer, or changes anything else global must undo it before it returns.
+`ClassDB`, `EngineSettings`, `LaunchSettings`, `FileSystem`, `JobScheduler` and `ResourceLoader` are built once per process. A gtest `Environment` in `tests/runner/main.cpp` builds them in the order `Main` does, calls every `register_<module>_types()`, and clears `ClassDB` at teardown before anything those types reference goes away. Tests therefore share one engine state: a test that registers a setting, sets a settings layer, or changes anything else global must undo it before it returns.
+
+`ProjectSettings` is the exception: `ProjectScope` and `ProjectSettingsScope` in `tests/runner/support/test_support.h` give a test its own instance and put a fresh one back afterwards.
 
 A suite's name starts with its area (`Framework_`, `Math_`, `Reflection_`, `Core_`, `Resources_`, `Rendering_`, `World_`). `tests/runner/xmake.lua` registers one `xmake test` entry per prefix with a `--gtest_filter`, so a failure points at an area.
 
@@ -48,7 +50,7 @@ Put the file in the area's directory; `add_files("**.cpp")` picks it up.
 
 ### Death tests
 
-`fassert` prints and calls `std::terminate`, so an asserting path is tested with `EXPECT_DEATH`. Name the suite with a `DeathTest` suffix (`Reflection_CallableDeathTest`) so gtest runs it first. The runner sets `death_test_style` to `threadsafe` because the job scheduler's workers are already running when a test starts, and `fork()` alone does not survive that.
+`fassert` prints and calls `std::terminate`, so an asserting path is tested with `EXPECT_DEATH`. The engine builds without exceptions, so out-of-range access and other failures abort and are tested the same way. Name the suite with a `DeathTest` suffix (`Reflection_CallableDeathTest`) so gtest runs it first. The runner sets `death_test_style` to `threadsafe` because the job scheduler's workers are already running when a test starts, and `fork()` alone does not survive that.
 
 ### Reflected test classes
 

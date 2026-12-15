@@ -24,6 +24,7 @@ Defined in `xmake/options.lua` unless noted.
 | `editor_build` | on | Defines `EDITOR_BUILD=1` or `0` globally. |
 | `double_precision` | off | Defines `FEATHER_DOUBLE_PRECISION` (see [math.md](architecture/math.md)). |
 | `enable_sanitizers` | off | ASan and UBSan (debug, LLVM). |
+| `enable_exceptions` | off | C++ exceptions; off builds with `-fno-exceptions` (`/EHs-c-` and `_HAS_EXCEPTIONS=0` on MSVC). |
 | `tests` | off | Includes `tests/` and requests `gtest`. |
 | `enable_<module>` | on | One per module, category `feather_modules`; `add_deps` chains them (`enable_world` pulls in everything below it). `enable_vex_renderer` defaults off on macOS. |
 | `vex_backend` | `auto` | `auto` (dx12 on Windows, vulkan elsewhere), `dx12` or `vulkan`. |

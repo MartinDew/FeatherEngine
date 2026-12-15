@@ -23,9 +23,9 @@ The current value is the highest layer that has one (`get_setting_source` report
 A class declares `[[method]] static void _register_settings()` and registers its settings there. `EngineSettings` calls it for every class already in `ClassDB` when it is constructed and for every class registered afterwards, which includes classes from project extensions. Owners declare a typed handle once:
 
 ```cpp
-static constexpr Setting<std::string> renderer_setting { "rendering/renderer" };
+static constexpr Setting<String> renderer_setting { "rendering/renderer" };
 ...
-std::string name = renderer_setting.get();       // current value
+String name = renderer_setting.get();            // current value
 renderer_setting.set("VexRenderer");             // User layer; fails without a user_scope
 ```
 
@@ -53,7 +53,7 @@ A reflected singleton through which all disk access goes. Paths may start with a
 
 ## JobScheduler
 
-A reflected singleton that wraps `flight::Scheduler` (a coroutine-based work scheduler with worker threads). `schedule(callable, priority)` and `schedule_with(callable, args, priority)` run a `Callable` and return a `Job`; `fire_and_forget` discards the result. `JobPriority` is `High`, `Normal`, `Low` (workers drain High first). A `Job` is a `Variant`-held handle: copies share the work, `is_done()`, `get_result()` (NIL while running) and `wait()` read it, and the first reader caches the result so every copy sees it. Exceptions thrown by the callable are caught and logged. `reserve_thread` and `drop_thread` adjust the reserved thread count.
+A reflected singleton that wraps `flight::Scheduler` (a coroutine-based work scheduler with worker threads). `schedule(callable, priority)` and `schedule_with(callable, args, priority)` run a `Callable` and return a `Job`; `fire_and_forget` discards the result. `JobPriority` is `High`, `Normal`, `Low` (workers drain High first). A `Job` is a `Variant`-held handle: copies share the work, `is_done()`, `get_result()` (NIL while running) and `wait()` read it, and the first reader caches the result so every copy sees it. `reserve_thread` and `drop_thread` adjust the reserved thread count.
 
 ## Engine, DisplayServer, Window, SharedLibrary
 
