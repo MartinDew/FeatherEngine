@@ -44,7 +44,7 @@ int Main::run(int argc, char* argv[]) {
 
 	// After the project is found, before the engine reads any setting; the command line was applied above and wins.
 	_settings_loader.load_project();
-	if (ProjectSettings::create_setting.get())
+	if (_project_settings.is_create_requested())
 		_settings_loader.create_project();
 	_settings_loader.load_user();
 

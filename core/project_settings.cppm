@@ -38,6 +38,9 @@ public:
 	inline Path get_project_path() const { return _project_path; }
 	// The .fproj file's stem.
 	String get_project_name() const;
+	// Read here, not through create_setting: a constexpr member of an exported class can't be linked from the
+	// executable.
+	bool is_create_requested() const;
 	String get_organization() const;
 	// The name setting, else the project name, else "untitled".
 	String get_application_name() const;

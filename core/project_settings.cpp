@@ -54,6 +54,10 @@ bool ProjectSettings::init(const Path& project_path) {
 	return true;
 }
 
+bool ProjectSettings::is_create_requested() const {
+	return create_setting.get();
+}
+
 String ProjectSettings::get_project_name() const {
 	return _project_name;
 }
