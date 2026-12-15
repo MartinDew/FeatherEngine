@@ -7,6 +7,10 @@ on:
     branches: [ master ]
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   format:
     name: clang-format
@@ -29,6 +33,7 @@ jobs:
 
   build:
     name: ${{ matrix.config.name }} / ${{ matrix.mode }}
+    needs: format
     runs-on: ${{ matrix.config.os }}
     # Empty for Windows, which runs on the host.
     container: ${{ matrix.config.container }}
@@ -36,7 +41,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [ debug, releasedbg, release ]
+        # Pull requests build one mode; master builds all three.
+        mode: ${{ fromJSON(github.event_name == 'pull_request' && '["releasedbg"]' || '["debug","releasedbg","release"]') }}
         config:
           # Disabled for now due to a lack of resources to test on MacOS. If you want to test on MacOS, uncomment the following lines and add a MacOS runner.
           # ── macOS (Apple Clang) ──────────────────────────────────────────
@@ -103,6 +109,21 @@ jobs:
       - name: Install xmake
         uses: xmake-io/github-action-setup-xmake@v1
 
+      # ── xmake package cache ───────────────────────────────────────────────
+      # Key rolls on xmake.lua/recipe edits, the Vex main commit (branch-tracked) and the ISO week (floating versions).
+      - name: Compute package cache key parts
+        id: pkgkey
+        shell: bash
+        run: |
+          echo "vex=$(git ls-remote https://github.com/Narvin-Chana/Vex.git refs/heads/main | cut -c1-12)" >> "$GITHUB_OUTPUT"
+          echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache xmake packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.xmake/packages
+          key: xmake-pkgs-${{ runner.os }}-${{ matrix.config.name }}-${{ matrix.mode }}-${{ hashFiles('**/xmake.lua', 'thirdparty/packages/**') }}-vex${{ steps.pkgkey.outputs.vex }}-${{ steps.pkgkey.outputs.week }}
+
       # ── CMake/Ninja ───────────────────────────────────────────────────────
       - name: Setup cmake
         uses: lukka/get-cmake@latest
@@ -119,20 +140,28 @@ jobs:
 
       # ── LLVM (Windows) ────────────────────────────────────────────────────
       # install-llvm-action stops at 21, and clang-cl 20/21 crash on the FType specializations.
-      - name: Install LLVM
+      # Outside Program Files so a restore never overlays the runner's own LLVM.
+      - name: Cache LLVM
         if: runner.os == 'Windows'
+        id: llvm-cache
+        uses: actions/cache@v4
+        with:
+          path: C:\llvm-22.1.8
+          key: llvm-windows-22.1.8
+
+      - name: Install LLVM
+        if: runner.os == 'Windows' && steps.llvm-cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           $ProgressPreference = "SilentlyContinue"
           $version = "22.1.8"
-          $dest = "C:\Program Files\LLVM"
+          $dest = "C:\llvm-22.1.8"
           Invoke-WebRequest "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/clang+llvm-$version-x86_64-pc-windows-msvc.tar.xz" -OutFile llvm.tar.xz
           if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
           New-Item -ItemType Directory -Path $dest | Out-Null
           C:\Windows\System32\tar.exe -xf llvm.tar.xz -C $dest --strip-components=1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Remove-Item llvm.tar.xz
-          & "$dest\bin\clang-cl.exe" --version
 
       # ── Windows toolchain ─────────────────────────────────────────────────
       - name: Setup MSVC
@@ -143,7 +172,9 @@ jobs:
 
       - name: Setup LLVM In Path
         if: runner.os == 'Windows'
-        run: echo "C:\Program Files\LLVM\bin" >> $env:GITHUB_PATH
+        run: |
+          echo "C:\llvm-22.1.8\bin" >> $env:GITHUB_PATH
+          & "C:\llvm-22.1.8\bin\clang-cl.exe" --version
 
       - name: Remove Strawberry Perl from PATH (Windows)
         if: runner.os == 'Windows'
@@ -158,7 +189,7 @@ jobs:
 
       # ── Configure ─────────────────────────────────────────────────────────
       - name: Configure
-        run: xmake f -m ${{ matrix.mode }} ${{ matrix.config.toolchain_flag }} -y
+        run: xmake f -c -m ${{ matrix.mode }} ${{ matrix.config.toolchain_flag }} -y
 
       # ── Dump failed package install logs (helps diagnose cmake build errors) ─
       - name: Dump failed package logs
