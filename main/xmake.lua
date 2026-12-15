@@ -46,6 +46,11 @@ target("feather")
         smoke("unknown_flag_is_skipped", {"--no-such-flag", "--help"}, {pass_outputs = {".*OPTIONS.*"}})
         smoke("list_settings", {"--list-settings"}, {pass_outputs = {".*display/window_mode.*rendering/renderer.*rendering/single_thread.*"}})
         smoke("list_settings_shows_overrides", {"-w", "headless", "--list-settings"}, {pass_outputs = {".*display/window_mode : String = headless %[command_line%].*"}})
+        -- The extension is built but not linked; the project it lives in is assembled by its own target.
+        add_deps("test_extension", {inherit = false})
+        smoke("extension_registers_its_classes", {"-w", "headless", "--dump-db"},
+            {rundir = path.join(os.projectdir(), "build", "test_projects", "extension"),
+             pass_outputs = {".*Loaded extension 'test_extension'.*Class: ExtensionProvidedClass.*"}})
         smoke("set_without_equals_fails", {"--set", "noequals"}, {should_fail = true})
         smoke("set_with_invalid_value_fails", {"--set", "rendering/single_thread=maybe"}, {should_fail = true})
         smoke("invalid_window_mode_fails", {"-w", "bogus"}, {should_fail = true})
