@@ -175,9 +175,9 @@ Variant& VariantArray::emplace_back(Args&&... args) {
 }
 
 // Explicit instantiation for common cases
-template Variant& VariantArray::emplace_back();
-template Variant& VariantArray::emplace_back(Variant&&);
-template Variant& VariantArray::emplace_back(const Variant&);
+template FEATHER_REFLECTION_API Variant& VariantArray::emplace_back();
+template FEATHER_REFLECTION_API Variant& VariantArray::emplace_back(Variant&&);
+template FEATHER_REFLECTION_API Variant& VariantArray::emplace_back(const Variant&);
 
 void VariantArray::pop_back() {
 	ensure_unique();

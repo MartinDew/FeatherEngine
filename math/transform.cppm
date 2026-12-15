@@ -102,7 +102,7 @@ struct FEATHER_MATH_API Transform {
 	static Transform get_relative_transform_using_matrix_with_scale(const Transform& base, const Transform& relative);
 };
 
-Transform make_transform_screen_space_sized_billboard(
+FEATHER_MATH_API Transform make_transform_screen_space_sized_billboard(
 		Transform objectTransform,
 		Vector3 cameraPosition,
 		float fovDeg,
