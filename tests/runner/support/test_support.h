@@ -56,12 +56,12 @@ public:
 		static std::atomic<int> counter { 0 };
 		auto& settings = *feather::EngineSettings::get();
 		const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
-		settings.set_setting(
+		(void)settings.set_setting(
 				"application/organization",
 				feather::Variant(std::string("feather_tests")),
 				feather::SettingSource::CommandLine
 		);
-		settings.set_setting(
+		(void)settings.set_setting(
 				"application/name",
 				feather::Variant(std::format("run_{}_{}", stamp, counter.fetch_add(1))),
 				feather::SettingSource::CommandLine
@@ -72,8 +72,8 @@ public:
 		auto& settings = *feather::EngineSettings::get();
 		std::error_code ec;
 		std::filesystem::remove_all(_path, ec);
-		settings.clear_setting("application/organization", feather::SettingSource::CommandLine);
-		settings.clear_setting("application/name", feather::SettingSource::CommandLine);
+		(void)settings.clear_setting("application/organization", feather::SettingSource::CommandLine);
+		(void)settings.clear_setting("application/name", feather::SettingSource::CommandLine);
 	}
 	UserDirScope(const UserDirScope&) = delete;
 	UserDirScope& operator=(const UserDirScope&) = delete;

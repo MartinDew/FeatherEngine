@@ -21,7 +21,7 @@ TEST(Core_DisplayServer, WindowModeOnlyAllowsKnownModes) {
 			settings.set_setting("display/window_mode", Variant(std::string("fullscreen")), SettingSource::Project)
 	);
 	EXPECT_TRUE(settings.set_setting("display/window_mode", Variant(std::string("headless")), SettingSource::Project));
-	settings.clear_setting("display/window_mode", SettingSource::Project);
+	(void)settings.clear_setting("display/window_mode", SettingSource::Project);
 }
 
 TEST(Core_DisplayServer, TestRunnerIsHeadless) {

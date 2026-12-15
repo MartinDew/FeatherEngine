@@ -1,3 +1,6 @@
+-- Only where a shared library can resolve the executable's exported engine symbols at load time.
+if is_plat("linux") and has_config("static_modules") then
+
 option("enable_test_extension")
     set_default(true)
     set_category("feather_modules")
@@ -24,3 +27,5 @@ target("test_extension")
         io.writefile(path.join(project, "extension.fproj"), "# settings to come\n")
         os.cp(target:targetfile(), path.join(project, path.filename(target:targetfile())))
     end)
+
+end

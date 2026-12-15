@@ -25,8 +25,8 @@ protected:
 			std::lock_guard lock(TestRecordingRenderer::last_scene_mutex);
 			TestRecordingRenderer::last_scene = RenderScene();
 		}
-		EngineSettings::get()->clear_setting("rendering/single_thread", SettingSource::CommandLine);
-		EngineSettings::get()->clear_setting("rendering/renderer", SettingSource::CommandLine);
+		(void)EngineSettings::get()->clear_setting("rendering/single_thread", SettingSource::CommandLine);
+		(void)EngineSettings::get()->clear_setting("rendering/renderer", SettingSource::CommandLine);
 	}
 
 	static RenderScene::EntityRender make_entity(uint32_t id) {
