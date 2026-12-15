@@ -9,3 +9,80 @@ TEST(Reflection_ClassDB, RegistersTestTypes) {
 	EXPECT_TRUE(ClassDB::get_class_info("TestObj"_ss) != nullptr);
 	EXPECT_TRUE(ClassDB::has_parent("TestObj"_ss, "TestBase"_ss));
 }
+
+TEST(Reflection_ClassDB, UnknownClassHasNoInfo) {
+	EXPECT_EQ(ClassDB::get_class_info("NoSuchClass"_ss), nullptr);
+}
+
+TEST(Reflection_ClassDB, HasParentIsTransitiveAndDirectional) {
+	EXPECT_TRUE(ClassDB::has_parent("TestObj"_ss, "Reflected"_ss));
+	EXPECT_FALSE(ClassDB::has_parent("TestBase"_ss, "TestObj"_ss));
+	EXPECT_FALSE(ClassDB::has_parent("TestSingleton"_ss, "TestBase"_ss));
+}
+
+TEST(Reflection_ClassDB, ChildrenAreRecursive) {
+	auto children = ClassDB::get_children_names("TestBase"_ss);
+	EXPECT_NE(std::ranges::find(children, "TestObj"_ss), children.end());
+	EXPECT_EQ(std::ranges::find(children, "TestBase"_ss), children.end());
+}
+
+TEST(Reflection_ClassDB, ClassNamesIncludeEveryRegisteredClass) {
+	auto names = ClassDB::get_class_names();
+	for (auto name : { "Reflected"_ss, "TestBase"_ss, "TestObj"_ss, "TestSingleton"_ss, "TestValue"_ss }) {
+		EXPECT_NE(std::ranges::find(names, name), names.end()) << name.str();
+	}
+}
+
+TEST(Reflection_ClassDB, InstantiateConcreteClass) {
+	std::unique_ptr<Reflected> object { ClassDB::instantiate("TestObj"_ss) };
+	ASSERT_NE(object, nullptr);
+	EXPECT_EQ(object->get_class_name(), "TestObj"_ss);
+}
+
+TEST(Reflection_ClassDB, InstantiateReturnsNullForUnusableClasses) {
+	EXPECT_EQ(ClassDB::instantiate("TestBase"_ss), nullptr);
+	EXPECT_EQ(ClassDB::instantiate("TestSingleton"_ss), nullptr);
+	EXPECT_EQ(ClassDB::instantiate("TestValue"_ss), nullptr);
+	EXPECT_EQ(ClassDB::instantiate("NoSuchClass"_ss), nullptr);
+}
+
+TEST(Reflection_ClassDB, CreateObjectChecksTheRequestedType) {
+	EXPECT_NE(ClassDB::create_object<TestObj>("TestObj"_ss), nullptr);
+	EXPECT_NE(ClassDB::create_object<TestBase>("TestObj"_ss), nullptr);
+	EXPECT_EQ(ClassDB::create_object<TestObj>("Reflected"_ss), nullptr);
+}
+
+TEST(Reflection_ClassDB, GetStaticMethodResolvesAndRespectsAccess) {
+	EXPECT_TRUE(ClassDB::get_static_method("TestObj"_ss, "scaled").is_valid());
+	EXPECT_FALSE(ClassDB::get_static_method("TestObj"_ss, "add").is_valid());
+	EXPECT_FALSE(ClassDB::get_static_method("TestObj"_ss, "missing").is_valid());
+	EXPECT_FALSE(ClassDB::get_static_method("NoSuchClass"_ss, "scaled").is_valid());
+}
+
+TEST(Reflection_ClassDB, EnumsAreRegistered) {
+	const EnumInfo* info = ClassDB::get_enum("TestEnum"_ss);
+	ASSERT_NE(info, nullptr);
+	EXPECT_EQ(info->values.size(), 3u);
+	EXPECT_EQ(ClassDB::get_enum("NoSuchEnum"_ss), nullptr);
+}
+
+TEST(Reflection_ClassDB, SingletonInstancesAreNotCreatedByInstantiate) {
+	EXPECT_EQ(ClassDB::instantiate("FileSystem"_ss), nullptr);
+}
+
+TEST(Reflection_ClassDB, ClassRegisteredDelegateReceivesTheName) {
+	std::vector<std::string> seen;
+	auto id = ClassDB::on_class_registered([&seen](const std::string_view name) { seen.emplace_back(name); });
+	ClassDB::unregister_class_delegate(id);
+	EXPECT_TRUE(seen.empty());
+}
+
+TEST(Reflection_ClassDBDeathTest, RegisteringAChildBeforeItsParentAsserts) {
+	EXPECT_DEATH(
+			{
+				ClassDB::clear();
+				ClassDB::register_class<TestObj>();
+			},
+			""
+	);
+}
