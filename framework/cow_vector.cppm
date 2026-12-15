@@ -64,25 +64,43 @@ private:
 		}
 	}
 
+	size_t grown_capacity(size_t min_cap) const { return std::max({ min_cap, _buf->capacity * 2, size_t(1) }); }
+
+	// Moves the elements into new_data, then frees the old storage.
+	void relocate(T* new_data, size_t new_cap) {
+		for (size_t i = 0; i < _buf->size; ++i) {
+			new (new_data + i) T(std::move(_buf->data[i]));
+			_buf->data[i].~T();
+		}
+		cow_vector_free(_buf->data);
+		_buf->data = new_data;
+		_buf->capacity = new_cap;
+	}
+
 	void ensure_capacity(size_t min_cap) {
 		ensure_unique();
 		if (_buf->capacity < min_cap) {
-			size_t new_cap = std::max(min_cap, _buf->capacity * 2);
-			if (new_cap == 0)
-				new_cap = 1;
-
-			T* new_data = cow_vector_allocate<T>(new_cap);
-
-			// Move construct elements to new buffer
-			for (size_t i = 0; i < _buf->size; ++i) {
-				new (new_data + i) T(std::move(_buf->data[i]));
-				_buf->data[i].~T();
-			}
-
-			cow_vector_free(_buf->data);
-			_buf->data = new_data;
-			_buf->capacity = new_cap;
+			size_t new_cap = grown_capacity(min_cap);
+			relocate(cow_vector_allocate<T>(new_cap), new_cap);
 		}
+	}
+
+	// Builds the element in the new storage before the old one is freed, so an argument may refer to an element.
+	template <typename... Args>
+	T& emplace_back_slow(Args&&... args) {
+		ensure_unique();
+		size_t n = _buf->size;
+		if (n == _buf->capacity) {
+			size_t new_cap = grown_capacity(n + 1);
+			T* new_data = cow_vector_allocate<T>(new_cap);
+			new (new_data + n) T(std::forward<Args>(args)...);
+			relocate(new_data, new_cap);
+		}
+		else {
+			new (_buf->data + n) T(std::forward<Args>(args)...);
+		}
+		_buf->size = n + 1;
+		return _buf->data[n];
 	}
 
 public:
@@ -136,6 +154,7 @@ public:
 			return *this;
 		}
 		iterator operator+(difference_type n) const { return iterator(ptr_ + n); }
+		friend iterator operator+(difference_type n, const iterator& it) { return it + n; }
 		iterator operator-(difference_type n) const { return iterator(ptr_ - n); }
 		difference_type operator-(const iterator& other) const { return ptr_ - other.ptr_; }
 		reference operator[](difference_type n) const { return ptr_[n]; }
@@ -190,6 +209,7 @@ public:
 			return *this;
 		}
 		const_iterator operator+(difference_type n) const { return const_iterator(ptr_ + n); }
+		friend const_iterator operator+(difference_type n, const const_iterator& it) { return it + n; }
 		const_iterator operator-(difference_type n) const { return const_iterator(ptr_ - n); }
 		difference_type operator-(const const_iterator& other) const { return ptr_ - other.ptr_; }
 		reference operator[](difference_type n) const { return ptr_[n]; }
@@ -236,7 +256,7 @@ public:
 		}
 	}
 
-	template <typename InputIt>
+	template <std::forward_iterator InputIt>
 	CowVector(InputIt first, InputIt last) {
 		size_t count = std::distance(first, last);
 		if (count == 0)
@@ -388,25 +408,19 @@ public:
 		}
 	}
 
-	void push_back(const T& value) {
-		ensure_capacity(size() + 1);
-		new (_buf->data + _buf->size) T(value);
-		++_buf->size;
-	}
+	void push_back(const T& value) { emplace_back(value); }
 
-	void push_back(T&& value) {
-		ensure_capacity(size() + 1);
-		new (_buf->data + _buf->size) T(std::move(value));
-		++_buf->size;
-	}
+	void push_back(T&& value) { emplace_back(std::move(value)); }
 
+	// The unshared, non-full case stays small so it inlines into the caller.
 	template <typename... Args>
 	reference emplace_back(Args&&... args) {
-		ensure_capacity(size() + 1);
-		T* ptr = _buf->data + _buf->size;
-		new (ptr) T(std::forward<Args>(args)...);
-		++_buf->size;
-		return *ptr;
+		if (_buf && _buf.use_count() == 1 && _buf->size < _buf->capacity) {
+			T* ptr = new (_buf->data + _buf->size) T(std::forward<Args>(args)...);
+			++_buf->size;
+			return *ptr;
+		}
+		return emplace_back_slow(std::forward<Args>(args)...);
 	}
 
 	void pop_back() {
@@ -424,9 +438,19 @@ public:
 			return;
 		}
 		if (count > size()) {
-			ensure_capacity(count);
+			// New elements are built before the old storage is freed, since `value` may live in it.
+			ensure_unique();
+			T* target = _buf->data;
+			size_t new_cap = _buf->capacity;
+			if (count > new_cap) {
+				new_cap = grown_capacity(count);
+				target = cow_vector_allocate<T>(new_cap);
+			}
 			for (size_t i = _buf->size; i < count; ++i) {
-				new (_buf->data + i) T(value);
+				new (target + i) T(value);
+			}
+			if (target != _buf->data) {
+				relocate(target, new_cap);
 			}
 		}
 		else if (count < size()) {
