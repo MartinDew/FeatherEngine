@@ -5,7 +5,7 @@ import std.compat;
 namespace feather {
 
 bool Vertex::operator==(const Vertex& other) const {
-	return position == other.position && normal == other.normal;
+	return position == other.position && normal == other.normal && uv == other.uv;
 }
 
 bool AABB::operator==(const AABB& other) const {
