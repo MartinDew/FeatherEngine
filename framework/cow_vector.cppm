@@ -1,21 +1,22 @@
-module;
-
-#if defined(_MSC_VER) || defined(__MINGW32__)
-#include <malloc.h>
-#define aligned_alloc(align, size) _aligned_malloc(size, align)
-#define aligned_free _aligned_free
-#elifdef __linux__
-#include <malloc.h>
-#include <stdlib.h>
-#define aligned_free free
-#else
-#define aligned_free free
-#endif
-
 export module feather.framework:cow_vector;
 
 import std.compat;
 import :assert;
+
+namespace feather {
+
+// Buffers go through the global operator new so every binary frees them on the heap that allocated them.
+template <class T>
+T* cow_vector_allocate(size_t count) {
+	return static_cast<T*>(::operator new(sizeof(T) * count, std::align_val_t(alignof(T))));
+}
+
+template <class T>
+void cow_vector_free(T* data) noexcept {
+	::operator delete(data, std::align_val_t(alignof(T)));
+}
+
+} // namespace feather
 
 export namespace feather {
 
@@ -27,10 +28,7 @@ private:
 		size_t size;
 		size_t capacity;
 
-		buffer(size_t cap = 0)
-				: data(cap > 0 ? static_cast<T*>(aligned_alloc(alignof(T), sizeof(T) * cap)) : nullptr)
-				, size(0)
-				, capacity(cap) {}
+		buffer(size_t cap = 0) : data(cap > 0 ? cow_vector_allocate<T>(cap) : nullptr), size(0), capacity(cap) {}
 
 		~buffer() {
 			if (data) {
@@ -38,7 +36,7 @@ private:
 				for (size_t i = 0; i < size; ++i) {
 					data[i].~T();
 				}
-				aligned_free(data);
+				cow_vector_free(data);
 			}
 		}
 
@@ -73,7 +71,7 @@ private:
 			if (new_cap == 0)
 				new_cap = 1;
 
-			T* new_data = static_cast<T*>(aligned_alloc(alignof(T), sizeof(T) * new_cap));
+			T* new_data = cow_vector_allocate<T>(new_cap);
 
 			// Move construct elements to new buffer
 			for (size_t i = 0; i < _buf->size; ++i) {
@@ -81,7 +79,7 @@ private:
 				_buf->data[i].~T();
 			}
 
-			aligned_free(_buf->data);
+			cow_vector_free(_buf->data);
 			_buf->data = new_data;
 			_buf->capacity = new_cap;
 		}
@@ -358,18 +356,18 @@ public:
 			ensure_unique();
 			if (_buf->size == 0) {
 				if (_buf->data) {
-					aligned_free(_buf->data);
+					cow_vector_free(_buf->data);
 					_buf->data = nullptr;
 				}
 				_buf->capacity = 0;
 			}
 			else {
-				T* new_data = static_cast<T*>(aligned_alloc(alignof(T), sizeof(T) * _buf->size));
+				T* new_data = cow_vector_allocate<T>(_buf->size);
 				for (size_t i = 0; i < _buf->size; ++i) {
 					new (new_data + i) T(std::move(_buf->data[i]));
 					_buf->data[i].~T();
 				}
-				aligned_free(_buf->data);
+				cow_vector_free(_buf->data);
 				_buf->data = new_data;
 				_buf->capacity = _buf->size;
 			}
