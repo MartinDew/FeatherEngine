@@ -32,6 +32,7 @@ public:
 	static constexpr Setting<String> name_setting { "application/name" };
 #if EDITOR_BUILD
 	static constexpr Setting<bool> create_setting { "application/create" };
+	static constexpr Setting<String> new_project_name_setting { "application/new_project_name" };
 #endif
 
 	ProjectSettings();
