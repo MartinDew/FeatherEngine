@@ -7,7 +7,7 @@ export namespace feather {
 struct FEATHER_FRAMEWORK_API RID {
 	size_t id { 0 };
 
-	static constexpr RID invalid();
+	static constexpr RID invalid() { return RID { 0 }; }
 	[[nodiscard]] bool is_valid() const;
 	bool operator==(const RID&) const = default;
 	inline bool operator<(const RID& o) const { return id < o.id; }

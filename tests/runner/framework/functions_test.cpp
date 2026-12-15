@@ -20,7 +20,9 @@ struct Subject {
 	static std::string static_defaults(bool, const std::vector<int>&, float) { return {}; }
 };
 
-int free_function(int a, double b);
+[[maybe_unused]] int free_function(int a, double b) {
+	return a + static_cast<int>(b);
+}
 
 } // namespace
 
