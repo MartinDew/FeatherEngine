@@ -68,7 +68,7 @@ Path resolve(const Path& path) {
 
 } //namespace
 
-Path FileSystem::localize_path(const Path& path) const {
+Path FileSystem::to_disk_path(const Path& path) const {
 	std::string new_path = path.string();
 
 	if (new_path.starts_with("res://")) {
@@ -90,26 +90,26 @@ Path FileSystem::localize_path(const Path& path) const {
 
 bool FileSystem::exists(const Path& path) const {
 	std::error_code ec;
-	return std::filesystem::exists(localize_path(path), ec);
+	return std::filesystem::exists(to_disk_path(path), ec);
 }
 
 bool FileSystem::is_file(const Path& path) const {
 	std::error_code ec;
-	return std::filesystem::is_regular_file(localize_path(path), ec);
+	return std::filesystem::is_regular_file(to_disk_path(path), ec);
 }
 
 bool FileSystem::is_directory(const Path& path) const {
 	std::error_code ec;
-	return std::filesystem::is_directory(localize_path(path), ec);
+	return std::filesystem::is_directory(to_disk_path(path), ec);
 }
 
 std::optional<ByteArray> FileSystem::read_bytes(const Path& path) const {
-	Path localized = localize_path(path);
+	Path disk_path = to_disk_path(path);
 	std::error_code ec;
-	if (!std::filesystem::is_regular_file(localized, ec))
+	if (!std::filesystem::is_regular_file(disk_path, ec))
 		return std::nullopt;
 
-	std::ifstream file(localized, std::ios::binary | std::ios::ate);
+	std::ifstream file(disk_path, std::ios::binary | std::ios::ate);
 	if (!file)
 		return std::nullopt;
 
@@ -132,7 +132,7 @@ std::optional<String> FileSystem::read_text(const Path& path) const {
 }
 
 bool FileSystem::write_bytes(const Path& path, std::span<const std::byte> data) const {
-	std::ofstream file(localize_path(path), std::ios::binary | std::ios::trunc);
+	std::ofstream file(to_disk_path(path), std::ios::binary | std::ios::trunc);
 	if (!file)
 		return false;
 	file.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
@@ -149,7 +149,7 @@ bool FileSystem::write_text(const Path& path, std::string_view text) const {
 
 std::optional<uintmax_t> FileSystem::file_size(const Path& path) const {
 	std::error_code ec;
-	auto size = std::filesystem::file_size(localize_path(path), ec);
+	auto size = std::filesystem::file_size(to_disk_path(path), ec);
 	if (ec)
 		return std::nullopt;
 	return size;
@@ -157,7 +157,7 @@ std::optional<uintmax_t> FileSystem::file_size(const Path& path) const {
 
 std::optional<int64_t> FileSystem::last_write_time(const Path& path) const {
 	std::error_code ec;
-	auto time = std::filesystem::last_write_time(localize_path(path), ec);
+	auto time = std::filesystem::last_write_time(to_disk_path(path), ec);
 	if (ec)
 		return std::nullopt;
 	auto system_time = std::chrono::clock_cast<std::chrono::system_clock>(time);
@@ -166,13 +166,13 @@ std::optional<int64_t> FileSystem::last_write_time(const Path& path) const {
 
 bool FileSystem::create_directories(const Path& path) const {
 	std::error_code ec;
-	std::filesystem::create_directories(localize_path(path), ec);
+	std::filesystem::create_directories(to_disk_path(path), ec);
 	return !ec;
 }
 
 bool FileSystem::remove(const Path& path) const {
 	std::error_code ec;
-	std::filesystem::remove(localize_path(path), ec);
+	std::filesystem::remove(to_disk_path(path), ec);
 	return !ec;
 }
 
@@ -181,19 +181,19 @@ bool FileSystem::copy(const Path& from, const Path& to, bool overwrite) const {
 	auto options = std::filesystem::copy_options::recursive;
 	options |= overwrite ? std::filesystem::copy_options::overwrite_existing
 						 : std::filesystem::copy_options::skip_existing;
-	std::filesystem::copy(localize_path(from), localize_path(to), options, ec);
+	std::filesystem::copy(to_disk_path(from), to_disk_path(to), options, ec);
 	return !ec;
 }
 
 bool FileSystem::rename(const Path& from, const Path& to) const {
 	std::error_code ec;
-	std::filesystem::rename(localize_path(from), localize_path(to), ec);
+	std::filesystem::rename(to_disk_path(from), to_disk_path(to), ec);
 	return !ec;
 }
 
 bool FileSystem::remove_all(const Path& path) const {
 	std::error_code ec;
-	std::filesystem::remove_all(localize_path(path), ec);
+	std::filesystem::remove_all(to_disk_path(path), ec);
 	return !ec;
 }
 
@@ -228,15 +228,15 @@ std::array<FileSystem::SchemeRoot, 3> FileSystem::_get_scheme_roots() const {
 		_scheme_roots = {
 			SchemeRoot { "res://", resolve_root(project_path) },
 			SchemeRoot { "user://", resolve_root(user_root) },
-			SchemeRoot { "engine://", resolve_root(localize_path("engine://")) },
+			SchemeRoot { "engine://", resolve_root(to_disk_path("engine://")) },
 		};
 		_scheme_roots_key = std::pair(std::move(project_path), std::move(user_root));
 	}
 	return _scheme_roots;
 }
 
-Path FileSystem::globalize_path(const Path& path) const {
-	Path resolved = resolve(localize_path(path));
+Path FileSystem::to_engine_path(const Path& path) const {
+	Path resolved = resolve(to_disk_path(path));
 	if (resolved.empty())
 		return path;
 
@@ -250,7 +250,7 @@ Path FileSystem::globalize_path(const Path& path) const {
 }
 
 bool FileSystem::is_within_project(const Path& path) const {
-	Path resolved = resolve(localize_path(path));
+	Path resolved = resolve(to_disk_path(path));
 	Path root = resolve(ProjectSettings::get()->get_project_path());
 	return !resolved.empty() && !root.empty() && is_under(resolved, root);
 }
@@ -258,7 +258,7 @@ bool FileSystem::is_within_project(const Path& path) const {
 std::vector<Path> FileSystem::list_directory(const Path& path, bool recursive) const {
 	std::vector<Path> result;
 	std::error_code ec;
-	Path root = localize_path(path);
+	Path root = to_disk_path(path);
 
 	if (recursive) {
 		for (std::filesystem::recursive_directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec))

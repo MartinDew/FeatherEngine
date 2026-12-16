@@ -16,14 +16,14 @@ import feather.reflection;
 export namespace feather {
 
 // All disk access goes through here. Paths may start with a scheme (res://, user://, engine://),
-// which localize_path swaps for the real directory; every disk operation localizes first.
+// which to_disk_path swaps for the real directory; every disk operation converts to a disk path first.
 class FEATHER_CORE_API FileSystem final : public Reflected {
 	FCLASS(singleton);
 
 public:
 	FileSystem();
 
-	[[nodiscard]] Path localize_path(const Path& path) const;
+	[[nodiscard]] Path to_disk_path(const Path& path) const;
 
 	[[method]] [[nodiscard]] bool exists(const Path& path) const;
 	[[method]] [[nodiscard]] bool is_file(const Path& path) const;
@@ -59,9 +59,9 @@ public:
 	[[method]]
 	bool remove_all(const Path& path) const;
 
-	// Inverse of localize_path: `scheme://rest` under a scheme root, else the resolved absolute path (unchanged if it
-	// can't be resolved). Every spelling of one file globalizes to the same string, so it works as a cache key.
-	Path globalize_path(const Path& path) const;
+	// Inverse of to_disk_path: `scheme://rest` under a scheme root, else the resolved absolute path (unchanged if it
+	// can't be resolved). Every spelling of one file maps to the same string, so it works as a cache key.
+	Path to_engine_path(const Path& path) const;
 	// True when `path` resolves (symlinks and `..` included) to somewhere inside the project directory.
 	bool is_within_project(const Path& path) const;
 

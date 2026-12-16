@@ -23,7 +23,7 @@ bool ProjectSettings::init(const Path& project_path) {
 
 	// Absolute, so res:// paths and the resource cache keys built from them survive a working-directory change.
 	std::error_code ec;
-	_project_path = std::filesystem::absolute(fs.localize_path(project_path), ec).lexically_normal();
+	_project_path = std::filesystem::absolute(fs.to_disk_path(project_path), ec).lexically_normal();
 	if (ec)
 		_project_path = project_path;
 
