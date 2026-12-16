@@ -50,7 +50,7 @@ private:
 	std::shared_ptr<buffer> _buf;
 
 	// Ensure we have a unique copy of the buffer
-	void ensure_unique() {
+	void _ensure_unique() {
 		if (!_buf || _buf.use_count() > 1) {
 			auto new_buf = std::make_shared<buffer>(_buf ? std::max(_buf->capacity, _buf->size) : 0);
 			if (_buf && _buf->size > 0) {
@@ -64,7 +64,7 @@ private:
 		}
 	}
 
-	size_t _get_next_capacity(size_t min_cap) const { return std::max({ min_cap, _buf->capacity * 2, size_t(1) }); }
+	[[nodiscard]] size_t _get_next_capacity(size_t min_cap) const { return std::max({ min_cap, _buf->capacity * 2, size_t(1) }); }
 
 	// Moves the elements into new_data, then frees the old storage.
 	void _relocate(T* new_data, size_t new_cap) {
@@ -77,8 +77,8 @@ private:
 		_buf->capacity = new_cap;
 	}
 
-	void ensure_capacity(size_t min_cap) {
-		ensure_unique();
+	void _ensure_capacity(size_t min_cap) {
+		_ensure_unique();
 		if (_buf->capacity < min_cap) {
 			size_t new_cap = _get_next_capacity(min_cap);
 			_relocate(cow_vector_allocate<T>(new_cap), new_cap);
@@ -88,7 +88,7 @@ private:
 	// Builds the element in the new storage before the old one is freed, so an argument may refer to an element.
 	template <typename... Args>
 	T& _emplace_back_slow(Args&&... args) {
-		ensure_unique();
+		_ensure_unique();
 		size_t n = _buf->size;
 		if (n == _buf->capacity) {
 			size_t new_cap = _get_next_capacity(n + 1);
@@ -302,7 +302,7 @@ public:
 	// Element access
 	reference at(size_type pos) {
 		fassert(pos < size(), "cow_vector::at out of range");
-		ensure_unique();
+		_ensure_unique();
 		return _buf->data[pos];
 	}
 
@@ -312,28 +312,28 @@ public:
 	}
 
 	reference operator[](size_type pos) {
-		ensure_unique();
+		_ensure_unique();
 		return _buf->data[pos];
 	}
 
 	const_reference operator[](size_type pos) const { return _buf->data[pos]; }
 
 	reference front() {
-		ensure_unique();
+		_ensure_unique();
 		return _buf->data[0];
 	}
 
 	const_reference front() const { return _buf->data[0]; }
 
 	reference back() {
-		ensure_unique();
+		_ensure_unique();
 		return _buf->data[_buf->size - 1];
 	}
 
 	const_reference back() const { return _buf->data[_buf->size - 1]; }
 
 	T* data() {
-		ensure_unique();
+		_ensure_unique();
 		return _buf->data;
 	}
 
@@ -341,7 +341,7 @@ public:
 
 	// Iterators
 	iterator begin() {
-		ensure_unique();
+		_ensure_unique();
 		return iterator(_buf->data);
 	}
 
@@ -350,7 +350,7 @@ public:
 	const_iterator cbegin() const noexcept { return const_iterator(_buf ? _buf->data : nullptr); }
 
 	iterator end() {
-		ensure_unique();
+		_ensure_unique();
 		return iterator(_buf->data + _buf->size);
 	}
 
@@ -367,13 +367,13 @@ public:
 
 	void reserve(size_type new_cap) {
 		if (new_cap > capacity()) {
-			ensure_capacity(new_cap);
+			_ensure_capacity(new_cap);
 		}
 	}
 
 	void shrink_to_fit() {
 		if (_buf && _buf->capacity > _buf->size) {
-			ensure_unique();
+			_ensure_unique();
 			if (_buf->size == 0) {
 				if (_buf->data) {
 					cow_vector_free(_buf->data);
@@ -425,7 +425,7 @@ public:
 
 	void pop_back() {
 		if (_buf && _buf->size > 0) {
-			ensure_unique();
+			_ensure_unique();
 			--_buf->size;
 			_buf->data[_buf->size].~T();
 		}
@@ -439,7 +439,7 @@ public:
 		}
 		if (count > size()) {
 			// New elements are built before the old storage is freed, since `value` may live in it.
-			ensure_unique();
+			_ensure_unique();
 			T* target = _buf->data;
 			size_t new_cap = _buf->capacity;
 			if (count > new_cap) {
@@ -454,7 +454,7 @@ public:
 			}
 		}
 		else if (count < size()) {
-			ensure_unique();
+			_ensure_unique();
 			for (size_t i = count; i < _buf->size; ++i) {
 				_buf->data[i].~T();
 			}
