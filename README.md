@@ -7,9 +7,7 @@ An ECS-based game engine written in modern C++23, built entirely from C++20 name
 ## Highlights
 
 - **ECS at the core.** The engine uses an ECS built on top of [flecs](https://github.com/SanderMertens/flecs) and exposed through the engine's reflection system.
-- **Fully modular engine** Every layer is a module that can be opt-outed.
-
-xmake downloads and builds all of these for you.
+- **Fully modular engine.** Every layer is a module that can be opt-outed.
 
 ## Architecture
 
