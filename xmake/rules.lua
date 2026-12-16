@@ -59,12 +59,20 @@ rule("feather.deploy_shaders")
     end)
 rule_end()
 
--- Copies flecs/sdl3's shared libraries (if built shared) next to the executable --
+-- Copies flecs/sdl3/flight's shared libraries (if built shared) next to the executable --
 -- add_packages() only wires the import lib, not the runtime file itself.
 rule("feather.deploy_shared_deps")
     after_build(function(target)
-        for _, pkgname in ipairs({"flecs", "sdl3"}) do
-            local pkg = target:pkg(pkgname)
+        -- target:pkg() only sees the target's own packages; flight comes publicly from core.
+        local function find_pkg(name)
+            local pkg = target:pkg(name)
+            for _, dep in ipairs(target:orderdeps()) do
+                pkg = pkg or dep:pkg(name)
+            end
+            return pkg
+        end
+        for _, pkgname in ipairs({"flecs", "sdl3", "flight"}) do
+            local pkg = find_pkg(pkgname)
             if pkg then
                 -- installdir(subpath) ignores the arg, returns the root.
                 local libdir = path.join(pkg:installdir(), target:is_plat("windows", "mingw") and "bin" or "lib")
