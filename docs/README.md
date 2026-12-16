@@ -1,12 +1,12 @@
-# FeatherEngine documentation
+# Feather documentation
 
-- [Architecture overview](architecture/overview.md): the layer chain, startup and teardown order, and the per-frame flow between the game and render threads.
-- [framework](architecture/framework.md): the base layer: `StaticString`, `String`, `CowVector`, `Delegate`, reflection descriptors, the global allocator.
-- [math](architecture/math.md): vector, quaternion, matrix and color types on RTM, plus the coordinate conventions.
-- [reflection](architecture/reflection.md): `ClassInfo`, `ClassDB`, `Variant`, `Callable`, `VariantArray` and the codegen attributes and modifiers.
-- [core](architecture/core.md): the settings registry, `LaunchSettings`, `ProjectSettings`, `FileSystem`, `JobScheduler`, the engine and window.
-- [resources](architecture/resources.md): `ResourceLoader`, format loaders and the project extension ABI.
-- [rendering](architecture/rendering.md): `Renderer`, `NullRenderer`, `RenderingServer` and the double-buffered `RenderScene`.
-- [world](architecture/world.md): the reflected flecs `World`, component registration, `EntityHandle`, `WorldSim` and `EcsModule`s.
-- [Build system](build.md): xmake options, `link_mode`, the `feather.module` rule, codegen, the global allocator, cross-compiling and CI.
-- [Testing](testing.md): running the suite, the runner and `test_types` layout, death tests, writing a new test.
+The [README](../README.md) covers what Feather is, how to build it and what works today. These pages explain how the engine is put together.
+
+- [Architecture overview](architecture/overview.md): how the modules fit together, startup and shutdown, and a frame.
+- [Reflection](architecture/reflection.md): how classes describe themselves and how to declare one.
+- [Core](architecture/core.md): settings, the project and its files, background jobs.
+- [Resources](architecture/resources.md): loading assets and extending the engine from a project.
+- [Rendering](architecture/rendering.md): how a frame reaches the GPU.
+- [World](architecture/world.md): the entity world and the systems that run on it.
+- [Framework](architecture/framework.md) and [Math](architecture/math.md): the foundations.
+- [Building](build.md) and [Testing](testing.md): how the build is organized and how to run the tests.

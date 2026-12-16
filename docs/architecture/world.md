@@ -1,46 +1,40 @@
-# world
+# World
 
-`feather.world` exposes flecs through reflection. It re-exports `feather.rendering`. flecs is not hidden: typed flecs code works in the engine, while reflection lets scripts and other binaries reach the same data by name.
+The world module is the engine's ECS. It builds on [flecs](https://github.com/SanderMertens/flecs) and layers reflection over it: the engine's types become components, entities can be handled by scripts and other binaries by name, and project extensions add their own components and systems without the engine knowing them in advance.
 
 ## World
 
-`World` inherits `Reflected` first (codegen takes the first base as the reflected parent) and `flecs::world`. A copy, or a `World` built from any `flecs::world` handle, views the same refcounted world. It adds reflection-driven registration:
+`World` is the engine's view of an ECS world. Its job is to register reflected value types as flecs components. A value type qualifies when it is creatable, not abstract and not a singleton, and is not marked `no_component`. The component carries the type's size, alignment and lifecycle from its `ClassInfo`. An empty type becomes a tag.
 
-- `register_component(const ClassInfo&)` / `register_component(StaticString)` turn a reflected **value type** into a flecs component. The entity is created at `feather.<module>.<class>` (the module is the `FMODULE_NAME` of the declaring module), with the C++ type's flecs symbol, so typed use (`entity.get<Light>()`) in any binary resolves to the same component, before or after registration. Size, alignment and lifecycle hooks come from `ClassInfo`; an empty type becomes a tag. The component entity gets a `ReflectedComponent { const ClassInfo* info }` so the world can find the `ClassInfo` again.
-- A type qualifies when it is a value type, creatable, not abstract, not a singleton and not marked `no_component`. `register_reflected_components()` registers every qualifying class already in `ClassDB`.
-- `register_builtin_component<T>()` registers a type `Variant` stores natively (`Transform`, `Vector3`, ...) under its `FType` name and links it to its built-in `ClassInfo`.
-- `import<T>()` wraps flecs' import and moves a reflected module's entity to `feather.<module>.<class>`.
-- `create_entity`, `get_entity` and `get_component(class_name)` are reflected methods returning `EntityHandle`.
+The component's flecs name comes from the C++ type, so typed code in any binary, for example `entity.get<Light>()`, finds the same component the reflected path registered, before or after registration.
 
-Because the name a type has in flecs comes from the compiler's spelling, `ClassInfo::cpp_name` is computed the same way; `WorldSim::init` asserts that the two agree for `Scene`.
-
-The `Entity` alias (`using Entity = flecs::entity;`, in `ecs_defs.cppm`) and `EcsTimer` are the names engine code uses instead of the raw flecs types.
+Engine code uses the `Entity` alias and `EcsTimer` instead of the raw flecs types.
 
 ## EntityHandle
 
-`EntityHandle` is a reflected `FSTRUCT(no_component)`: a plain `(ecs_world_t*, id)` pair, valid only while its world is. It converts to and from `Entity`. Reflected methods: `is_valid`, `destroy`, `get_name`/`set_name`, `get_parent`/`set_parent`, `get_children`, `add`/`remove`/`has` (by component entity) and `get_component`/`set_component`, which copy data in and out as a `Variant`, so a Variant never points into ECS storage.
+`EntityHandle` is the reflected way to reach an entity: create, destroy, name, parent, children, add and remove components, and read or write a component as a `Variant`. Data is copied in and out, so a `Variant` never points into ECS storage. A handle is valid only as long as its world.
 
 ## WorldSim
 
-`WorldSim` is a singleton `Simulation` (`init`, `fixed_update`, `update`) that owns the `World` (`get_world()` is a reflected method), the active scene and the `fixed_tick` timer (period `Engine::simulation_time`) systems can use through `execute_fixed`. Scenes are entities with a `Scene` component; `create_scene`, `set_active_scene` and `add_to_scene` manage them, and `scene_query<...>()` builds a query scoped to the active scene (`ActiveScene` tag). `update` calls flecs `progress()`.
+`WorldSim` owns the world and drives it. It runs the fixed-rate and per-frame updates, and manages scenes. A scene is an entity, and a query can be limited to the active one, which is how only the active scene is rendered.
 
-### `WorldSim::init` order
+### Initialization order
 
-1. Check that `ClassInfo` and flecs agree on the name of `Scene`.
-2. `register_reflected_components()`: every value type in `ClassDB` becomes a component, before any module imports and uses them by type.
-3. Subscribe to `ClassDB::on_class_registered` so later value types (from project DLLs) are registered as they appear.
-4. Create the first scene and make it active.
-5. Subscribe to `ClassDB::on_subclass_registered("EcsModule")`, calling each new class's static `_import_module`.
-6. Import every `EcsModule` subclass already registered, by looking up `_import_module` in `ClassDB` and calling it.
+`WorldSim::init` runs after the project's extensions are loaded and does these steps in order:
 
-Step 5 must follow step 4 and `init()` must follow `index_project()`: the subscription fires immediately on every registration, so subscribing from the constructor would let a DLL's module import into a world that does not exist yet. Running after `index_project()` is also what lets step 6 pick up modules from project DLLs.
+1. Register every value type in `ClassDB` as a component, so modules can use them by type as soon as they import.
+2. Subscribe to `ClassDB` so value types registered later are registered too.
+3. Create the first scene and make it active.
+4. Subscribe to new `EcsModule` classes, then import the ones already registered.
+
+The subscription in step 4 fires immediately on every registration. It must come after step 3, otherwise a module from a project library would import into a world that has no scene yet.
 
 ## EcsModule
 
-An `EcsModule` is a reflected class that installs components and systems into a world. Declaring `FCLASS(EcsModule)` makes codegen add the static `_import_module(WorldSim*)`, which calls `sim->get_world()->import<T>()`; the module's constructor taking a `World` does the work. Engine modules:
+An `EcsModule` is a reflected class that installs components and systems into a world. Declaring `FCLASS(EcsModule)` makes the generator add the import hook, and the module's constructor does the work. The engine ships three:
 
-- `CoreWorldModule`: defines no systems; `Scene`, `ActiveScene` and `InScene` are value types and are registered as components by `WorldSim`.
-- `MathWorldModule`: registers `Transform`, `Vector3`, `Matrix` and `Color` as builtin components. Modules whose systems use them import it first.
-- `RenderingWorldModule`: defines `MeshInstance` and `MaterialInstance` components and four systems that feed `RenderingServer`: `Begin Render Scene`, `Fill Render Scene` and `Fill lights` in the PreStore phase (`.with<ActiveScene>().up()`, so only the active scene's entities are submitted) and `Commit Render Scene` in OnStore.
+- the core module, for scenes;
+- the math module, which registers the built-in math types as components;
+- the rendering module, whose systems fill the `RenderScene` and commit it each frame.
 
-A project extension adds its own `EcsModule` and components by registering them in `ClassDB`; the delegates above wire them up.
+A project extension registers its own `EcsModule` in `ClassDB` and the world imports it.

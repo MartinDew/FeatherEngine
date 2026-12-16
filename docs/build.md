@@ -1,93 +1,69 @@
 # Build system
 
-FeatherEngine builds with xmake (2.9.0 or newer), C++23 with named modules and `import std;` (`build.c++.modules.std`). Reflection codegen needs `python3` (standard library only).
-
-```sh
-xmake f -m debug                  # modes: debug, releasedbg, release
-xmake build                       # builds the default target, feather
-xmake f -m debug --toolchain=gcc  # or clang, clang-cl
-```
-
-`debug` is `-O0` with symbols and `BETA`; `releasedbg` is `-O2` with symbols and `BETA`; `release` is `-O3` with `NDEBUG` and `PRODUCTION`, and sets `set_symbols("none")` globally so that `-rdynamic` keeps working for loaded project DLLs.
+Feather builds with xmake, C++23 named modules and `import std;`. The [README](../README.md#getting-started) covers the commands and the options; this page explains how the build is organized and why.
 
 ## Options
 
-Defined in `xmake/options.lua` unless noted.
+The [README](../README.md#build-options) lists the common options. The rest:
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `link_mode` | `static` | `static` or `shared`; sets the defaults of `static_modules` and `static_deps`. |
-| `static_modules` | follows `link_mode` | Link the feather modules into the executable; off builds each as a shared library. |
-| `static_deps` | follows `link_mode` | Build third-party dependencies static. Always off without `static_modules`. |
-| `production` | off | Implies LTO and static C++ runtime. |
-| `use_lto`, `static_cpp` | off, on (not macOS) | LTO; static C++ runtime (`MT`/`MTd` on MSVC). |
-| `editor_build` | on | Defines `EDITOR_BUILD=1` or `0` globally. |
-| `double_precision` | off | Defines `FEATHER_DOUBLE_PRECISION` (see [math.md](architecture/math.md)). |
-| `enable_sanitizers` | off | ASan and UBSan (debug, LLVM). |
-| `enable_exceptions` | off | C++ exceptions; off builds with `-fno-exceptions` (`/EHs-c-` and `_HAS_EXCEPTIONS=0` on MSVC). |
-| `tests` | off | Includes `tests/` and requests `gtest`. |
-| `enable_<module>` | on | One per module, category `feather_modules`; `add_deps` chains them (`enable_world` pulls in everything below it). `enable_vex_renderer` defaults off on macOS. |
-| `vex_backend` | `auto` | `auto` (dx12 on Windows, vulkan elsewhere), `dx12` or `vulkan`. |
-| `xwin_dir` | `~/xwin` | Sysroot for the xwin toolchain. |
+| Option | Meaning |
+| --- | --- |
+| `static_modules`, `static_deps` | Follow `link_mode`. `static_modules` off builds each module as a shared library, and `static_deps` is always off without it. |
+| `use_lto`, `static_cpp` | LTO and the static C++ runtime. `production` turns both on. |
+| `tests` | Includes `tests/` and requests `gtest`. |
+| `enable_<module>` | One per module. `enable_vex_renderer` defaults off on macOS. |
+| `xwin_dir` | The xwin sysroot, `~/xwin` by default. |
 
-Global defines (`EDITOR_BUILD`, `BETA`/`PRODUCTION`, `FEATHER_DOUBLE_PRECISION`) are identical for every target, because module BMIs are shared across targets and a mismatch is an ODR bug.
+## Toolchains
 
-## Targets and the `feather.module` rule
+Feather needs a compiler with `import std;` support. GCC before 16 and clang-cl 20 and 21 are known not to work, and MSVC fails because it lacks `#embed`. CI builds with GCC 16 on Linux and clang-cl 22 on Windows.
 
-Each directory (`framework`, `math`, `reflection`, `core`, `resources`, `rendering`, `world`, and `modules/*`) declares an `enable_<name>` option and a target `<name>` using the `feather.module` rule (`xmake/rules.lua`, logic in `xmake/modules/feather_module.lua`). The rule:
+## Modes
 
-- globs `**.cppm` and `**.cpp`, excluding generated files, and adds the generated `register_<name>_types.gen.{cppm,cpp}` explicitly;
-- sets the target kind from `static_modules` (static library or shared library in `build/bin`);
-- defines `FEATHER_<NAME>_API` (empty when static; `dllexport` on Windows or default visibility elsewhere when shared) and `FMODULE_NAME="<name>"`;
-- drops the `std` module objects from static archives, since the executable keeps its own;
-- applies the shared compile flags from `feather_flags`, identical on every target so BMIs are reused.
+`debug` is `-O0` with symbols. `releasedbg` is `-O2` with symbols. `release` is `-O3` with `NDEBUG` and `PRODUCTION`, and removes symbols globally so `-rdynamic` keeps working for loaded project libraries.
 
-The `feather` executable (`main/xmake.lua`) uses the `feather.binary` rule, which also applies `feather.link_modules`: it defines `FEATHER_<NAME>_ENABLED` for each enabled module (`main/modules.cpp` keys `register_vex_renderer()` off `FEATHER_VEX_RENDERER_ENABLED`) and links static module archives with whole-archive linking (`/WHOLEARCHIVE`, `-force_load`, `--whole-archive`, or a `linkgroups` whole group), so nothing is dropped. On Linux the executable links with `-rdynamic` and sets rpaths (`$ORIGIN`, `$ORIGIN/lib`, `$ORIGIN/runtime`) so dlopen'd project libraries resolve engine symbols. Static builds export symbols this way; shared builds export them through the module libraries.
+`EDITOR_BUILD`, `BETA`/`PRODUCTION` and `FEATHER_DOUBLE_PRECISION` are defined identically for every target. Module BMIs are shared between targets, so a mismatch would be an ODR bug.
 
-## link_mode and process-global dependencies
+## Modules
 
-- **Static modules** (the default): every module is a static archive linked into `feather`. Project DLLs resolve engine symbols against the executable.
-- **Shared modules** (`--link_mode=shared`): each module is a shared library, third-party dependencies are shared too, and every binary gets its own copy of `alloc_overrides.cpp` (see below).
+Each directory declares an `enable_<name>` option and a target using the `feather.module` rule (`xmake/rules.lua`). The options chain through `add_deps`, so `enable_world` pulls in everything below it. The rule:
 
-flecs and SDL3 hold process-global state (flecs' `ecs_os_api`, SDL's video and event state). In a static build they therefore link into the executable only: `core` and `world` add the packages with `links = {}`, so the module archives carry the headers but not the link line, and the `feather.binary` rule adds `flecs`, `assimp` and `sdl3` to the executable. On Windows and mingw (no `-rdynamic`) and in shared builds the packages link normally. `thirdparty/xmake.lua` makes flecs, assimp and SDL3 shared whenever `static_deps` is off, because a static copy per binary would duplicate that state. `feather.deploy_shared_deps` copies the runtime files of every shared package, including those of packages a dependency adds publicly, next to the executable; shaders are copied by `feather.deploy_shaders`.
+- globs the sources, minus generated files, and adds the generated registration files;
+- builds a static library, or a shared one when `static_modules` is off;
+- defines `FEATHER_<NAME>_API` (empty when static, export attributes when shared) and `FMODULE_NAME`;
+- applies the same compile flags as every other target so BMIs are reused.
+
+The `feather` executable uses the `feather.binary` rule. It defines `FEATHER_<NAME>_ENABLED` for each enabled module, which `main/modules.cpp` uses to register the optional ones, and links static module archives whole-archive so no registration is dropped. On Linux it links with `-rdynamic` and sets rpaths so project libraries find the engine's symbols.
+
+## Static and shared modules
+
+With `link_mode=static` (the default) every module is an archive linked into `feather`, and project libraries resolve engine symbols against the executable. With `link_mode=shared` each module and each third-party dependency is a shared library.
+
+flecs and SDL3 keep process-global state, so a static build links them into the executable only. `core` and `world` add the packages without a link line, and the `feather.binary` rule adds them to the executable. A static copy per binary would duplicate that state, so `thirdparty/xmake.lua` builds them shared whenever `static_deps` is off. `feather.deploy_shared_deps` copies the runtime files of every shared package, including those a dependency adds publicly, next to the executable.
 
 ## Reflection codegen
 
-`feather.module`'s `on_config` runs `tools/codegen/generate_reflection.py` through `feather_codegen.run` and `depend.on_changed`, so it reruns only when a scanned source, any `tools/codegen/**.py` file, the arguments, or the file set changes (or an output is missing). For each module it writes next to the sources:
+`feather.module` runs `tools/codegen/generate_reflection.py` during configure. It reruns only when a scanned source, a codegen script, its arguments or the file set changes. Per module it writes, next to the sources:
 
-- `<header>.gen.h` for every header with `FCLASS`/`FSTRUCT`/`FENUM`: the `GEN_BODY` macro the `F*` macros expand into (they expand to nothing under `FEATHER_REFLECTION_PARSER`, which the generator defines while parsing);
-- `register_<module>_types.gen.cppm`: the `:register_<module>_types` partition each module interface re-exports, holding the `FType`/`FEnum` specializations;
-- `register_<module>_types.gen.cpp`: the `register_<module>_types()` function.
+- `<header>.gen.h` for each header with reflected declarations;
+- `register_<module>_types.gen.cppm` and `.cpp`, holding the descriptors and the registration function.
 
-Generated files are not committed. Module-level target values control cross-module binding: `feather.external_bind` (framework and math, below reflection: types are described but registered elsewhere) and `feather.bind_dirs` (reflection lists `framework` and `math` and registers their enums). `generate_embedded_resources.py` embeds `raw_resources/` (the Slang shaders) for `vex_renderer` as `*.gen.h` byte arrays. Attributes and modifiers are described in [reflection.md](architecture/reflection.md).
+Generated files are not committed. Two target values control binding across layers: `feather.external_bind` marks a module, such as framework or math, whose types are described but registered by a layer above it, and `feather.bind_dirs` lists the directories a layer registers on their behalf. See [Reflection](architecture/reflection.md) for the annotations.
 
 ## Global allocator
 
-`framework/alloc_overrides.cpp` replaces global `new`/`delete`, routing them to `feather_alloc`/`feather_free` in the framework module ([framework.md](architecture/framework.md)). It must be compiled once into every binary that allocates: in static builds `framework` carries it and it ends up in `feather` whole-archive; in shared builds `feather_module.load` adds it to every module and `feather.binary` adds it to each executable. On Windows this keeps one heap across the executable and project DLLs.
+`framework/alloc_overrides.cpp` routes global `new` and `delete` to one heap ([Framework](architecture/framework.md#global-allocator)). It must be compiled into every binary exactly once: static builds get it from `framework`, shared builds add it to each module and executable.
 
 ## Third-party packages
 
-`thirdparty/xmake.lua` requests flecs 4.2.0, assimp 6.0.5, rtm v2.3.1 and `libsdl3` 3.4.x with `system = false`, plus `vex` (and `directx12-agility`, `vulkan-headers`, `vulkan-loader` as the backend needs them) when `enable_vex_renderer` is on and `gtest` when `tests` is on. Local recipes in `thirdparty/packages` provide `flecs` (patched), `rtm` and `taywee_args` (with `.cppm` wrappers for `import rtm;` and `import args;`), `flight`, `vex` and a mingw `vulkan-loader` import library (assimp comes from the xmake-repo recipe). Debug mode requests debug packages.
+`thirdparty/xmake.lua` requests the dependencies listed in the README, plus `gtest` when tests are on. Local recipes in `thirdparty/packages` cover the ones xmake-repo does not provide or needs patched, and provide `import` wrappers for RTM and taywee/args.
 
-## Cross-compiling for Windows (xwin)
+## Cross-compiling for Windows
 
-`xmake/toolchains/xwin.lua` defines a toolchain that cross-compiles for Windows from Linux or macOS with `clang-cl` and `lld-link` over an xwin sysroot (`<xwin_dir>/sysroot`). Install the sysroot with `python tools/cross/install_xwin.py --root ~/xwin`, then:
+`xmake/toolchains/xwin.lua` cross-compiles with `clang-cl` and `lld-link` over an xwin sysroot, installed by `tools/cross/install_xwin.py`. It also loads the msvc toolchain, because xmake finds the MS STL `std.ixx` through it.
 
-```sh
-xmake f -p windows -a x64 --toolchain=xwin -m releasedbg
-```
+## CI
 
-The toolchain also loads the msvc toolchain, because xmake finds the MS STL `std.ixx` through it; the `xwin.std_modules` rule (a dependency of `feather.base`) attaches both to every target. LLVM comes from `llvm-config` or `--bin=<dir>`.
+`.github/workflows/ci.yml` checks formatting, then builds `debug`, `releasedbg` and `release` on Linux (GCC in a container) and Windows (clang-cl), plus one shared-module debug build on Windows. Tests run after the binaries are uploaded, so the published artifact never contains them. The Windows jobs skip the Vulkan SDK setup, since Windows builds the DX12 backend.
 
-## Continuous integration
-
-`.github/workflows/ci.yml` runs on pushes and pull requests to `master`:
-
-- **format**: `tools/format/validate_format.py` with a pinned `clang-format`.
-- **build**, for each of `debug`, `releasedbg`, `release`:
-  - Linux: Ubuntu 24.04 in a `gcc:16.2` container (`--toolchain=gcc`), with the system packages SDL3 needs.
-  - Windows: `clang-cl` from LLVM 22.1.8 with MSVC 17.14 (`--toolchain=clang-cl`).
-  - Windows shared: one extra `debug` job with `--toolchain=clang-cl --link_mode=shared`.
-  - The Windows jobs skip the Vulkan SDK setup: Windows builds the DX12 backend.
-
-Each job runs `xmake f -m <mode> <toolchain>` then `xmake build -y`. Build the module changes with the GCC toolchain before pushing as well as clang, since module support differs between compilers.
+Build with GCC before pushing as well as clang: module support differs between compilers, and GCC rejects some code clang accepts.

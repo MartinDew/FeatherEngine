@@ -30,6 +30,8 @@ framework → math → reflection → core → resources → rendering → world
 | `main` | The `feather` executable and main loop |
 | `modules/*` | Optional modules, currently `vex_renderer` |
 
+How the layers work is described in the [documentation](docs/README.md).
+
 ## Prerequisites
 
 | Requirement | Notes |
