@@ -31,6 +31,7 @@ public:
 	const T& at(size_t i) const;
 	T& at(size_t i);
 
+	// lowerBound is the first element and upperBound one past the last slot; decrementing stops at lowerBound.
 	class Iterator {
 		using VecIt = std::optional<T>*;
 		VecIt it, lowerBound, upperBound, first;
@@ -290,16 +291,15 @@ typename StaticIndexedArray<T>::ConstIterator StaticIndexedArray<T>::ConstIterat
 template <class T>
 typename StaticIndexedArray<T>::Iterator StaticIndexedArray<T>::begin() {
 	const size_t current = _get_first_element_index();
-	return Iterator { _elements.data() + current,
-					  _elements.data() + current - 1,
-					  _elements.data() + _elements.size(),
-					  _elements.data() };
+	return Iterator {
+		_elements.data() + current, _elements.data() + current, _elements.data() + _elements.size(), _elements.data()
+	};
 }
 
 template <class T>
 typename StaticIndexedArray<T>::Iterator StaticIndexedArray<T>::end() {
 	return Iterator { _elements.data() + _elements.size(),
-					  _elements.data() + _get_first_element_index() - 1,
+					  _elements.data() + _get_first_element_index(),
 					  _elements.data() + _elements.size(),
 					  _elements.data() };
 }
@@ -307,16 +307,15 @@ typename StaticIndexedArray<T>::Iterator StaticIndexedArray<T>::end() {
 template <class T>
 typename StaticIndexedArray<T>::ConstIterator StaticIndexedArray<T>::begin() const {
 	const size_t current = _get_first_element_index();
-	return ConstIterator { _elements.data() + current,
-						   _elements.data() + current - 1,
-						   _elements.data() + _elements.size(),
-						   _elements.data() };
+	return ConstIterator {
+		_elements.data() + current, _elements.data() + current, _elements.data() + _elements.size(), _elements.data()
+	};
 }
 
 template <class T>
 typename StaticIndexedArray<T>::ConstIterator StaticIndexedArray<T>::end() const {
 	return ConstIterator { _elements.data() + _elements.size(),
-						   _elements.data() + _get_first_element_index() - 1,
+						   _elements.data() + _get_first_element_index(),
 						   _elements.data() + _elements.size(),
 						   _elements.data() };
 }
