@@ -64,7 +64,9 @@ private:
 		}
 	}
 
-	[[nodiscard]] size_t _get_next_capacity(size_t min_cap) const { return std::max({ min_cap, _buf->capacity * 2, size_t(1) }); }
+	[[nodiscard]] size_t _get_next_capacity(size_t min_cap) const {
+		return std::max({ min_cap, _buf->capacity * 2, size_t(1) });
+	}
 
 	// Moves the elements into new_data, then frees the old storage.
 	void _relocate(T* new_data, size_t new_cap) {
