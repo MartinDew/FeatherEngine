@@ -11,9 +11,11 @@ class Variant;
 
 class FEATHER_REFLECTION_API VariantArray {
 	class Buffer;
+	// Null means empty, so default construction and moves never allocate. Reads go through _get_buffer().
 	std::unique_ptr<Buffer> _buffer;
 
 	void ensure_unique();
+	const Buffer& _get_buffer() const noexcept;
 
 public:
 	using size_type = size_t;

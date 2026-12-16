@@ -21,13 +21,21 @@ public:
 };
 
 void VariantArray::ensure_unique() {
-	if (_buffer->use_count() > 1) {
+	if (!_buffer) {
+		_buffer = std::make_unique<Buffer>();
+	}
+	else if (_buffer->use_count() > 1) {
 		_buffer = std::make_unique<Buffer>(*_buffer);
 	}
 }
 
+const VariantArray::Buffer& VariantArray::_get_buffer() const noexcept {
+	static const Buffer empty_buffer;
+	return _buffer ? *_buffer : empty_buffer;
+}
+
 // Constructors
-VariantArray::VariantArray() : _buffer(std::make_unique<Buffer>()) {}
+VariantArray::VariantArray() = default;
 
 VariantArray::VariantArray(size_type count) : _buffer(std::make_unique<Buffer>(count)) {}
 
@@ -40,25 +48,19 @@ template VariantArray::VariantArray(Variant*, Variant*);
 template VariantArray::VariantArray(const Variant*, const Variant*);
 
 // Copy and move
-VariantArray::VariantArray(const VariantArray& other) : _buffer(std::make_unique<Buffer>(*other._buffer)) {}
+VariantArray::VariantArray(const VariantArray& other)
+		: _buffer(other._buffer ? std::make_unique<Buffer>(*other._buffer) : nullptr) {}
 
-// Moves leave the source with an empty buffer so every member stays callable on it.
-VariantArray::VariantArray(VariantArray&& other) noexcept
-		: _buffer(std::exchange(other._buffer, std::make_unique<Buffer>())) {}
+VariantArray::VariantArray(VariantArray&& other) noexcept = default;
 
 VariantArray& VariantArray::operator=(const VariantArray& other) {
 	if (this != &other) {
-		_buffer = std::make_unique<Buffer>(*other._buffer);
+		_buffer = other._buffer ? std::make_unique<Buffer>(*other._buffer) : nullptr;
 	}
 	return *this;
 }
 
-VariantArray& VariantArray::operator=(VariantArray&& other) noexcept {
-	if (this != &other) {
-		_buffer = std::exchange(other._buffer, std::make_unique<Buffer>());
-	}
-	return *this;
-}
+VariantArray& VariantArray::operator=(VariantArray&& other) noexcept = default;
 
 VariantArray& VariantArray::operator=(std::initializer_list<Variant> ilist) {
 	_buffer = std::make_unique<Buffer>(ilist);
@@ -74,7 +76,7 @@ Variant& VariantArray::at(size_type pos) {
 }
 
 const Variant& VariantArray::at(size_type pos) const {
-	return _buffer->data.at(pos);
+	return _get_buffer().data.at(pos);
 }
 
 Variant& VariantArray::operator[](size_type pos) {
@@ -83,7 +85,7 @@ Variant& VariantArray::operator[](size_type pos) {
 }
 
 const Variant& VariantArray::operator[](size_type pos) const {
-	return _buffer->data[pos];
+	return _get_buffer().data[pos];
 }
 
 Variant& VariantArray::front() {
@@ -92,7 +94,7 @@ Variant& VariantArray::front() {
 }
 
 const Variant& VariantArray::front() const {
-	return _buffer->data.front();
+	return _get_buffer().data.front();
 }
 
 Variant& VariantArray::back() {
@@ -101,7 +103,7 @@ Variant& VariantArray::back() {
 }
 
 const Variant& VariantArray::back() const {
-	return _buffer->data.back();
+	return _get_buffer().data.back();
 }
 
 // Iterators
@@ -111,11 +113,11 @@ VariantArray::iterator VariantArray::begin() {
 }
 
 VariantArray::const_iterator VariantArray::begin() const noexcept {
-	return const_iterator(&(*_buffer->data.begin()));
+	return const_iterator(&(*_get_buffer().data.begin()));
 }
 
 VariantArray::const_iterator VariantArray::cbegin() const noexcept {
-	return const_iterator(&(*_buffer->data.cbegin()));
+	return const_iterator(&(*_get_buffer().data.cbegin()));
 }
 
 VariantArray::iterator VariantArray::end() {
@@ -124,24 +126,24 @@ VariantArray::iterator VariantArray::end() {
 }
 
 VariantArray::const_iterator VariantArray::end() const noexcept {
-	return const_iterator(&(*_buffer->data.begin()) + _buffer->data.size());
+	return const_iterator(&(*_get_buffer().data.begin()) + _get_buffer().data.size());
 }
 
 VariantArray::const_iterator VariantArray::cend() const noexcept {
-	return const_iterator(&(*_buffer->data.cbegin()) + _buffer->data.size());
+	return const_iterator(&(*_get_buffer().data.cbegin()) + _get_buffer().data.size());
 }
 
 // Capacity
 bool VariantArray::empty() const noexcept {
-	return _buffer->data.empty();
+	return _get_buffer().data.empty();
 }
 
 VariantArray::size_type VariantArray::size() const noexcept {
-	return _buffer->data.size();
+	return _get_buffer().data.size();
 }
 
 VariantArray::size_type VariantArray::capacity() const noexcept {
-	return _buffer->data.capacity();
+	return _get_buffer().data.capacity();
 }
 
 void VariantArray::reserve(size_type new_cap) {
@@ -150,12 +152,16 @@ void VariantArray::reserve(size_type new_cap) {
 }
 
 void VariantArray::shrink_to_fit() {
+	if (!_buffer)
+		return;
 	ensure_unique();
 	_buffer->data.shrink_to_fit();
 }
 
 // Modifiers
 void VariantArray::clear() noexcept {
+	if (!_buffer)
+		return;
 	ensure_unique();
 	_buffer->data.clear();
 }
@@ -182,6 +188,8 @@ template FEATHER_REFLECTION_API Variant& VariantArray::emplace_back(Variant&&);
 template FEATHER_REFLECTION_API Variant& VariantArray::emplace_back(const Variant&);
 
 void VariantArray::pop_back() {
+	if (!_buffer)
+		return;
 	ensure_unique();
 	_buffer->data.pop_back();
 }
@@ -198,18 +206,18 @@ void VariantArray::resize(size_type count, const Variant& value) {
 
 // COW-specific
 bool VariantArray::is_shared() const noexcept {
-	return _buffer->data.use_count() > 1;
+	return _get_buffer().data.use_count() > 1;
 }
 
 size_t VariantArray::use_count() const noexcept {
-	return _buffer->use_count();
+	return _get_buffer().use_count();
 }
 
 // Comparison
 bool VariantArray::operator==(const VariantArray& other) const {
 	if (_buffer == other._buffer)
 		return true;
-	return _buffer->data == other._buffer->data;
+	return _get_buffer().data == other._get_buffer().data;
 }
 
 bool VariantArray::operator!=(const VariantArray& other) const {
