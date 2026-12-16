@@ -4,7 +4,7 @@ import std;
 
 export namespace feather {
 
-class Reflected;
+class FEATHER_REFLECTION_API Reflected;
 
 // T carries its own reflection (FCLASS/FSTRUCT), not just a reflected base's: Type is redeclared by every reflected
 // class, so a plain subclass of one doesn't match.

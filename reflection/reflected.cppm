@@ -8,7 +8,7 @@ import feather.framework;
 
 export namespace feather {
 
-struct ClassInfo;
+struct FEATHER_REFLECTION_API ClassInfo;
 
 // base class for reflected objects
 class FEATHER_REFLECTION_API Reflected {

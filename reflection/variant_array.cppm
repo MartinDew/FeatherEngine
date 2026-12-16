@@ -7,7 +7,7 @@ import feather.framework;
 
 export namespace feather {
 
-class Variant;
+class FEATHER_REFLECTION_API Variant;
 
 class FEATHER_REFLECTION_API VariantArray {
 	// Copies share the elements until one of them is modified, so copying is a reference count bump.
