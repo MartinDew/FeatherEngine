@@ -72,7 +72,7 @@ vex::PlatformWindowHandle VexRenderer::_create_vex_window(Window& window) {
 }
 
 static Path _engine_shader_path() {
-	return FileSystem::get()->localize_path("engine://shaders");
+	return FileSystem::get()->to_disk_path("engine://shaders");
 }
 
 VexRenderer::VexRenderer()

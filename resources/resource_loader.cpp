@@ -38,8 +38,8 @@ static String strip_extension(const Path& path) {
 
 std::shared_ptr<Resource> ResourceLoader::load(const Path& path) {
 	auto extension = strip_extension(path);
-	auto localized = FileSystem::get()->localize_path(path);
-	const String key = FileSystem::get()->globalize_path(localized).string();
+	auto disk_path = FileSystem::get()->to_disk_path(path);
+	const String key = FileSystem::get()->to_scheme_path(disk_path).string();
 
 	auto it = get()->_path_cache.find(key);
 	if (it != get()->_path_cache.end()) {
@@ -47,7 +47,7 @@ std::shared_ptr<Resource> ResourceLoader::load(const Path& path) {
 		if (!res->is_loaded()) {
 			for (const auto& loader : get()->_format_loaders) {
 				if (loader->recognize_extension(extension)) {
-					loader->load(res, localized);
+					loader->load(res, disk_path);
 					break;
 				}
 			}
@@ -62,13 +62,13 @@ std::shared_ptr<Resource> ResourceLoader::load(const Path& path) {
 
 	for (const auto& loader : get()->_format_loaders) {
 		if (loader->recognize_extension(extension)) {
-			auto res = loader->instantiate(localized);
+			auto res = loader->instantiate(disk_path);
 			if (!res)
 				return nullptr;
 			res->_rid = generate_rid();
 			get()->_cache[res->_rid] = res;
 			get()->_path_cache[key] = res;
-			loader->load(res, localized);
+			loader->load(res, disk_path);
 			return res;
 		}
 	}
@@ -102,7 +102,7 @@ void ResourceLoader::index_project() {
 		if (!fs.is_file(path))
 			continue;
 
-		const String key = fs.globalize_path(path).string();
+		const String key = fs.to_scheme_path(path).string();
 		if (self._path_cache.contains(key))
 			continue;
 
