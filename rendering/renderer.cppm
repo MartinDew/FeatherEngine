@@ -12,6 +12,7 @@ import std;
 import feather.framework;
 import feather.reflection;
 import :render_scene;
+import :render_target;
 import feather.core;
 import feather.resources;
 
@@ -24,10 +25,12 @@ class FEATHER_RENDERING_API Renderer : public Reflected {
 protected:
 	Renderer();
 
-	virtual void _on_resize() = 0;
+	// Target commands run on the thread that renders, in the order the server queued them.
+	virtual void _create_target(RID target, const RenderTargetDesc& desc) = 0;
+	virtual void _resize_target(RID target, uint32_t width, uint32_t height) = 0;
+	virtual void _destroy_target(RID target) = 0;
+	inline virtual void _reload_shaders() {}
 	inline virtual void _compile_shader(Shader& shader) {}
-
-	Window* _window;
 
 public:
 	[[method]]

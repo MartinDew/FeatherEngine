@@ -12,6 +12,7 @@ import std;
 import feather.framework;
 import feather.core;
 import :render_scene;
+import :render_target;
 import :renderer;
 import feather.resources;
 
@@ -46,7 +47,18 @@ class FEATHER_RENDERING_API RenderingServer {
 	static std::vector<String> _get_renderer_names();
 	static String _get_default_renderer_name();
 
-	std::atomic<bool> _needs_resize { false };
+	// Main-thread view of every target; the renderer's own state is only touched by queued commands.
+	std::unordered_map<RID, RenderTargetDesc> _targets;
+	size_t _next_target_id = 1;
+	RID _main_target;
+
+	// Applied at the start of the next frame, on whichever thread renders.
+	std::vector<std::function<void(Renderer&)>> _pending_commands;
+	spinlock _commands_lock;
+
+	void _queue_command(std::function<void(Renderer&)> command);
+	void _on_main_window_resized();
+	void _adopt_renderer(std::unique_ptr<Renderer> renderer);
 	// Cached from single_thread_setting in init(); commit_scene_frame reads it every frame.
 	bool _single_thread = false;
 	// The render thread owns a hardware thread the scheduler would otherwise run a worker on.
@@ -66,14 +78,17 @@ public:
 	void stop();
 
 	void begin_scene_frame();
-	void set_camera_transform(const Transform& transform);
-	void set_camera_projection(const Projection& projection);
+	void add_view(const RenderView& view);
 	void set_environment(const RenderScene::EnvironmentSettings& env);
 	void add_entity(const RenderScene::EntityRender& entity);
 	void add_light(const Light& light);
 	void commit_scene_frame();
 
-	template <class T> void use_renderer() { _renderer = std::make_unique<T>(); }
+	// Main thread only.
+	RID get_main_target() const { return _main_target; }
+	RenderTargetDesc get_target_desc(RID target) const;
+
+	template <class T> void use_renderer() { _adopt_renderer(std::make_unique<T>()); }
 	void use_renderer(std::string_view name);
 
 	void compile_shader(const std::shared_ptr<Shader>& shader);

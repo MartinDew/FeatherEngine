@@ -12,6 +12,7 @@ import feather.framework;
 import feather.math;
 import feather.reflection;
 import feather.resources;
+import :render_target;
 
 export namespace feather {
 
@@ -38,11 +39,9 @@ public:
 	RenderScene(RenderScene&&) noexcept;
 	RenderScene& operator=(RenderScene&&) noexcept;
 
-	// Camera
-	const Transform& get_camera_transform() const noexcept;
-	void set_camera_transform(const Transform& transform);
-	const Projection& get_camera_projection() const noexcept;
-	void set_camera_projection(const Projection& projection);
+	// Views
+	void add_view(const RenderView& view);
+	const CowVector<RenderView>& get_views() const noexcept;
 
 	// Entity management
 	void add_entity(const EntityRender& entity);
@@ -76,8 +75,7 @@ public:
 	void set_environment(const EnvironmentSettings& env);
 
 private:
-	Transform _camera_transform;
-	Projection _camera_projection;
+	CowVector<RenderView> _views;
 	CowVector<EntityRender> _entities;
 	CowVector<Light> _lights;
 	EnvironmentSettings _environment;

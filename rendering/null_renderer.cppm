@@ -23,7 +23,9 @@ class FEATHER_RENDERING_API NullRenderer final : public Renderer {
 
 protected:
 	inline void _render_scene(RenderScene capture) override {}
-	inline void _on_resize() override {}
+	inline void _create_target(RID target, const RenderTargetDesc& desc) override {}
+	inline void _resize_target(RID target, uint32_t width, uint32_t height) override {}
+	inline void _destroy_target(RID target) override {}
 };
 
 } //namespace feather

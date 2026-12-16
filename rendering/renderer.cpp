@@ -4,6 +4,6 @@ module feather.rendering;
 
 namespace feather {
 
-Renderer::Renderer() : _window(&DisplayServer::get().get_main_window()) {}
+Renderer::Renderer() = default;
 
 } //namespace feather

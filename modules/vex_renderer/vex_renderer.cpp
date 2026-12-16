@@ -70,26 +70,6 @@ VexRenderer::VexRenderer()
 				  }
 		  )
 		, _use_reverse_z { true } {
-	auto& main_window = DisplayServer::get().get_main_window();
-	uint32_t width = main_window.get_size().width;
-	uint32_t height = main_window.get_size().height;
-
-	// Depth texture
-	depthTexture = graphics.CreateTexture(
-			{
-					.name = "Depth Texture",
-					.type = vex::TextureType::Texture2D,
-					.format = vex::TextureFormat::D32_FLOAT,
-					.width = width,
-					.height = height,
-					.usage = vex::TextureUsage::DepthStencil | TextureUsage::ShaderRead,
-					.clearValue =
-							vex::TextureClearValue {
-									.depth = _use_reverse_z ? 0.0f : 1.0f,
-							},
-			}
-	);
-
 	// Setup samplers
 	std::array<vex::StaticTextureSampler, 3> samplers {
 		vex::StaticTextureSampler::CreateSampler(vex::FilterMode::Linear, vex::AddressMode::Clamp),
@@ -205,10 +185,60 @@ VexRenderer::VexRenderer()
 	graphics.Submit(ctx);
 }
 
+vex::Texture VexRenderer::_create_depth_texture(uint32_t width, uint32_t height) {
+	return graphics.CreateTexture(
+			{
+					.name = "Depth Texture",
+					.type = vex::TextureType::Texture2D,
+					.format = vex::TextureFormat::D32_FLOAT,
+					.width = width,
+					.height = height,
+					.usage = vex::TextureUsage::DepthStencil | TextureUsage::ShaderRead,
+					.clearValue =
+							vex::TextureClearValue {
+									.depth = _use_reverse_z ? 0.0f : 1.0f,
+							},
+			}
+	);
+}
+
+void VexRenderer::_create_target(RID target, const RenderTargetDesc& desc) {
+	fassert(desc.kind == RenderTargetKind::WINDOW, "VexRenderer: only window targets are supported");
+	fassert(desc.depth, "VexRenderer: targets without depth are not supported");
+	// Graphics owns a single swapchain, so a second window target has nothing to present through.
+	fassert(
+			std::ranges::none_of(_targets, [](const auto& entry) { return entry.second.desc.kind == RenderTargetKind::WINDOW; }),
+			"VexRenderer: only one window target is supported"
+	);
+
+	_targets[target] = TargetData { desc, _create_depth_texture(desc.width, desc.height) };
+}
+
+void VexRenderer::_resize_target(RID target, uint32_t width, uint32_t height) {
+	const auto it = _targets.find(target);
+	fassert(it != _targets.end(), "VexRenderer: resize of an unknown render target");
+
+	TargetData& data = it->second;
+	data.desc.width = width;
+	data.desc.height = height;
+	data.depth = _create_depth_texture(width, height);
+
+	if (data.desc.kind == RenderTargetKind::WINDOW)
+		graphics.OnWindowResized(width, height);
+}
+
+void VexRenderer::_destroy_target(RID target) {
+	_targets.erase(target);
+}
+
+void VexRenderer::_reload_shaders() {
+	_shader_compiler.RecompileChangedShaders();
+	_shader_draw_desc_cache.clear();
+	_build_draw_descs();
+}
+
 void VexRenderer::_render_scene(const RenderScene capture) {
 	auto ctx = graphics.CreateCommandContext(vex::QueueType::Graphics);
-	// Upload camera uniforms
-	_upload_camera_uniforms(capture, ctx);
 
 	// Check if there are any shadow-casting lights
 	bool hasShadows = false;
@@ -219,53 +249,39 @@ void VexRenderer::_render_scene(const RenderScene capture) {
 		}
 	}
 
-	{
-		VEX_GPU_SCOPED_EVENT(ctx, "Depth Pre-Pass");
-		_render_depth_pre_pass(capture, ctx);
-	}
-
+	// Shadow maps and the light buffer don't depend on the camera, so every view shares them.
 	if (hasShadows) {
 		VEX_GPU_SCOPED_EVENT(ctx, "Shadow Pass");
 		_render_shadow_pass(capture, ctx);
 	}
+	_upload_lights_buffer(capture, ctx);
 
-	{
-		VEX_GPU_SCOPED_EVENT(ctx, "Forward Pass");
-		_render_forward_pass(capture, ctx);
+	// A target's color and depth are cleared by the first view that draws into it.
+	std::unordered_set<RID> cleared;
+	bool presents = false;
+	for (const RenderView& view : capture.get_views()) {
+		const auto it = _targets.find(view.target);
+		fassert(it != _targets.end(), "VexRenderer: view refers to an unknown render target");
+		const TargetData& target = it->second;
+		const bool clear = cleared.insert(view.target).second;
+
+		_upload_camera_uniforms(view, ctx);
+
+		{
+			VEX_GPU_SCOPED_EVENT(ctx, "Depth Pre-Pass");
+			_render_depth_pre_pass(capture, target, view, ctx, clear);
+		}
+		{
+			VEX_GPU_SCOPED_EVENT(ctx, "Forward Pass");
+			_render_forward_pass(capture, target, view, ctx, clear);
+		}
+
+		presents |= target.desc.kind == RenderTargetKind::WINDOW;
 	}
 
 	graphics.Submit(ctx);
-	graphics.Present();
-}
-
-void VexRenderer::_on_resize() {
-	_shader_compiler.RecompileChangedShaders();
-	_shader_draw_desc_cache.clear();
-	_build_draw_descs();
-
-	const auto [width, height] = _window->get_size();
-
-	if (width == 0 || height == 0) {
-		return;
-	}
-
-	// Recreate depth texture
-	depthTexture = graphics.CreateTexture(
-			{
-					.name = "Depth Texture",
-					.type = vex::TextureType::Texture2D,
-					.format = vex::TextureFormat::D32_FLOAT,
-					.width = static_cast<uint32_t>(width),
-					.height = static_cast<uint32_t>(height),
-					.usage = vex::TextureUsage::DepthStencil | TextureUsage::ShaderRead,
-					.clearValue =
-							vex::TextureClearValue {
-									.depth = _use_reverse_z ? 0.0f : 1.0f,
-							},
-			}
-	);
-
-	graphics.OnWindowResized(width, height);
+	if (presents)
+		graphics.Present();
 }
 
 void VexRenderer::_compile_engine_shaders() {
@@ -413,14 +429,18 @@ vex::DrawDesc& VexRenderer::_get_or_build_shader_draw_desc(Shader& shader) {
 	return _shader_draw_desc_cache.emplace(&shader, std::move(desc)).first->second;
 }
 
-void VexRenderer::_render_depth_pre_pass(const RenderScene& capture, vex::CommandContext& ctx) {
-	// Clear and set up depth target
-	ctx.ClearTexture(depthTexture);
-	const auto [view_width, view_height] = _window->get_size();
-	ctx.SetViewport(0, 0, view_width, view_height);
-	ctx.SetScissor(0, 0, view_width, view_height);
+void VexRenderer::_render_depth_pre_pass(
+		const RenderScene& capture,
+		const TargetData& target,
+		const RenderView& view,
+		vex::CommandContext& ctx,
+		bool clear
+) {
+	if (clear)
+		ctx.ClearTexture(target.depth);
+	_set_view_rect(target, view, ctx);
 
-	const DepthStencilBinding depthStencilBinding { .texture = depthTexture };
+	const DepthStencilBinding depthStencilBinding { .texture = target.depth };
 
 	const auto& entities = capture.get_entities();
 	for (const auto& entity : entities) {
@@ -544,16 +564,18 @@ void VexRenderer::_render_shadow_pass(const RenderScene& capture, vex::CommandCo
 	}
 }
 
-void VexRenderer::_render_forward_pass(const RenderScene& capture, vex::CommandContext& ctx) {
-	// Clear back buffer and depth
+void VexRenderer::_render_forward_pass(
+		const RenderScene& capture,
+		const TargetData& target,
+		const RenderView& view,
+		vex::CommandContext& ctx,
+		bool clear
+) {
 	auto backBuffer = graphics.GetCurrentPresentTexture();
-	ctx.ClearTexture(backBuffer);
+	if (clear)
+		ctx.ClearTexture(backBuffer);
 
-	const auto [view_width, view_height] = _window->get_size();
-	ctx.SetViewport(0, 0, view_width, view_height);
-	ctx.SetScissor(0, 0, view_width, view_height);
-
-	_upload_lights_buffer(capture, ctx);
+	_set_view_rect(target, view, ctx);
 
 	// Render entities
 	const auto& entities = capture.get_entities();
@@ -614,7 +636,7 @@ void VexRenderer::_render_forward_pass(const RenderScene& capture, vex::CommandC
 		};
 
 		std::array renderTargets = { vex::RenderTargetBinding { .texture = backBuffer } };
-		const DepthStencilBinding depthStencilBinding { .texture = depthTexture };
+		const DepthStencilBinding depthStencilBinding { .texture = target.depth };
 
 		ctx.EnqueueDataUpload(_per_entity_uniform_buffer, to_bytes(entity_uniforms));
 
@@ -648,14 +670,21 @@ void VexRenderer::_render_forward_pass(const RenderScene& capture, vex::CommandC
 	}
 }
 
-void VexRenderer::_upload_camera_uniforms(const RenderScene& capture, vex::CommandContext& ctx) const {
-	const auto& transform = capture.get_camera_transform();
-	const auto& projection =
-			_use_reverse_z ? capture.get_camera_projection().create_reverse_z() : capture.get_camera_projection();
+void VexRenderer::_set_view_rect(const TargetData& target, const RenderView& view, vex::CommandContext& ctx) const {
+	const Rect2i rect = view.rect.is_full()
+			? Rect2i { 0, 0, static_cast<int32_t>(target.desc.width), static_cast<int32_t>(target.desc.height) }
+			: view.rect;
+	ctx.SetViewport(rect.x, rect.y, rect.width, rect.height);
+	ctx.SetScissor(rect.x, rect.y, rect.width, rect.height);
+}
 
-	Matrix view = transform.to_matrix_no_scale().inverse(); // World-to-camera
+void VexRenderer::_upload_camera_uniforms(const RenderView& view, vex::CommandContext& ctx) const {
+	const auto& transform = view.camera_transform;
+	const auto& projection = _use_reverse_z ? view.projection.create_reverse_z() : view.projection;
+
+	Matrix world_to_camera = transform.to_matrix_no_scale().inverse();
 	Matrix proj = projection.get_matrix();
-	Matrix viewProj = view * proj;
+	Matrix viewProj = world_to_camera * proj;
 
 	CameraBufferData uniforms;
 

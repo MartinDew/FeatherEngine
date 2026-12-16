@@ -17,9 +17,15 @@ class FEATHER_VEX_RENDERER_API VexRenderer : public Renderer {
 	FCLASS();
 
 	// Core rendering resources
-	vex::Texture depthTexture;
 	vex::Graphics graphics;
 	vex::ShaderCompiler _shader_compiler;
+
+	// Render targets. Graphics presents through one swapchain, so at most one is a window.
+	struct TargetData {
+		RenderTargetDesc desc;
+		vex::Texture depth;
+	};
+	std::unordered_map<RID, TargetData> _targets;
 
 	// Shadow maps
 	std::vector<vex::Texture> _shadow_maps;
@@ -75,10 +81,24 @@ class FEATHER_VEX_RENDERER_API VexRenderer : public Renderer {
 	vex::DrawDesc& _get_or_build_shader_draw_desc(Shader& shader);
 
 	// Helper methods
-	void _render_depth_pre_pass(const RenderScene& capture, vex::CommandContext& ctx);
+	vex::Texture _create_depth_texture(uint32_t width, uint32_t height);
+	void _set_view_rect(const TargetData& target, const RenderView& view, vex::CommandContext& ctx) const;
+	void _render_depth_pre_pass(
+			const RenderScene& capture,
+			const TargetData& target,
+			const RenderView& view,
+			vex::CommandContext& ctx,
+			bool clear
+	);
 	void _render_shadow_pass(const RenderScene& capture, vex::CommandContext& ctx);
-	void _render_forward_pass(const RenderScene& capture, vex::CommandContext& ctx);
-	void _upload_camera_uniforms(const RenderScene& capture, vex::CommandContext& ctx) const;
+	void _render_forward_pass(
+			const RenderScene& capture,
+			const TargetData& target,
+			const RenderView& view,
+			vex::CommandContext& ctx,
+			bool clear
+	);
+	void _upload_camera_uniforms(const RenderView& view, vex::CommandContext& ctx) const;
 	void _upload_lights_buffer(const RenderScene& capture, vex::CommandContext& ctx);
 	static vex::BufferBinding _vertex_buffer_binding(const MeshBuffers& mesh);
 	MeshBuffers& _get_or_create_mesh_buffers(const std::shared_ptr<MeshData>& mesh, vex::CommandContext& ctx);
@@ -96,7 +116,10 @@ class FEATHER_VEX_RENDERER_API VexRenderer : public Renderer {
 
 protected:
 	void _render_scene(RenderScene capture) override;
-	void _on_resize() override;
+	void _create_target(RID target, const RenderTargetDesc& desc) override;
+	void _resize_target(RID target, uint32_t width, uint32_t height) override;
+	void _destroy_target(RID target) override;
+	void _reload_shaders() override;
 
 public:
 	VexRenderer();

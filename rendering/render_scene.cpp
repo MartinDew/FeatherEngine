@@ -11,20 +11,12 @@ RenderScene& RenderScene::operator=(const RenderScene&) = default;
 RenderScene::RenderScene(RenderScene&&) noexcept = default;
 RenderScene& RenderScene::operator=(RenderScene&&) noexcept = default;
 
-const Transform& RenderScene::get_camera_transform() const noexcept {
-	return _camera_transform;
+void RenderScene::add_view(const RenderView& view) {
+	_views.push_back(view);
 }
 
-void RenderScene::set_camera_transform(const Transform& transform) {
-	_camera_transform = transform;
-}
-
-const Projection& RenderScene::get_camera_projection() const noexcept {
-	return _camera_projection;
-}
-
-void RenderScene::set_camera_projection(const Projection& projection) {
-	_camera_projection = projection;
+const CowVector<RenderView>& RenderScene::get_views() const noexcept {
+	return _views;
 }
 
 void RenderScene::add_entity(const EntityRender& entity) {
@@ -77,6 +69,7 @@ size_t RenderScene::get_light_count() const noexcept {
 }
 
 void RenderScene::clear() {
+	_views.clear();
 	_entities.clear();
 	_lights.clear();
 }
