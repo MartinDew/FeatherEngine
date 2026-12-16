@@ -48,8 +48,8 @@ The Vulkan backend of the Vex renderer needs the [Vulkan SDK](https://vulkan.lun
 | Platform | Toolchain | Status |
 | --- | --- | --- |
 | Linux | GCC 16 | Built in CI |
-| Windows | clang-cl (LLVM 22) | Built in CI, static and shared module builds.|
-| Windows | MSVC | Unsupported. Fails because it lacks #embed support|
+| Windows | clang-cl (LLVM 22) | Built in CI, static and shared module builds. |
+| Windows | MSVC | Unsupported. Fails because it lacks #embed support |
 | Linux | Clang with libc++ | Works locally, not in CI |
 | Windows from Linux | `xwin` cross toolchain (clang-cl) | Builds, runtime under Wine is unreliable |
 | Windows from Linux | MinGW | Builds, runtime under Wine is unreliable |
