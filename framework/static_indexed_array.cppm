@@ -29,8 +29,9 @@ public:
 
 	T& operator[](size_t i);
 	const T& at(size_t i) const;
-	T& at(int i);
+	T& at(size_t i);
 
+	// lowerBound is the first element and upperBound one past the last slot; decrementing stops at lowerBound.
 	class Iterator {
 		using VecIt = std::optional<T>*;
 		VecIt it, lowerBound, upperBound, first;
@@ -66,9 +67,9 @@ public:
 
 		friend bool operator==(const ConstIterator& a, const ConstIterator& b) { return a.it == b.it; }
 
-		T* operator->() { return &**it; }
+		const T* operator->() const { return &**it; }
 
-		std::uint32_t absolute_index() { return std::distance(first, it); }
+		size_t absolute_index() const { return static_cast<size_t>(std::distance(first, it)); }
 
 		friend StaticIndexedArray;
 	};
@@ -103,8 +104,8 @@ void StaticIndexedArray<T>::_clean_free_slots() {
 
 template <class T>
 size_t StaticIndexedArray<T>::_get_first_element_index() const {
-	int current = 0;
-	while (!_free_list.empty() && current < _free_list.size() && _free_list[current] == current)
+	size_t current = 0;
+	while (current < _free_list.size() && _free_list[current] == current)
 		current++;
 	return current;
 }
@@ -185,13 +186,13 @@ T& StaticIndexedArray<T>::operator[](size_t i) {
 
 template <class T>
 const T& StaticIndexedArray<T>::at(size_t i) const {
-	fassert(!_is_index_valid(i));
+	fassert(_is_index_valid(i));
 	return *_elements[i];
 }
 
 template <class T>
-T& StaticIndexedArray<T>::at(int i) {
-	fassert(!_is_index_valid(i));
+T& StaticIndexedArray<T>::at(size_t i) {
+	fassert(_is_index_valid(i));
 	return *_elements[i];
 }
 
@@ -289,39 +290,34 @@ typename StaticIndexedArray<T>::ConstIterator StaticIndexedArray<T>::ConstIterat
 
 template <class T>
 typename StaticIndexedArray<T>::Iterator StaticIndexedArray<T>::begin() {
-	int current = 0;
-	while (!_free_list.empty() && current < _free_list.size() && _free_list[current] == current)
-		current++;
-
-	return Iterator { _elements.data() + current,
-					  _elements.data() + current - 1,
-					  _elements.data() + std::max(_elements.size() - 1ULL, 0ULL) + 1,
-					  _elements.data() };
+	const size_t current = _get_first_element_index();
+	return Iterator {
+		_elements.data() + current, _elements.data() + current, _elements.data() + _elements.size(), _elements.data()
+	};
 }
 
 template <class T>
 typename StaticIndexedArray<T>::Iterator StaticIndexedArray<T>::end() {
-	auto it = _elements.data() + std::max(_elements.size() - 1ULL, 0ULL) + 1;
-	return Iterator { it, begin().lowerBound, it, _elements.data() };
+	return Iterator { _elements.data() + _elements.size(),
+					  _elements.data() + _get_first_element_index(),
+					  _elements.data() + _elements.size(),
+					  _elements.data() };
 }
 
 template <class T>
 typename StaticIndexedArray<T>::ConstIterator StaticIndexedArray<T>::begin() const {
-	int current = 0;
-	while (!_free_list.empty() && current < _free_list.size() && _free_list[current] == current)
-		current++;
-
-	return ConstIterator { _elements.data() + current,
-						   _elements.data() + current - 1,
-						   _elements.data() + std::max(_elements.size() - 1, 0ULL) + 1,
-						   _elements.data() };
+	const size_t current = _get_first_element_index();
+	return ConstIterator {
+		_elements.data() + current, _elements.data() + current, _elements.data() + _elements.size(), _elements.data()
+	};
 }
 
 template <class T>
 typename StaticIndexedArray<T>::ConstIterator StaticIndexedArray<T>::end() const {
-	const auto beforeBegin = _elements.data() + _get_first_element_index();
-	const auto* endPtr = _elements.data() + std::max(_elements.size() - 1, 0ULL) + 1;
-	return ConstIterator { endPtr, beforeBegin - 1, endPtr, _elements.begin() };
+	return ConstIterator { _elements.data() + _elements.size(),
+						   _elements.data() + _get_first_element_index(),
+						   _elements.data() + _elements.size(),
+						   _elements.data() };
 }
 
 } // namespace feather

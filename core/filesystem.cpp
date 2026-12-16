@@ -236,7 +236,7 @@ std::array<FileSystem::SchemeRoot, 3> FileSystem::_get_scheme_roots() const {
 }
 
 Path FileSystem::globalize_path(const Path& path) const {
-	Path resolved = resolve(path);
+	Path resolved = resolve(localize_path(path));
 	if (resolved.empty())
 		return path;
 

@@ -158,11 +158,14 @@ Transform Transform::construct_from_matrices_and_scale(const Matrix& mat1, const
 	Matrix mat = mat1 * mat2;
 	math::matrices::remove_scaling(mat);
 
-	Vector3 signedScale = desiredScale;
+	// Only the sign of the scale is applied: the quaternion is read from unit axes, with a mirrored axis flipped back.
+	const Vector3 axis_signs { desiredScale.x < 0 ? -1.0f : 1.0f,
+							   desiredScale.y < 0 ? -1.0f : 1.0f,
+							   desiredScale.z < 0 ? -1.0f : 1.0f };
 
-	set_axis(mat, 0, signedScale.x * math::matrices::get_axis(mat, math::matrices::Axis::X));
-	set_axis(mat, 1, signedScale.y * math::matrices::get_axis(mat, math::matrices::Axis::Y));
-	set_axis(mat, 2, signedScale.z * math::matrices::get_axis(mat, math::matrices::Axis::Z));
+	set_axis(mat, 0, axis_signs.x * math::matrices::get_axis(mat, math::matrices::Axis::X));
+	set_axis(mat, 1, axis_signs.y * math::matrices::get_axis(mat, math::matrices::Axis::Y));
+	set_axis(mat, 2, axis_signs.z * math::matrices::get_axis(mat, math::matrices::Axis::Z));
 
 	Quaternion rot = Quaternion::from_matrix(mat);
 	rot.normalize();

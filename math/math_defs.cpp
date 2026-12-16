@@ -5,7 +5,7 @@ import std.compat;
 namespace feather {
 
 bool Vertex::operator==(const Vertex& other) const {
-	return position == other.position && normal == other.normal;
+	return position == other.position && normal == other.normal && uv == other.uv;
 }
 
 bool AABB::operator==(const AABB& other) const {
@@ -74,13 +74,6 @@ Matrix convert_direction_vector_to_rotation_matrix(Vector3 forward) {
 			{ up.x, up.y, up.z, 0.0f },
 			{ 0.0f, 0.0f, 0.0f, 1.0f }
 	);
-}
-
-constexpr uint32_t RaiseToNextMultipleOf(uint32_t val, uint32_t multiple) {
-	if (val == 0)
-		return 0;
-
-	return val + (multiple - val % multiple);
 }
 
 } //namespace feather

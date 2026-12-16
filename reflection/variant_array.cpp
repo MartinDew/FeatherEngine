@@ -4,62 +4,27 @@ import std.compat;
 
 namespace feather {
 
-// Implementation class wraps CowVector<Variant>
-class VariantArray::Buffer {
-public:
-	CowVector<Variant> data;
-
-	Buffer() = default;
-	explicit Buffer(size_t count) : data(count) {}
-	Buffer(size_t count, const Variant& value) : data(count, value) {}
-	Buffer(std::initializer_list<Variant> ilist) : data(ilist) {}
-
-	template <typename InputIt>
-	Buffer(InputIt first, InputIt last) : data(first, last) {}
-
-	size_t use_count() const { return data.use_count(); }
-};
-
-void VariantArray::ensure_unique() {
-	if (!_buffer || _buffer->use_count() > 1) {
-		_buffer = std::make_unique<Buffer>(*_buffer);
-	}
-}
-
 // Constructors
-VariantArray::VariantArray() : _buffer(std::make_unique<Buffer>()) {}
+VariantArray::VariantArray() noexcept = default;
 
-VariantArray::VariantArray(size_type count) : _buffer(std::make_unique<Buffer>(count)) {}
+VariantArray::VariantArray(size_type count) : _data(count) {}
 
-VariantArray::VariantArray(size_type count, const Variant& value) : _buffer(std::make_unique<Buffer>(count, value)) {}
+VariantArray::VariantArray(size_type count, const Variant& value) : _data(count, value) {}
 
-VariantArray::VariantArray(std::initializer_list<Variant> ilist) : _buffer(std::make_unique<Buffer>(ilist)) {}
+VariantArray::VariantArray(std::initializer_list<Variant> ilist) : _data(ilist) {}
 
 // Explicit instantiations for common iterator types
 template VariantArray::VariantArray(Variant*, Variant*);
 template VariantArray::VariantArray(const Variant*, const Variant*);
 
 // Copy and move
-VariantArray::VariantArray(const VariantArray& other) : _buffer(std::make_unique<Buffer>(*other._buffer)) {}
-
-VariantArray::VariantArray(VariantArray&& other) noexcept : _buffer(std::move(other._buffer)) {}
-
-VariantArray& VariantArray::operator=(const VariantArray& other) {
-	if (this != &other) {
-		_buffer = std::make_unique<Buffer>(*other._buffer);
-	}
-	return *this;
-}
-
-VariantArray& VariantArray::operator=(VariantArray&& other) noexcept {
-	if (this != &other) {
-		_buffer = std::move(other._buffer);
-	}
-	return *this;
-}
+VariantArray::VariantArray(const VariantArray& other) = default;
+VariantArray::VariantArray(VariantArray&& other) noexcept = default;
+VariantArray& VariantArray::operator=(const VariantArray& other) = default;
+VariantArray& VariantArray::operator=(VariantArray&& other) noexcept = default;
 
 VariantArray& VariantArray::operator=(std::initializer_list<Variant> ilist) {
-	_buffer = std::make_unique<Buffer>(ilist);
+	_data = CowVector<Variant>(ilist);
 	return *this;
 }
 
@@ -67,111 +32,99 @@ VariantArray::~VariantArray() = default;
 
 // Element access
 Variant& VariantArray::at(size_type pos) {
-	ensure_unique();
-	return _buffer->data.at(pos);
+	return _data.at(pos);
 }
 
 const Variant& VariantArray::at(size_type pos) const {
-	return _buffer->data.at(pos);
+	return _data.at(pos);
 }
 
 Variant& VariantArray::operator[](size_type pos) {
-	ensure_unique();
-	return _buffer->data[pos];
+	return _data[pos];
 }
 
 const Variant& VariantArray::operator[](size_type pos) const {
-	return _buffer->data[pos];
+	return _data[pos];
 }
 
 Variant& VariantArray::front() {
-	ensure_unique();
-	return _buffer->data.front();
+	return _data.front();
 }
 
 const Variant& VariantArray::front() const {
-	return _buffer->data.front();
+	return _data.front();
 }
 
 Variant& VariantArray::back() {
-	ensure_unique();
-	return _buffer->data.back();
+	return _data.back();
 }
 
 const Variant& VariantArray::back() const {
-	return _buffer->data.back();
+	return _data.back();
 }
 
 // Iterators
 VariantArray::iterator VariantArray::begin() {
-	ensure_unique();
-	return iterator(&(*_buffer->data.begin()));
+	return iterator(_data.data());
 }
 
 VariantArray::const_iterator VariantArray::begin() const noexcept {
-	return const_iterator(&(*_buffer->data.begin()));
+	return const_iterator(_data.data());
 }
 
 VariantArray::const_iterator VariantArray::cbegin() const noexcept {
-	return const_iterator(&(*_buffer->data.cbegin()));
+	return const_iterator(_data.data());
 }
 
 VariantArray::iterator VariantArray::end() {
-	ensure_unique();
-	return iterator(&(*_buffer->data.begin()) + _buffer->data.size());
+	return iterator(_data.data() + _data.size());
 }
 
 VariantArray::const_iterator VariantArray::end() const noexcept {
-	return const_iterator(&(*_buffer->data.begin()) + _buffer->data.size());
+	return const_iterator(_data.data() + _data.size());
 }
 
 VariantArray::const_iterator VariantArray::cend() const noexcept {
-	return const_iterator(&(*_buffer->data.cbegin()) + _buffer->data.size());
+	return const_iterator(_data.data() + _data.size());
 }
 
 // Capacity
 bool VariantArray::empty() const noexcept {
-	return _buffer->data.empty();
+	return _data.empty();
 }
 
 VariantArray::size_type VariantArray::size() const noexcept {
-	return _buffer->data.size();
+	return _data.size();
 }
 
 VariantArray::size_type VariantArray::capacity() const noexcept {
-	return _buffer->data.capacity();
+	return _data.capacity();
 }
 
 void VariantArray::reserve(size_type new_cap) {
-	ensure_unique();
-	_buffer->data.reserve(new_cap);
+	_data.reserve(new_cap);
 }
 
 void VariantArray::shrink_to_fit() {
-	ensure_unique();
-	_buffer->data.shrink_to_fit();
+	_data.shrink_to_fit();
 }
 
 // Modifiers
 void VariantArray::clear() noexcept {
-	ensure_unique();
-	_buffer->data.clear();
+	_data.clear();
 }
 
 void VariantArray::push_back(const Variant& value) {
-	ensure_unique();
-	_buffer->data.push_back(value);
+	_data.push_back(value);
 }
 
 void VariantArray::push_back(Variant&& value) {
-	ensure_unique();
-	_buffer->data.push_back(std::move(value));
+	_data.push_back(std::move(value));
 }
 
 template <typename... Args>
 Variant& VariantArray::emplace_back(Args&&... args) {
-	ensure_unique();
-	return _buffer->data.emplace_back(std::forward<Args>(args)...);
+	return _data.emplace_back(std::forward<Args>(args)...);
 }
 
 // Explicit instantiation for common cases
@@ -180,34 +133,31 @@ template FEATHER_REFLECTION_API Variant& VariantArray::emplace_back(Variant&&);
 template FEATHER_REFLECTION_API Variant& VariantArray::emplace_back(const Variant&);
 
 void VariantArray::pop_back() {
-	ensure_unique();
-	_buffer->data.pop_back();
+	_data.pop_back();
 }
 
 void VariantArray::resize(size_type count) {
-	ensure_unique();
-	_buffer->data.resize(count);
+	_data.resize(count);
 }
 
 void VariantArray::resize(size_type count, const Variant& value) {
-	ensure_unique();
-	_buffer->data.resize(count, value);
+	_data.resize(count, value);
 }
 
 // COW-specific
 bool VariantArray::is_shared() const noexcept {
-	return _buffer->data.use_count() > 1;
+	return _data.is_shared();
 }
 
 size_t VariantArray::use_count() const noexcept {
-	return _buffer->use_count();
+	return _data.use_count();
 }
 
 // Comparison
 bool VariantArray::operator==(const VariantArray& other) const {
-	if (_buffer == other._buffer)
+	if (_data.data() == other._data.data() && _data.size() == other._data.size())
 		return true;
-	return _buffer->data == other._buffer->data;
+	return _data == other._data;
 }
 
 bool VariantArray::operator!=(const VariantArray& other) const {

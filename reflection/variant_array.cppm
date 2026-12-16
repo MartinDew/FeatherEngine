@@ -10,10 +10,8 @@ export namespace feather {
 class Variant;
 
 class FEATHER_REFLECTION_API VariantArray {
-	class Buffer;
-	std::unique_ptr<Buffer> _buffer;
-
-	void ensure_unique();
+	// Copies share the elements until one of them is modified, so copying is a reference count bump.
+	CowVector<Variant> _data;
 
 public:
 	using size_type = size_t;
@@ -24,7 +22,7 @@ public:
 	class const_iterator;
 
 	// Constructors
-	VariantArray();
+	VariantArray() noexcept;
 	explicit VariantArray(size_type count);
 	VariantArray(size_type count, const Variant& value);
 	VariantArray(std::initializer_list<Variant> ilist);
