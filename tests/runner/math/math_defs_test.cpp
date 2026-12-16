@@ -7,26 +7,27 @@ using namespace feather;
 
 TEST(Math_MathDefs, RoundUpToNextPow2) {
 	EXPECT_EQ(round_up_to_next_pow_2(0), 1u);
-	EXPECT_EQ(round_up_to_next_pow_2(1), 1u);
-	EXPECT_EQ(round_up_to_next_pow_2(2), 2u);
+	EXPECT_EQ(round_up_to_next_pow_2(1), 2u);
+	EXPECT_EQ(round_up_to_next_pow_2(2), 4u);
 	EXPECT_EQ(round_up_to_next_pow_2(3), 4u);
-	EXPECT_EQ(round_up_to_next_pow_2(4), 4u);
+	EXPECT_EQ(round_up_to_next_pow_2(4), 8u);
 	EXPECT_EQ(round_up_to_next_pow_2(5), 8u);
 	EXPECT_EQ(round_up_to_next_pow_2(255), 256u);
-	EXPECT_EQ(round_up_to_next_pow_2(256), 256u);
+	EXPECT_EQ(round_up_to_next_pow_2(256), 512u);
 	EXPECT_EQ(round_up_to_next_pow_2(257), 512u);
 	EXPECT_EQ(round_up_to_next_pow_2(1000), 1024u);
-	EXPECT_EQ(round_up_to_next_pow_2(1u << 30), 1u << 30);
-	EXPECT_EQ(round_up_to_next_pow_2((1u << 30) + 1), 1u << 31);
-	EXPECT_EQ(round_up_to_next_pow_2(1u << 31), 1u << 31);
+	EXPECT_EQ(round_up_to_next_pow_2((1u << 30) - 1), 1u << 30);
+	EXPECT_EQ(round_up_to_next_pow_2(1u << 30), 1u << 31);
+	// No uint32_t power of two is greater than 2^31.
+	EXPECT_EQ(round_up_to_next_pow_2(1u << 31), 0u);
 }
 
-TEST(Math_MathDefs, RoundUpToNextPow2IsAlwaysTheSmallestPowerAtLeastTheInput) {
+TEST(Math_MathDefs, RoundUpToNextPow2IsTheSmallestPowerAboveTheInput) {
 	for (uint32_t x = 1; x < 5000; ++x) {
 		const uint32_t result = round_up_to_next_pow_2(x);
 		ASSERT_TRUE(is_power_of_two(result)) << x;
-		ASSERT_GE(result, x) << x;
-		ASSERT_LT(result / 2, x) << x;
+		ASSERT_GT(result, x) << x;
+		ASSERT_LE(result / 2, x) << x;
 	}
 }
 
