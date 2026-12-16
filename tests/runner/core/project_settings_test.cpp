@@ -68,7 +68,7 @@ TEST(Core_ProjectSettings, FprojFileMustBeAFileWithTheExtension) {
 	EXPECT_FALSE(ProjectSettings::get()->init(dir.get_path()));
 }
 
-TEST(Core_ProjectSettings, InitLocalizesSchemePaths) {
+TEST(Core_ProjectSettings, InitConvertsSchemePaths) {
 	ProjectScope project;
 	ASSERT_TRUE(FileSystem::get()->create_directories("res://nested"));
 	std::ofstream(project / "nested" / "inner.fproj") << "{}";

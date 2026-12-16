@@ -69,33 +69,58 @@ public:
 	std::filesystem::path operator/(const std::filesystem::path& child) const { return _dir / child; }
 };
 
-// Gives user:// a throwaway directory named for this test run and deletes it again.
+// Gives user:// a throwaway directory named for this test run and deletes it again, restoring
+// the command line values it replaced.
 class UserDirScope {
+	static constexpr std::string_view organization_name = "application/organization";
+	static constexpr std::string_view application_name = "application/name";
+
 	feather::Path _path;
+	std::optional<feather::Variant> _previous_organization;
+	std::optional<feather::Variant> _previous_application;
+
+	static std::optional<feather::Variant> _get_command_line_value(std::string_view name) {
+		for (auto& [key, value] : feather::EngineSettings::get()->get_layer_values(feather::SettingSource::CommandLine))
+		{
+			if (key == name)
+				return value;
+		}
+		return std::nullopt;
+	}
+	static void _restore(std::string_view name, const std::optional<feather::Variant>& previous) {
+		auto& settings = *feather::EngineSettings::get();
+		if (previous)
+			(void)settings.set_setting(name, *previous, feather::SettingSource::CommandLine);
+		else
+			(void)settings.clear_setting(name, feather::SettingSource::CommandLine);
+	}
 
 public:
 	UserDirScope() {
 		static std::atomic<int> counter { 0 };
 		auto& settings = *feather::EngineSettings::get();
+		_previous_organization = _get_command_line_value(organization_name);
+		_previous_application = _get_command_line_value(application_name);
 		const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
 		(void)settings.set_setting(
-				"application/organization",
-				feather::Variant(std::string("feather_tests")),
-				feather::SettingSource::CommandLine
+				organization_name, feather::Variant(std::string("feather_tests")), feather::SettingSource::CommandLine
 		);
 		(void)settings.set_setting(
-				"application/name",
+				application_name,
 				feather::Variant(std::format("run_{}_{}", stamp, counter.fetch_add(1))),
 				feather::SettingSource::CommandLine
 		);
 		_path = feather::FileSystem::get()->get_user_data_path();
 	}
 	~UserDirScope() {
-		auto& settings = *feather::EngineSettings::get();
+		// The preferences path ends in a separator, so the run directory is the path without it.
+		const std::filesystem::path run = _path.has_filename() ? _path : _path.parent_path();
 		std::error_code ec;
-		std::filesystem::remove_all(_path, ec);
-		(void)settings.clear_setting("application/organization", feather::SettingSource::CommandLine);
-		(void)settings.clear_setting("application/name", feather::SettingSource::CommandLine);
+		std::filesystem::remove_all(run, ec);
+		// Only an empty directory goes: the organization directory is shared by every scope.
+		std::filesystem::remove(run.parent_path(), ec);
+		_restore(organization_name, _previous_organization);
+		_restore(application_name, _previous_application);
 	}
 	UserDirScope(const UserDirScope&) = delete;
 	UserDirScope& operator=(const UserDirScope&) = delete;
