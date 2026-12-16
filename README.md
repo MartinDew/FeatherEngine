@@ -6,26 +6,8 @@ An ECS-based game engine written in modern C++23, built entirely from C++20 name
 
 ## Highlights
 
-- **ECS at the core.** The world is built on [flecs](https://github.com/SanderMertens/flecs) and exposed through the engine's reflection system instead of being hidden behind it. Reflected value types become flecs components automatically.
-- **Runtime reflection.** `FCLASS` / `FSTRUCT` / `FENUM` annotations drive a Python code generator that produces type descriptors, a class database (`ClassDB`), a `Variant` type, and `Callable`s.
-- **C++ modules only.** Every layer is a named module (`import std;`). Each layer re-exports the one below it.
-- **Loadable project extensions.** Projects ship `.dll` / `.so` extensions whose reflected classes join the engine at runtime.
-- **Pluggable renderers.** The renderer is selected by name through `ClassDB`. A headless `NullRenderer` is built in, and an optional [Vex](https://github.com/Narvin-Chana/Vex) renderer provides Vulkan and DirectX 12 backends with PBR shading and shadows.
-- **Headless mode.** `--window-mode=headless` runs the engine with SDL's dummy video driver and no GPU, for servers and CI.
-- **Math on RTM.** Vectors, quaternions and matrices compute through [RTM](https://github.com/nfrechette/rtm) SIMD while staying plain reflected structs. Single and double precision builds are supported.
-
-## Built on
-
-| Library | Used for |
-| --- | --- |
-| [flecs](https://github.com/SanderMertens/flecs) 4.2 | Entity component system |
-| [SDL3](https://libsdl.org) | Windowing, input, platform layer |
-| [Vex](https://github.com/Narvin-Chana/Vex) | Rendering hardware interface (Vulkan / DX12), optional module |
-| [assimp](https://github.com/assimp/assimp) 6 | Mesh import |
-| [RTM](https://github.com/nfrechette/rtm) | SIMD math |
-| [toml++](https://github.com/marzer/tomlplusplus) | Project and user settings files |
-| [taywee/args](https://github.com/Taywee/args) | Command-line parsing |
-| [Slang](https://shader-slang.org) | Shaders |
+- **ECS at the core.** The engine uses an ECS built on top of [flecs](https://github.com/SanderMertens/flecs) and exposed through the engine's reflection system.
+- **Fully modular engine** Every layer is a module that can be opt-outed.
 
 xmake downloads and builds all of these for you.
 
@@ -46,7 +28,7 @@ framework → math → reflection → core → resources → rendering → world
 | `core` | `Engine`, `DisplayServer` / `Window`, settings, filesystem, job scheduler, shared libraries |
 | `resources` | `ResourceLoader`, mesh / texture / material / shader resources, extensions |
 | `rendering` | `Renderer`, `NullRenderer`, `RenderScene`, `RenderingServer` |
-| `world` | flecs-backed `World`, `WorldSim`, `EntityHandle`, ECS modules |
+| `world` | The Ecs implementation `World`, `WorldSim`, `EntityHandle`, ECS modules |
 | `main` | The `feather` executable and main loop |
 | `modules/*` | Optional modules, currently `vex_renderer` |
 
@@ -57,33 +39,19 @@ framework → math → reflection → core → resources → rendering → world
 | [xmake](https://xmake.io) 2.9.0 or newer | Build system and package manager |
 | A C++23 compiler with `import std;` support | See [Supported toolchains](#supported-toolchains) |
 | Python 3 | Reflection code generation, standard library only |
-| CMake and Ninja | Used by xmake to build some dependencies |
 | Git | Fetching packages |
 
 ### Linux system packages
 
-SDL3 is built from source and needs the usual X11 / Wayland / audio development headers. On Debian or Ubuntu:
-
-```sh
-sudo apt-get install -y build-essential git cmake ninja-build pkg-config python3 \
-  libgl1-mesa-dev libgles2-mesa-dev libegl1-mesa-dev libdrm-dev libgbm-dev \
-  libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev \
-  libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libdecor-0-dev \
-  libasound2-dev libpulse-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev
-```
-
-The Vulkan backend of the Vex renderer also needs the [Vulkan SDK](https://vulkan.lunarg.com) and a Vulkan-capable driver.
-
-### Windows
-
-Install Visual Studio 2022 (or its Build Tools) with the C++ workload, and LLVM with `clang-cl`. The DirectX 12 backend needs no extra SDK. xmake fetches the Agility SDK.
+The Vulkan backend of the Vex renderer needs the [Vulkan SDK](https://vulkan.lunarg.com) and a Vulkan-capable driver.
 
 ## Supported toolchains
 
 | Platform | Toolchain | Status |
 | --- | --- | --- |
 | Linux | GCC 16 | Built in CI |
-| Windows | clang-cl (LLVM 22) | Built in CI, static and shared module builds |
+| Windows | clang-cl (LLVM 22) | Built in CI, static and shared module builds.|
+| Windows | MSVC | Unsupported. Fails because it lacks #embed support|
 | Linux | Clang with libc++ | Works locally, not in CI |
 | Windows from Linux | `xwin` cross toolchain (clang-cl) | Builds, runtime under Wine is unreliable |
 | Windows from Linux | MinGW | Builds, runtime under Wine is unreliable |
@@ -94,12 +62,10 @@ GCC releases before 16 and clang-cl 20 / 21 are known not to work. See [docs/bui
 ## Getting started
 
 ```sh
-git clone --recursive https://github.com/MartinDew/FeatherEngine.git
-cd FeatherEngine
-
 # Pick a mode: debug, releasedbg or release
 xmake f -m debug --toolchain=gcc        # or clang, clang-cl
-xmake build
+xmake -y
+xmake run feather --demo # for a demo project
 ```
 
 The first configure downloads and compiles every dependency, so expect it to take a while. The executable lands in `build/bin`.
@@ -171,9 +137,22 @@ Feather is an experiment in progress. Roughly:
 
 Expect crashes, missing features and breaking changes.
 
+## Built on
+
+| Library | Used for |
+| --- | --- |
+| [flecs](https://github.com/SanderMertens/flecs) 4.2 | Entity component system |
+| [SDL3](https://libsdl.org) | Windowing, input, platform layer |
+| [Vex](https://github.com/Narvin-Chana/Vex) | Rendering hardware interface (Vulkan / DX12), optional module |
+| [assimp](https://github.com/assimp/assimp) 6 | Mesh import |
+| [RTM](https://github.com/nfrechette/rtm) | SIMD math |
+| [toml++](https://github.com/marzer/tomlplusplus) | Project and user settings files |
+| [taywee/args](https://github.com/Taywee/args) | Command-line parsing |
+| [Slang](https://shader-slang.org) | Shaders |
+
 ## Contributing
 
-Issues and pull requests are welcome, but the engine is moving fast, so please open an issue before starting anything large. Format code with the pinned clang-format before submitting:
+Issues and pull requests are welcome. Format code with the pinned clang-format before submitting:
 
 ```sh
 pip install clang-format==23.1.3
