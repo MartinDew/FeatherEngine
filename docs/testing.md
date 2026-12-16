@@ -22,6 +22,7 @@ CI configures every job with `--tests=y` and runs `xmake test` after the build, 
 | `tests/test_types/` | The `test_types` module: reflected classes that exist only for tests (an abstract base, a concrete class with every property and method shape, a singleton, value types, an enum). It goes through the normal codegen like any engine module. |
 | `tests/codegen/` | `unittest` tests for `tools/codegen/generate_reflection.py`. They use only the standard library. |
 | `tests/projects/` | Minimal projects used by the smoke tests that run the real `feather` executable. |
+| `tests/smoke/` | The `feather` smoke test entries (`add_tests` on the `feather` target); `tests/extension/` adds the extension one. |
 
 ## How the runner works
 
