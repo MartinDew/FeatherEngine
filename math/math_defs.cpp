@@ -47,10 +47,6 @@ Vector3 rad_to_deg(const Vector3& degrees) {
 }
 
 uint32_t round_up_to_next_pow_2(uint32_t x) {
-	if (x == 0) {
-		return 1;
-	}
-	--x;
 	x |= x >> 1;
 	x |= x >> 2;
 	x |= x >> 4;

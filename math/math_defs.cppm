@@ -93,7 +93,6 @@ FEATHER_MATH_API real_t rad_to_deg(real_t radians);
 FEATHER_MATH_API Vector3 deg_to_rad(const Vector3& degrees);
 FEATHER_MATH_API Vector3 rad_to_deg(const Vector3& radians);
 
-// The smallest power of two that is at least x; 0 gives 1, and anything above 2^31 wraps to 0.
 FEATHER_MATH_API uint32_t round_up_to_next_pow_2(uint32_t x);
 
 template <class T>
