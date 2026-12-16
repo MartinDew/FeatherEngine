@@ -235,7 +235,7 @@ std::array<FileSystem::SchemeRoot, 3> FileSystem::_get_scheme_roots() const {
 	return _scheme_roots;
 }
 
-Path FileSystem::to_scheme_path(const Path& path) const {
+Path FileSystem::to_engine_path(const Path& path) const {
 	Path resolved = resolve(to_disk_path(path));
 	if (resolved.empty())
 		return path;

@@ -39,7 +39,7 @@ static String strip_extension(const Path& path) {
 std::shared_ptr<Resource> ResourceLoader::load(const Path& path) {
 	auto extension = strip_extension(path);
 	auto disk_path = FileSystem::get()->to_disk_path(path);
-	const String key = FileSystem::get()->to_scheme_path(disk_path).string();
+	const String key = FileSystem::get()->to_engine_path(disk_path).string();
 
 	auto it = get()->_path_cache.find(key);
 	if (it != get()->_path_cache.end()) {
@@ -102,7 +102,7 @@ void ResourceLoader::index_project() {
 		if (!fs.is_file(path))
 			continue;
 
-		const String key = fs.to_scheme_path(path).string();
+		const String key = fs.to_engine_path(path).string();
 		if (self._path_cache.contains(key))
 			continue;
 

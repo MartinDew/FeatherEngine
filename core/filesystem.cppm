@@ -61,7 +61,7 @@ public:
 
 	// Inverse of to_disk_path: `scheme://rest` under a scheme root, else the resolved absolute path (unchanged if it
 	// can't be resolved). Every spelling of one file maps to the same string, so it works as a cache key.
-	Path to_scheme_path(const Path& path) const;
+	Path to_engine_path(const Path& path) const;
 	// True when `path` resolves (symlinks and `..` included) to somewhere inside the project directory.
 	bool is_within_project(const Path& path) const;
 
