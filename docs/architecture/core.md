@@ -45,7 +45,7 @@ A reflected singleton. `init(path)` makes the project path absolute, requires th
 
 ## FileSystem
 
-A reflected singleton through which all disk access goes. Paths may start with a scheme, which `to_disk_path` swaps for a real directory; every operation localizes first.
+A reflected singleton through which all disk access goes. Paths may start with a scheme, which `to_disk_path` swaps for a real directory; every operation converts the path first.
 
 | Scheme | Root |
 | --- | --- |
