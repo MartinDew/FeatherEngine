@@ -31,6 +31,21 @@ jobs:
       - name: Validate formatting
         run: python tools/format/validate_format.py
 
+  codegen-tests:
+    name: codegen tests
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run codegen tests
+        run: python -m unittest discover -s tests/codegen -v
+
   build:
     name: ${{ matrix.config.name }} / ${{ matrix.mode }}
     runs-on: ${{ matrix.config.os }}
@@ -87,7 +102,8 @@ jobs:
             libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libdecor-0-dev \
             libasound2-dev libpulse-dev libaudio-dev libjack-jackd2-dev libsndio-dev \
             libpipewire-0.3-dev libdbus-1-dev libibus-1.0-dev libudev-dev libthai-dev \
-            libfribidi-dev liburing-dev
+            libfribidi-dev liburing-dev \
+            libvulkan1 mesa-vulkan-drivers
 
       # ── Checkout ──────────────────────────────────────────────────────────
       - name: Checkout
@@ -189,7 +205,7 @@ jobs:
 
       # ── Configure ─────────────────────────────────────────────────────────
       - name: Configure
-        run: xmake f -c -m ${{ matrix.mode }} ${{ matrix.config.toolchain_flag }} -y
+        run: xmake f -c -m ${{ matrix.mode }} ${{ matrix.config.toolchain_flag }} --tests=${{ matrix.config.shared && 'n' || 'y' }} -y
 
       # ── Dump failed package install logs (helps diagnose cmake build errors) ─
       - name: Dump failed package logs
@@ -210,6 +226,16 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: feather-${{ matrix.config.name }}-${{ matrix.mode }}
-          path: build/bin/*
+          path: |
+            build/bin/*
+            !build/bin/feather_tests*
+            !build/bin/*test_extension*
           if-no-files-found: warn
           retention-days: 7
+
+      # ── Test (after the upload, so a failing test still leaves the binaries) ──
+      # Shared modules export functions only, so the test binary can't link against data members like the Setting handles.
+      - name: Test
+        if: ${{ !matrix.config.shared }}
+        timeout-minutes: 15
+        run: xmake test -v -y

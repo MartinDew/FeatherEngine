@@ -58,3 +58,7 @@ option("double_precision")
     set_description("Use double precision for real_t and the default vector/quaternion types (FEATHER_DOUBLE_PRECISION)")
 option_end()
 
+option("tests")
+    set_default(false)
+    set_description("Build the test runner (tests/) and its dependencies")
+option_end()
