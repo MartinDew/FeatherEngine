@@ -130,7 +130,9 @@ jobs:
           ninjaVersion: latest
 
       # ── Vulkan SDK ────────────────────────────────────────────────────────
+      # Windows builds the DX12 backend; the SDK action also needs unzip, which the runner lacks.
       - name: Setup Vulkan SDK
+        if: runner.os != 'Windows'
         uses: humbletim/setup-vulkan-sdk@v1.2.1
         with:
           vulkan-use-cache: true
