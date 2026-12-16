@@ -64,10 +64,10 @@ private:
 		}
 	}
 
-	size_t grown_capacity(size_t min_cap) const { return std::max({ min_cap, _buf->capacity * 2, size_t(1) }); }
+	size_t _get_next_capacity(size_t min_cap) const { return std::max({ min_cap, _buf->capacity * 2, size_t(1) }); }
 
 	// Moves the elements into new_data, then frees the old storage.
-	void relocate(T* new_data, size_t new_cap) {
+	void _relocate(T* new_data, size_t new_cap) {
 		for (size_t i = 0; i < _buf->size; ++i) {
 			new (new_data + i) T(std::move(_buf->data[i]));
 			_buf->data[i].~T();
@@ -80,21 +80,21 @@ private:
 	void ensure_capacity(size_t min_cap) {
 		ensure_unique();
 		if (_buf->capacity < min_cap) {
-			size_t new_cap = grown_capacity(min_cap);
-			relocate(cow_vector_allocate<T>(new_cap), new_cap);
+			size_t new_cap = _get_next_capacity(min_cap);
+			_relocate(cow_vector_allocate<T>(new_cap), new_cap);
 		}
 	}
 
 	// Builds the element in the new storage before the old one is freed, so an argument may refer to an element.
 	template <typename... Args>
-	T& emplace_back_slow(Args&&... args) {
+	T& _emplace_back_slow(Args&&... args) {
 		ensure_unique();
 		size_t n = _buf->size;
 		if (n == _buf->capacity) {
-			size_t new_cap = grown_capacity(n + 1);
+			size_t new_cap = _get_next_capacity(n + 1);
 			T* new_data = cow_vector_allocate<T>(new_cap);
 			new (new_data + n) T(std::forward<Args>(args)...);
-			relocate(new_data, new_cap);
+			_relocate(new_data, new_cap);
 		}
 		else {
 			new (_buf->data + n) T(std::forward<Args>(args)...);
@@ -420,7 +420,7 @@ public:
 			++_buf->size;
 			return *ptr;
 		}
-		return emplace_back_slow(std::forward<Args>(args)...);
+		return _emplace_back_slow(std::forward<Args>(args)...);
 	}
 
 	void pop_back() {
@@ -443,14 +443,14 @@ public:
 			T* target = _buf->data;
 			size_t new_cap = _buf->capacity;
 			if (count > new_cap) {
-				new_cap = grown_capacity(count);
+				new_cap = _get_next_capacity(count);
 				target = cow_vector_allocate<T>(new_cap);
 			}
 			for (size_t i = _buf->size; i < count; ++i) {
 				new (target + i) T(value);
 			}
 			if (target != _buf->data) {
-				relocate(target, new_cap);
+				_relocate(target, new_cap);
 			}
 		}
 		else if (count < size()) {
