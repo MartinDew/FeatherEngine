@@ -17,8 +17,8 @@ float ComputeShadowMapPCF(GPULight light, float3 worldPos, float3 N) {
 
 			float total = 0;
 
-			constexpr int PCFKernelSize = 4;
-			constexpr int PCFHalfKernelSize = (PCFKernelSize / 2);
+			const int PCFKernelSize = 4;
+			const int PCFHalfKernelSize = (PCFKernelSize / 2);
 
 			[unroll] for (var x = -PCFHalfKernelSize; x < -PCFHalfKernelSize + PCFKernelSize; x++)
 			{
