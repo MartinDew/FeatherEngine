@@ -49,7 +49,7 @@ The `feather` executable (`main/xmake.lua`) uses the `feather.binary` rule, whic
 - **Static modules** (the default): every module is a static archive linked into `feather`. Project DLLs resolve engine symbols against the executable.
 - **Shared modules** (`--link_mode=shared`): each module is a shared library, third-party dependencies are shared too, and every binary gets its own copy of `alloc_overrides.cpp` (see below).
 
-flecs and SDL3 hold process-global state (flecs' `ecs_os_api`, SDL's video and event state). In a static build they therefore link into the executable only: `core` and `world` add the packages with `links = {}`, so the module archives carry the headers but not the link line, and the `feather.binary` rule adds `flecs`, `assimp` and `sdl3` to the executable. On Windows and mingw (no `-rdynamic`) and in shared builds the packages link normally. `thirdparty/xmake.lua` makes flecs, assimp and SDL3 shared whenever `static_deps` is off, because a static copy per binary would duplicate that state. The shared flecs, SDL3 and Vex runtime libraries are copied next to the executable by `feather.deploy_shared_deps` and the vex deploy rule; shaders are copied by `feather.deploy_shaders`.
+flecs and SDL3 hold process-global state (flecs' `ecs_os_api`, SDL's video and event state). In a static build they therefore link into the executable only: `core` and `world` add the packages with `links = {}`, so the module archives carry the headers but not the link line, and the `feather.binary` rule adds `flecs`, `assimp` and `sdl3` to the executable. On Windows and mingw (no `-rdynamic`) and in shared builds the packages link normally. `thirdparty/xmake.lua` makes flecs, assimp and SDL3 shared whenever `static_deps` is off, because a static copy per binary would duplicate that state. `feather.deploy_shared_deps` copies the runtime files of every shared package, including those of packages a dependency adds publicly, next to the executable; shaders are copied by `feather.deploy_shaders`.
 
 ## Reflection codegen
 
@@ -88,5 +88,6 @@ The toolchain also loads the msvc toolchain, because xmake finds the MS STL `std
   - Linux: Ubuntu 24.04 in a `gcc:16.2` container (`--toolchain=gcc`), with the system packages SDL3 needs.
   - Windows: `clang-cl` from LLVM 22.1.8 with MSVC 17.14 (`--toolchain=clang-cl`).
   - Windows shared: one extra `debug` job with `--toolchain=clang-cl --link_mode=shared`.
+  - The Windows jobs skip the Vulkan SDK setup: Windows builds the DX12 backend.
 
 Each job runs `xmake f -m <mode> <toolchain>` then `xmake build -y`. Build the module changes with the GCC toolchain before pushing as well as clang, since module support differs between compilers.

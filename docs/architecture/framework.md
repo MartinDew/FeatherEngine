@@ -8,7 +8,7 @@
 | --- | --- |
 | `static_string` | `StaticString`: a constexpr string with a crc32 hash, built with the `_ss` literal. It is the key type for class, property, method and setting-adjacent lookups throughout the engine. |
 | `string` | `String`: a UTF-8 by convention byte string on a copy-on-write buffer. Copies share characters and a write clones only while shared. It is the type a `Variant` holds for `STRING`, and engine-owned text (settings, names, error messages) uses it too. |
-| `cow_vector` | `CowVector<T>`: copy-on-write vector with reference-counted buffers, so copies are O(1). `ByteArray` (in `bytes`) is `CowVector<Byte>`. |
+| `cow_vector` | `CowVector<T>`: copy-on-write vector with reference-counted buffers, so copies are O(1). `push_back`, `emplace_back` and `resize` accept a reference to one of the vector's own elements, because growth builds the new elements before freeing the old buffer. `ByteArray` (in `bytes`) is `CowVector<Byte>`. |
 | `delegate` | `Delegate<Args...>`: multicast callback list; `subscribe` returns an id used by `remove`. `ClassDB` registration events use it. |
 | `static_indexed_array` | `StaticIndexedArray<T>`: elements keep their index for their lifetime; backs `Delegate`. |
 | `ftype` | Compile-time reflection descriptors: `FType<T>`, `PropertyDesc`, `MethodDesc`, `AccessLevel`. See below. |

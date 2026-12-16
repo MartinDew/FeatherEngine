@@ -10,7 +10,7 @@
 
 `ResourceLoader` is a reflected singleton constructed by `Main` after `ClassDB`. Its constructor subscribes to `ClassDB::on_subclass_registered("ResourceFormatLoader")`, creating every reflected loader with `ClassDB::create_object` and adding it with `add_resource_format_loader`. A loader registered later, including one from a project DLL, is picked up the same way.
 
-- `load(path)` localizes the path through `FileSystem`, builds a cache key with `globalize_path`, and returns the cached resource or finds the loader whose `recognize_extension` accepts the file extension. The flow is `instantiate(path)` (a resource with its path set but no data), then `load(resource, path)`. A resource indexed but not yet loaded is loaded on first request.
+- `load(path)` localizes the path through `FileSystem`, builds a cache key with `to_engine_path`, and returns the cached resource or finds the loader whose `recognize_extension` accepts the file extension. The flow is `instantiate(path)` (a resource with its path set but no data), then `load(resource, path)`. A resource indexed but not yet loaded is loaded on first request.
 - `index_project()` walks `res://` recursively through `FileSystem`, instantiates a resource for every file a loader recognizes, assigns each a `RID` (`generate_rid`) and caches it by path. A loader whose `requires_immediate_load()` is true is loaded right away (extensions are).
 - `register_resource` adds a resource built in code to the cache.
 

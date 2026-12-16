@@ -45,7 +45,7 @@ A reflected singleton. `init(path)` makes the project path absolute, requires th
 
 ## FileSystem
 
-A reflected singleton through which all disk access goes. Paths may start with a scheme, which `localize_path` swaps for a real directory; every operation localizes first.
+A reflected singleton through which all disk access goes. Paths may start with a scheme, which `to_disk_path` swaps for a real directory; every operation localizes first.
 
 | Scheme | Root |
 | --- | --- |
@@ -53,7 +53,7 @@ A reflected singleton through which all disk access goes. Paths may start with a
 | `engine://` | The directory holding the `feather` executable (SDL's base path). |
 | `user://` | The per-game data directory from SDL's pref path, named by organization and application. |
 
-`globalize_path` is the inverse: a path under a scheme root becomes `scheme://rest`, otherwise the resolved absolute path, so every spelling of one file yields one string (used as the resource cache key). `is_within_project` checks that a path resolves inside the project. Operations include `exists`, `is_file`, `is_directory`, `read_bytes`, `read_text`, `write_bytes`, `write_text`, `file_size`, `last_write_time`, `create_directories`, `copy`, `rename`, `remove`, `remove_all` and `list_directory`; `get_home`, `get_pref` and `get_editor_data_path` are static. Scheme roots are cached and rebuilt only when the project path or user directory changes.
+`to_engine_path` is the inverse: a path under a scheme root becomes `scheme://rest`, otherwise the resolved absolute path, so every spelling of one file yields one string (used as the resource cache key). `is_within_project` checks that a path resolves inside the project. Operations include `exists`, `is_file`, `is_directory`, `read_bytes`, `read_text`, `write_bytes`, `write_text`, `file_size`, `last_write_time`, `create_directories`, `copy`, `rename`, `remove`, `remove_all` and `list_directory`; `get_home`, `get_pref` and `get_editor_data_path` are static. Scheme roots are cached and rebuilt only when the project path or user directory changes.
 
 ## JobScheduler
 
