@@ -6,8 +6,6 @@ module;
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_video.h>
 
-#include <cassert>
-
 module feather.core;
 
 import std;
@@ -37,15 +35,13 @@ Window::Window() : _internal_event(), _fullscreen_mode() {
 	}
 
 	if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
-		std::cerr << SDL_GetError() << std::endl;
-		assert(false);
+		fassert(false, SDL_GetError());
 	}
 
 	const SDL_DisplayMode* dm = SDL_GetCurrentDisplayMode(SDL_GetPrimaryDisplay());
 
 	if (!dm) {
-		std::cerr << SDL_GetError() << std::endl;
-		assert(false);
+		fassert(false, SDL_GetError());
 	}
 
 	_properties.width = dm->w / 2;
