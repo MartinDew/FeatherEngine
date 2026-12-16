@@ -116,7 +116,6 @@ protected:
 public:
 	// Data members don't cross DLLs, so the state sits behind a function.
 	static std::atomic<int>& instantiate_count();
-	// Data members don't cross DLLs, so the state sits behind a function.
 	static std::atomic<int>& load_count();
 
 	TestFormatLoader() = default;
@@ -154,11 +153,8 @@ protected:
 public:
 	// Data members don't cross DLLs, so the state sits behind a function.
 	static std::atomic<size_t>& render_count();
-	// Data members don't cross DLLs, so the state sits behind a function.
 	static std::atomic<size_t>& resize_count();
-	// Data members don't cross DLLs, so the state sits behind a function.
 	static std::mutex& last_scene_mutex();
-	// Data members don't cross DLLs, so the state sits behind a function.
 	static RenderScene& last_scene();
 
 	TestRecordingRenderer() = default;

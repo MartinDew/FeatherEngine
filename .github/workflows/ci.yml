@@ -79,6 +79,14 @@ jobs:
         include:
           - mode: debug
             config:
+              name: Linux shared
+              os: ubuntu-24.04
+              container: "gcc:16.2"
+              toolchain_flag: "--toolchain=gcc --link_mode=shared"
+              shared: true
+
+          - mode: debug
+            config:
               name: Windows LLVM shared
               os: windows-latest
               toolchain_flag: "--toolchain=clang-cl --link_mode=shared"
