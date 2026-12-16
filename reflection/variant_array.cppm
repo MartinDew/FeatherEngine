@@ -10,12 +10,8 @@ export namespace feather {
 class Variant;
 
 class FEATHER_REFLECTION_API VariantArray {
-	class Buffer;
-	// Null means empty, so default construction and moves never allocate. Reads go through _get_buffer().
-	std::unique_ptr<Buffer> _buffer;
-
-	void ensure_unique();
-	const Buffer& _get_buffer() const noexcept;
+	// Copies share the elements until one of them is modified, so copying is a reference count bump.
+	CowVector<Variant> _data;
 
 public:
 	using size_type = size_t;
@@ -26,7 +22,7 @@ public:
 	class const_iterator;
 
 	// Constructors
-	VariantArray();
+	VariantArray() noexcept;
 	explicit VariantArray(size_type count);
 	VariantArray(size_type count, const Variant& value);
 	VariantArray(std::initializer_list<Variant> ilist);
