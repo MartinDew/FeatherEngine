@@ -24,20 +24,20 @@ ByteArray make_bytes(std::initializer_list<int> values) {
 
 TEST(Core_FileSystem, PlainPathsPassThrough) {
 	const Path p = Path("some") / "relative" / "file.txt";
-	EXPECT_EQ(fs().localize_path(p), p);
-	EXPECT_EQ(fs().localize_path("/abs/file"), Path("/abs/file"));
+	EXPECT_EQ(fs().to_disk_path(p), p);
+	EXPECT_EQ(fs().to_disk_path("/abs/file"), Path("/abs/file"));
 }
 
 TEST(Core_FileSystem, LocalizeResUsesProjectPath) {
 	ProjectScope project;
-	EXPECT_EQ(fs().localize_path("res://a/b.txt"), project.get_path() / "a/b.txt");
-	EXPECT_EQ(fs().localize_path("res://"), project.get_path() / "");
+	EXPECT_EQ(fs().to_disk_path("res://a/b.txt"), project.get_path() / "a/b.txt");
+	EXPECT_EQ(fs().to_disk_path("res://"), project.get_path() / "");
 	// Extra separators after the scheme collapse to one.
-	EXPECT_EQ(fs().localize_path("res:///a.txt"), project.get_path() / "a.txt");
+	EXPECT_EQ(fs().to_disk_path("res:///a.txt"), project.get_path() / "a.txt");
 }
 
 TEST(Core_FileSystem, LocalizeEngineUsesBasePath) {
-	const Path localized = fs().localize_path("engine://data.bin");
+	const Path localized = fs().to_disk_path("engine://data.bin");
 	EXPECT_EQ(localized.filename(), "data.bin");
 	EXPECT_TRUE(localized.is_absolute());
 	EXPECT_FALSE(localized.string().starts_with("engine:"));
@@ -45,7 +45,7 @@ TEST(Core_FileSystem, LocalizeEngineUsesBasePath) {
 
 TEST(Core_FileSystem, LocalizeUserUsesUserDirectory) {
 	UserDirScope user;
-	EXPECT_EQ(fs().localize_path("user://save.dat"), user.get_path() / "save.dat");
+	EXPECT_EQ(fs().to_disk_path("user://save.dat"), user.get_path() / "save.dat");
 	EXPECT_TRUE(fs().is_directory("user://"));
 }
 
@@ -54,15 +54,15 @@ TEST(Core_FileSystem, GlobalizeRoundTrips) {
 	UserDirScope user;
 
 	ASSERT_TRUE(fs().write_text("res://a.txt", "x"));
-	EXPECT_EQ(fs().globalize_path(fs().localize_path("res://a.txt")), Path("res://a.txt"));
-	EXPECT_EQ(fs().globalize_path("res://a.txt"), Path("res://a.txt"));
+	EXPECT_EQ(fs().to_engine_path(fs().to_disk_path("res://a.txt")), Path("res://a.txt"));
+	EXPECT_EQ(fs().to_engine_path("res://a.txt"), Path("res://a.txt"));
 
 	ASSERT_TRUE(fs().write_text("user://b.txt", "x"));
-	EXPECT_EQ(fs().globalize_path(fs().localize_path("user://b.txt")), Path("user://b.txt"));
+	EXPECT_EQ(fs().to_engine_path(fs().to_disk_path("user://b.txt")), Path("user://b.txt"));
 
 	ASSERT_TRUE(fs().create_directories("res://dir/sub"));
-	EXPECT_EQ(fs().globalize_path(project / "dir" / "sub"), Path("res://dir/sub"));
-	EXPECT_EQ(fs().globalize_path(project.get_path()), Path("res://"));
+	EXPECT_EQ(fs().to_engine_path(project / "dir" / "sub"), Path("res://dir/sub"));
+	EXPECT_EQ(fs().to_engine_path(project.get_path()), Path("res://"));
 }
 
 TEST(Core_FileSystem, GlobalizeNormalizesEverySpelling) {
@@ -70,27 +70,27 @@ TEST(Core_FileSystem, GlobalizeNormalizesEverySpelling) {
 	ASSERT_TRUE(fs().create_directories("res://d"));
 	ASSERT_TRUE(fs().write_text("res://d/f.txt", "x"));
 	const Path expected("res://d/f.txt");
-	EXPECT_EQ(fs().globalize_path("res://d/f.txt"), expected);
-	EXPECT_EQ(fs().globalize_path("res://d/../d/./f.txt"), expected);
-	EXPECT_EQ(fs().globalize_path(project / "d" / ".." / "d" / "f.txt"), expected);
+	EXPECT_EQ(fs().to_engine_path("res://d/f.txt"), expected);
+	EXPECT_EQ(fs().to_engine_path("res://d/../d/./f.txt"), expected);
+	EXPECT_EQ(fs().to_engine_path(project / "d" / ".." / "d" / "f.txt"), expected);
 }
 
 TEST(Core_FileSystem, GlobalizeOfAnOutsidePathIsTheResolvedPath) {
 	ProjectScope project;
 	TempDir other;
 	ASSERT_TRUE(fs().write_text(other / "f.txt", "x"));
-	EXPECT_EQ(fs().globalize_path(other / "f.txt"), other / "f.txt");
+	EXPECT_EQ(fs().to_engine_path(other / "f.txt"), other / "f.txt");
 }
 
 TEST(Core_FileSystem, GlobalizeOfMissingPathStillResolves) {
 	ProjectScope project;
-	EXPECT_EQ(fs().globalize_path("res://not/there.txt"), Path("res://not/there.txt"));
+	EXPECT_EQ(fs().to_engine_path("res://not/there.txt"), Path("res://not/there.txt"));
 }
 
 TEST(Core_FileSystem, ProjectInsideEngineDirectoryPrefersTheProject) {
 	// The engine root is the executable's directory; a project below it must still globalize as res://.
 	ProjectSettingsScope project_settings;
-	const Path engine_root = fs().localize_path("engine://");
+	const Path engine_root = fs().to_disk_path("engine://");
 	TempDir inside_dir; // not under engine; use a real nested project instead
 	const Path nested =
 			engine_root / std::format("feather_nested_{}", std::chrono::steady_clock::now().time_since_epoch().count());
@@ -99,8 +99,8 @@ TEST(Core_FileSystem, ProjectInsideEngineDirectoryPrefersTheProject) {
 	ASSERT_TRUE(ProjectSettings::get()->init(nested));
 
 	ASSERT_TRUE(fs().write_text("res://inside.txt", "x"));
-	EXPECT_EQ(fs().globalize_path(nested / "inside.txt"), Path("res://inside.txt"));
-	EXPECT_EQ(fs().globalize_path(engine_root / "other.bin"), Path("engine://other.bin"));
+	EXPECT_EQ(fs().to_engine_path(nested / "inside.txt"), Path("res://inside.txt"));
+	EXPECT_EQ(fs().to_engine_path(engine_root / "other.bin"), Path("engine://other.bin"));
 
 	std::filesystem::remove_all(nested);
 }
@@ -138,7 +138,7 @@ TEST(Core_FileSystem, IsWithinProjectFollowsSymlinks) {
 	std::filesystem::create_directory_symlink(project / "real", project / "alias", ec);
 	ASSERT_FALSE(ec);
 	EXPECT_TRUE(fs().is_within_project("res://alias"));
-	EXPECT_EQ(fs().globalize_path("res://alias"), Path("res://real"));
+	EXPECT_EQ(fs().to_engine_path("res://alias"), Path("res://real"));
 }
 
 TEST(Core_FileSystem, ReadAndWriteBytes) {
