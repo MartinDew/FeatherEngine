@@ -59,28 +59,21 @@ rule("feather.deploy_shaders")
     end)
 rule_end()
 
--- Copies flecs/sdl3/flight's shared libraries (if built shared) next to the executable --
--- add_packages() only wires the import lib, not the runtime file itself.
+-- Copies the runtime files of every shared package next to the executable, including packages a
+-- dep adds publicly: add_packages() only links them. libfiles holds bin/*.dll on Windows.
 rule("feather.deploy_shared_deps")
     after_build(function(target)
-        -- target:pkg() only sees the target's own packages; flight comes publicly from core.
-        local function find_pkg(name)
-            local pkg = target:pkg(name)
-            for _, dep in ipairs(target:orderdeps()) do
-                pkg = pkg or dep:pkg(name)
-            end
-            return pkg
-        end
-        for _, pkgname in ipairs({"flecs", "sdl3", "flight"}) do
-            local pkg = find_pkg(pkgname)
-            if pkg then
-                -- installdir(subpath) ignores the arg, returns the root.
-                local libdir = path.join(pkg:installdir(), target:is_plat("windows", "mingw") and "bin" or "lib")
-                for _, pattern in ipairs({"*.dll", "*.so*"}) do
-                    for _, f in ipairs(os.files(path.join(libdir, pattern))) do
-                        local dst = path.join(target:targetdir(), path.filename(f))
-                        os.tryrm(dst)
-                        os.cp(f, dst, {symlink = true})
+        local seen = {}
+        for _, owner in ipairs(table.join({target}, target:orderdeps())) do
+            for _, pkg in ipairs(owner:orderpkgs()) do
+                if not seen[pkg:name()] and pkg:has_shared() then
+                    seen[pkg:name()] = true
+                    for _, f in ipairs(table.wrap(pkg:get("libfiles"))) do
+                        if f:endswith(".dll") or f:match("%.so[%.%d]*$") then
+                            local dst = path.join(target:targetdir(), path.filename(f))
+                            os.tryrm(dst)
+                            os.cp(f, dst, {symlink = true})
+                        end
                     end
                 end
             end
