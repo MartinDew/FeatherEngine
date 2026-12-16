@@ -10,8 +10,36 @@ import :notification;
 
 export namespace feather {
 
+// Raw OS handles, copied by value so the render thread never touches the Window.
+struct X11WindowHandle {
+	unsigned long window;
+	void* display;
+};
+
+struct WaylandWindowHandle {
+	void* surface;
+	void* display;
+};
+
+struct Win32WindowHandle {
+	void* hwnd;
+};
+
+// monostate under the headless dummy video driver, which has no native surface.
+using NativeWindowHandle = std::variant<std::monostate, X11WindowHandle, WaylandWindowHandle, Win32WindowHandle>;
+
 class FEATHER_CORE_API Window {
 public:
+	struct Size {
+		int width;
+		int height;
+	};
+
+	struct Position {
+		int x;
+		int y;
+	};
+
 	struct WindowProperties {
 		int width;
 		int height;
@@ -50,7 +78,10 @@ public:
 
 	inline SDL_Window* get_internal_window() const { return _internal_window; }
 
-	const WindowProperties& properties = _properties;
+	Size get_size() const { return { _properties.width, _properties.height }; }
+	Position get_position() const { return { _properties.x, _properties.y }; }
+	NativeWindowHandle get_native_handle() const;
+
 	const FullscreenMode& fullscreen_mode = _fullscreen_mode;
 
 	void set_fullscreen_mode(const FullscreenMode mode) const;

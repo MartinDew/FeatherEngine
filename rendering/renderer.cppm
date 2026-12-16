@@ -1,6 +1,5 @@
 module;
 
-#include <SDL3/SDL_video.h>
 #include <framework/reflection_macros.h>
 
 #ifndef FEATHER_REFLECTION_PARSER
@@ -27,8 +26,6 @@ protected:
 
 	virtual void _on_resize() = 0;
 	inline virtual void _compile_shader(Shader& shader) {}
-
-	static SDL_Window* _extract_internal_window(Window& window);
 
 	Window* _window;
 

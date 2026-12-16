@@ -9,6 +9,7 @@ export import :mesh_data;
 export import :precision;
 export import :projection;
 export import :quaternion;
+export import :rect2i;
 export import :rtm_interop;
 export import :transform;
 export import :vector2;

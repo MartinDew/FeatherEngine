@@ -84,6 +84,27 @@ void Window::_on_move() {
 	SDL_LogDebug(0, "Window moved to %d,%d", _properties.x, _properties.y);
 }
 
+NativeWindowHandle Window::get_native_handle() const {
+	const SDL_PropertiesID props = SDL_GetWindowProperties(_internal_window);
+
+	if (SDL_HasProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER)) {
+		return X11WindowHandle {
+			.window = static_cast<unsigned long>(SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0)),
+			.display = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr),
+		};
+	}
+	if (SDL_HasProperty(props, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER)) {
+		return WaylandWindowHandle {
+			.surface = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr),
+			.display = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr),
+		};
+	}
+	if (SDL_HasProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER)) {
+		return Win32WindowHandle { .hwnd = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr) };
+	}
+	return std::monostate {};
+}
+
 void Window::set_fullscreen_mode(const FullscreenMode mode) const {
 	switch (mode) {
 	case FullscreenMode::WINDOWED:

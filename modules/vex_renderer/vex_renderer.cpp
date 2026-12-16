@@ -1,7 +1,5 @@
 module;
 
-#include <SDL3/SDL_video.h>
-
 #include <raw_resources/shaders/depth_prepass.slang.gen.h>
 #include <raw_resources/shaders/pbr_forward.slang.gen.h>
 #include <raw_resources/shaders/shadow_depth.slang.gen.h>
@@ -31,44 +29,24 @@ DEFINE_RENDER_DATA_TYPES(vex::BindlessHandle);
 
 using namespace vex;
 
-vex::PlatformWindowHandle VexRenderer::_create_vex_window(Window& window) {
-	Window& engine_window = DisplayServer::get().get_main_window();
-	SDL_Window* internal_window = Renderer::_extract_internal_window(engine_window);
-
-	PlatformWindowHandle vex_window;
-	auto pid = SDL_GetWindowProperties(internal_window);
-#if (__linux__)
-	if (SDL_HasProperty(pid, SDL_PROP_WINDOW_X11_WINDOW_NUMBER)) {
-		vex_window = { PlatformWindowHandle::X11Handle {
-				.window = static_cast<::Window>(SDL_GetNumberProperty(pid, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, {})),
-				.display = static_cast<Display*>(
-						SDL_GetPointerProperty(pid, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr)
-				),
-		} };
+vex::PlatformWindowHandle VexRenderer::_create_vex_window(const NativeWindowHandle& native) {
+#if defined(__linux__)
+	if (const auto* x11 = std::get_if<X11WindowHandle>(&native)) {
+		return { PlatformWindowHandle::X11Handle { .window = static_cast<::Window>(x11->window),
+												   .display = static_cast<Display*>(x11->display) } };
 	}
-	else if (SDL_HasProperty(pid, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER)) {
-		vex_window = { PlatformWindowHandle::WaylandHandle {
-				.window = static_cast<::wl_surface*>(
-						SDL_GetPointerProperty(pid, SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, nullptr)
-				),
-				.display = static_cast<::wl_display*>(
-						SDL_GetPointerProperty(pid, SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER, nullptr)
-				) } };
+	if (const auto* wayland = std::get_if<WaylandWindowHandle>(&native)) {
+		return { PlatformWindowHandle::WaylandHandle { .window = static_cast<::wl_surface*>(wayland->surface),
+													   .display = static_cast<::wl_display*>(wayland->display) } };
 	}
-	else {
-		fassert(false, "VexRenderer : No supported video driver found");
+#elif defined(_WIN32)
+	if (const auto* win32 = std::get_if<Win32WindowHandle>(&native)) {
+		return { PlatformWindowHandle::WindowsHandle { .window = static_cast<HWND>(win32->hwnd) } };
 	}
-#elif (_WIN32)
-	using NativeWindow = HWND;
-	vex_window = { PlatformWindowHandle::WindowsHandle { .window = static_cast<NativeWindow>(SDL_GetPointerProperty(
-																 pid, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr
-														 )) } };
-
-#elifdef __APPLE__
-	// macOS implementation would go here
 #endif
-
-	return vex_window;
+	// macOS is not implemented yet.
+	fassert(false, "VexRenderer : No supported video driver found");
+	return {};
 }
 
 static Path _engine_shader_path() {
@@ -78,13 +56,14 @@ static Path _engine_shader_path() {
 VexRenderer::VexRenderer()
 		: graphics(
 				  vex::GraphicsCreateDesc {
-						  .platformWindow = { .windowHandle =
-													  _create_vex_window(DisplayServer::get().get_main_window()),
+						  .platformWindow = { .windowHandle = _create_vex_window(
+													  DisplayServer::get().get_main_window().get_native_handle()
+											  ),
 											  .width = static_cast<uint32_t>(
-													  DisplayServer::get().get_main_window().properties.width
+													  DisplayServer::get().get_main_window().get_size().width
 											  ),
 											  .height = static_cast<uint32_t>(
-													  DisplayServer::get().get_main_window().properties.height
+													  DisplayServer::get().get_main_window().get_size().height
 											  ) },
 						  .enableGPUDebugLayer = !VEX_SHIPPING,
 						  .enableGPUBasedValidation = !VEX_SHIPPING,
@@ -92,8 +71,8 @@ VexRenderer::VexRenderer()
 		  )
 		, _use_reverse_z { true } {
 	auto& main_window = DisplayServer::get().get_main_window();
-	uint32_t width = main_window.properties.width;
-	uint32_t height = main_window.properties.height;
+	uint32_t width = main_window.get_size().width;
+	uint32_t height = main_window.get_size().height;
 
 	// Depth texture
 	depthTexture = graphics.CreateTexture(
@@ -264,8 +243,7 @@ void VexRenderer::_on_resize() {
 	_shader_draw_desc_cache.clear();
 	_build_draw_descs();
 
-	auto width = _window->properties.width;
-	auto height = _window->properties.height;
+	const auto [width, height] = _window->get_size();
 
 	if (width == 0 || height == 0) {
 		return;
@@ -438,8 +416,9 @@ vex::DrawDesc& VexRenderer::_get_or_build_shader_draw_desc(Shader& shader) {
 void VexRenderer::_render_depth_pre_pass(const RenderScene& capture, vex::CommandContext& ctx) {
 	// Clear and set up depth target
 	ctx.ClearTexture(depthTexture);
-	ctx.SetViewport(0, 0, _window->properties.width, _window->properties.height);
-	ctx.SetScissor(0, 0, _window->properties.width, _window->properties.height);
+	const auto [view_width, view_height] = _window->get_size();
+	ctx.SetViewport(0, 0, view_width, view_height);
+	ctx.SetScissor(0, 0, view_width, view_height);
 
 	const DepthStencilBinding depthStencilBinding { .texture = depthTexture };
 
@@ -570,8 +549,9 @@ void VexRenderer::_render_forward_pass(const RenderScene& capture, vex::CommandC
 	auto backBuffer = graphics.GetCurrentPresentTexture();
 	ctx.ClearTexture(backBuffer);
 
-	ctx.SetViewport(0, 0, _window->properties.width, _window->properties.height);
-	ctx.SetScissor(0, 0, _window->properties.width, _window->properties.height);
+	const auto [view_width, view_height] = _window->get_size();
+	ctx.SetViewport(0, 0, view_width, view_height);
+	ctx.SetScissor(0, 0, view_width, view_height);
 
 	_upload_lights_buffer(capture, ctx);
 

@@ -40,6 +40,8 @@ class FEATHER_RENDERING_API RenderingServer {
 
 	void _run();
 	void _render_function();
+	// Applies a pending resize, then renders scene; shared by the render thread and the single-thread path.
+	void _render_frame(const RenderScene& scene);
 
 	static std::vector<String> _get_renderer_names();
 	static String _get_default_renderer_name();
@@ -47,6 +49,8 @@ class FEATHER_RENDERING_API RenderingServer {
 	std::atomic<bool> _needs_resize { false };
 	// Cached from single_thread_setting in init(); commit_scene_frame reads it every frame.
 	bool _single_thread = false;
+	// The render thread owns a hardware thread the scheduler would otherwise run a worker on.
+	bool _holds_reserved_thread = false;
 
 public:
 	static constexpr Setting<String> renderer_setting { "rendering/renderer" };

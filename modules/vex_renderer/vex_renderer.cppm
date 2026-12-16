@@ -92,7 +92,7 @@ class FEATHER_VEX_RENDERER_API VexRenderer : public Renderer {
 	static float _compute_scene_radius(const RenderScene& capture, const Vector3& center);
 	static Matrix _compute_normal_matrix(const Matrix& modelMatrix);
 
-	static vex::PlatformWindowHandle _create_vex_window(Window& window);
+	static vex::PlatformWindowHandle _create_vex_window(const NativeWindowHandle& native);
 
 protected:
 	void _render_scene(RenderScene capture) override;

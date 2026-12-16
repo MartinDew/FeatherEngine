@@ -7,7 +7,15 @@ namespace feather {
 RenderingServer* RenderingServer::_instance = nullptr;
 
 void RenderingServer::_run() {
+	_holds_reserved_thread = JobScheduler::get()->reserve_thread();
 	_render_thread = std::jthread(bind_method(&RenderingServer::_render_function, this));
+}
+
+void RenderingServer::_render_frame(const RenderScene& scene) {
+	if (_needs_resize.exchange(false, std::memory_order_acq_rel))
+		_renderer->_on_resize();
+
+	_renderer->_render_scene(scene);
 }
 
 void RenderingServer::_render_function() {
@@ -26,11 +34,6 @@ void RenderingServer::_render_function() {
 			break;
 		}
 
-		if (_needs_resize.load(std::memory_order_relaxed)) {
-			_renderer->_on_resize();
-			_needs_resize.store(false, std::memory_order_relaxed);
-		}
-
 		RenderScene scene;
 		{
 			std::lock_guard lock(_write_lock);
@@ -38,7 +41,7 @@ void RenderingServer::_render_function() {
 			scene = _buffers[read_idx]; // O(1) COW copy
 		}
 
-		_renderer->_render_scene(scene);
+		_render_frame(scene);
 	}
 }
 
@@ -48,8 +51,7 @@ RenderingServer::RenderingServer() {
 }
 
 RenderingServer::~RenderingServer() {
-	_render_thread.request_stop();
-	_wait_cv.notify_all();
+	stop();
 	_instance = nullptr;
 }
 
@@ -130,6 +132,10 @@ void RenderingServer::stop() {
 	_wait_cv.notify_all();
 	if (_render_thread.joinable())
 		_render_thread.join();
+	if (_holds_reserved_thread) {
+		JobScheduler::get()->drop_thread();
+		_holds_reserved_thread = false;
+	}
 }
 
 void RenderingServer::begin_scene_frame() {
@@ -172,7 +178,7 @@ void RenderingServer::commit_scene_frame() {
 
 	if (_single_thread) {
 		int read_idx = 1 - _write_idx.load(std::memory_order_acquire);
-		_renderer->_render_scene(_buffers[read_idx]);
+		_render_frame(_buffers[read_idx]);
 		_dirty.store(false, std::memory_order_relaxed);
 	}
 	else {
