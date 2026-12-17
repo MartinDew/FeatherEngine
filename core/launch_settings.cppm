@@ -1,6 +1,5 @@
 module;
 
-#include <framework/singleton_helpers.h>
 
 export module feather.core:launch_settings;
 
@@ -10,9 +9,7 @@ import feather.framework;
 export namespace feather {
 
 // The command line: the project path plus a flag for every EngineSettings entry that asks for one.
-class FEATHER_CORE_API LaunchSettings {
-	FDECLARE_SINGLETON(LaunchSettings)
-
+class FEATHER_CORE_API LaunchSettings : public Singleton<LaunchSettings> {
 	Path _project_path;
 
 public:

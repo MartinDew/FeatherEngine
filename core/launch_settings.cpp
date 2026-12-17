@@ -1,6 +1,5 @@
 module;
 
-#include <framework/singleton_helpers.h>
 
 module feather.core;
 
@@ -9,14 +8,9 @@ import args;
 
 namespace feather {
 
-FSINGLETON_INSTANCE(LaunchSettings);
+LaunchSettings::LaunchSettings() : _project_path(FileSystem::get_current_path()) {}
 
-LaunchSettings::LaunchSettings()
-		: _project_path(FileSystem::get_current_path()) { FSINGLETON_CONSTRUCT_INSTANCE() }
-
-		LaunchSettings::~LaunchSettings() {
-	_instance = nullptr;
-}
+LaunchSettings::~LaunchSettings() {}
 
 static String get_setting_help(const SettingInfo& info) {
 	std::vector<String> notes;

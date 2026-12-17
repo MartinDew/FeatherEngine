@@ -1,6 +1,5 @@
 module;
 
-#include <framework/singleton_helpers.h>
 
 module feather.core;
 
@@ -8,14 +7,10 @@ import std.compat;
 
 namespace feather {
 
-FSINGLETON_INSTANCE(ProjectSettings);
-
 ProjectSettings::~ProjectSettings() {
-	_instance = nullptr;
 }
 
 ProjectSettings::ProjectSettings() : _project_path(FileSystem::get_current_path()) {
-	FSINGLETON_CONSTRUCT_INSTANCE()
 }
 
 bool ProjectSettings::init(const Path& project_path) {

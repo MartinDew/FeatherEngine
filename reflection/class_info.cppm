@@ -1,6 +1,5 @@
 module;
 
-#include <framework/singleton_helpers.h>
 
 export module feather.reflection:class_info;
 
@@ -445,9 +444,13 @@ constexpr ClassInfo ClassInfo::create_from_type() {
 	info.lifecycle = make_lifecycle_hooks<T>();
 
 	// Singletons are owned by the engine and resolved through T::get(); neither they nor abstract classes are created
-	// through reflection. The kinds are independent: a modifier forces one, else a reflected object is detected from
-	// T, and a singleton's private constructor doesn't make it abstract.
-	info.is_singleton = info.has_modifier("singleton"_ss) || (is_reflected_object && is_singleton_v<T>);
+	// through reflection. The kinds are independent: a Singleton<T> base marks a singleton, a modifier forces
+	// abstract and a reflected object is otherwise detected from T. A singleton's
+	// private constructor doesn't make it abstract.
+	info.is_singleton = std::is_base_of_v<Singleton<T>, T>;
+	if (info.is_singleton && !info.has_modifier("singleton"_ss)) {
+		info.modifiers.push_back("singleton"_ss);
+	}
 	info.is_abstract = info.has_modifier("abstract"_ss) ||
 			(is_reflected_object &&
 			 (std::is_abstract_v<T> || (!info.is_singleton && !std::is_default_constructible_v<T>)));

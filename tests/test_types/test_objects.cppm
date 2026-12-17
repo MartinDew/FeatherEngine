@@ -1,7 +1,6 @@
 module;
 
 #include <framework/reflection_macros.h>
-#include <framework/singleton_helpers.h>
 
 #ifndef FEATHER_REFLECTION_PARSER
 #include "test_objects.gen.h"
@@ -77,13 +76,13 @@ public:
 	[[method]] static std::string greet(std::string_view who = "world") { return std::format("hello {}", who); }
 };
 
-class FEATHER_TEST_TYPES_API TestSingleton : public Reflected {
-	FCLASS(singleton);
+class FEATHER_TEST_TYPES_API TestSingleton : public Reflected, public Singleton<TestSingleton> {
+	FCLASS();
 
 	[[get(public), set(public)]] int32_t _counter = 0;
 
 public:
-	TestSingleton();
+	TestSingleton() = default;
 	[[method]] int32_t bump() { return ++_counter; }
 };
 

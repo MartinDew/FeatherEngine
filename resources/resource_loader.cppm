@@ -2,7 +2,6 @@ module;
 
 #include <framework/reflection_macros.h>
 
-#include <framework/singleton_helpers.h>
 #ifndef FEATHER_REFLECTION_PARSER
 #include "resource_loader.gen.h"
 #endif
@@ -17,8 +16,8 @@ import feather.reflection;
 
 export namespace feather {
 
-class FEATHER_RESOURCES_API ResourceLoader : public Reflected {
-	FCLASS(singleton);
+class FEATHER_RESOURCES_API ResourceLoader : public Reflected, public Singleton<ResourceLoader> {
+	FCLASS();
 
 	std::atomic<size_t> m_counter { 1 };
 

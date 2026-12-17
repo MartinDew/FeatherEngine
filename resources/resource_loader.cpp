@@ -1,6 +1,5 @@
 module;
 
-#include <framework/singleton_helpers.h>
 
 module feather.resources;
 
@@ -8,10 +7,7 @@ import std.compat;
 
 namespace feather {
 
-FSINGLETON_INSTANCE(ResourceLoader)
-
 ResourceLoader::ResourceLoader() {
-	FSINGLETON_CONSTRUCT_INSTANCE();
 
 	ClassDB::on_subclass_registered(ResourceFormatLoader::get_class_static(), [](std::string_view class_name) {
 		auto loader = ClassDB::create_object<ResourceFormatLoader>(class_name);

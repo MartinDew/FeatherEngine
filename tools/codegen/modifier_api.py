@@ -77,11 +77,11 @@ class DirEmission:
 
 class Modifier:
     """Base class for a modifier plugged into an FCLASS(...)/FSTRUCT(...)
-    token list, e.g. `FCLASS(singleton)` or `FCLASS(EcsModule)`. Subclass
+    token list, e.g. `FCLASS(abstract)` or `FCLASS(EcsModule)`. Subclass
     and override only the hooks that apply; everything else defaults to
     "contributes nothing" (see the no-op bodies below).
 
-    name        the literal token, e.g. "singleton", "EcsModule".
+    name        the literal token, e.g. "abstract", "EcsModule".
     targets     which declaration kinds this modifier can be attached to.
                 Only {"class"} is consumed by generate_reflection.py today --
                 bind_property_lines/bind_method_lines exist as documented
@@ -110,7 +110,7 @@ class Modifier:
 
     def gen_header_includes(self, cls, ctx: EmitContext) -> list:
         """Extra #include lines (quoted, core-relative, e.g.
-        "framework/singleton_helpers.h") for <header>.gen.h. Deduplicated
+        "framework/reflection_macros.h") for <header>.gen.h. Deduplicated
         across every class in the file by the caller."""
         return []
 
@@ -195,7 +195,7 @@ class Registry:
 
     def resolve(self, raw_tokens) -> list:
         """raw_tokens: the class's raw FCLASS(...)/FSTRUCT(...) modifier
-        tokens, e.g. {"singleton"} or {"System(OnUpdate, Position)"}. Returns
+        tokens, e.g. {"abstract"} or {"System(OnUpdate, Position)"}. Returns
         list[(Modifier, arg_text_or_None)], sorted by modifier name for
         deterministic emission order regardless of how the tokens were
         written. Raises ModifierError for an unknown token or a bare/argued

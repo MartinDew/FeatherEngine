@@ -118,7 +118,7 @@ class ClassDesc:
     header: Path
     fclass_line: int
     tag: str = "class"      # "class" or "struct", as the type was declared
-    modifiers: set = dc_field(default_factory=set)   # raw tokens, e.g. {"singleton", "System(A, B)"}
+    modifiers: set = dc_field(default_factory=set)   # raw tokens, e.g. {"abstract", "System(A, B)"}
     # list[(Modifier, arg_text_or_None)], resolved against the dir's Registry
     # by build_class -- see modifier_api.Registry.resolve. singleton/abstract
     # are no longer special fields: a modifier's presence (and its
