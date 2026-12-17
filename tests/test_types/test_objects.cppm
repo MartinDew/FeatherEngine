@@ -31,6 +31,21 @@ public:
 	[[method]] int32_t get_base_doubled() const { return _base_value * 2; }
 };
 
+// A RefCounted that counts how many instances have been destroyed.
+class FEATHER_TEST_TYPES_API TestCounted : public RefCounted {
+	FCLASS();
+
+public:
+	static inline std::atomic<int> destroyed_count { 0 };
+
+	~TestCounted() override { ++destroyed_count; }
+};
+
+// A second RefCounted class, for casts between unrelated ones.
+class FEATHER_TEST_TYPES_API TestCountedOther : public RefCounted {
+	FCLASS();
+};
+
 class FEATHER_TEST_TYPES_API TestObj : public TestBase {
 	FCLASS();
 

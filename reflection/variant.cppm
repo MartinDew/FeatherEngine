@@ -5,6 +5,7 @@ import feather.framework;
 import :variant_array;
 export import :callable;
 import :reflected;
+import :ref_counted;
 import :reflection_utils;
 import feather.math;
 
@@ -142,6 +143,9 @@ consteval VariantType get_variant_type() {
 	VARIANT_TYPE_OPTION(Path, PATH)
 	VARIANT_TYPE_OPTION(Callable, CALLABLE)
 	// object
+	else if constexpr (is_ref<T>) {
+		return VariantType::OBJECT;
+	}
 	else if constexpr (
 			(std::is_pointer_v<T> && std::is_base_of_v<Reflected, std::remove_pointer_t<T>>) ||
 			std::is_base_of_v<Reflected, T>
@@ -173,6 +177,29 @@ struct ClassInfo;
 
 // Not exported: Variant's storage for a reflected value type, which users reach through get_instance().
 namespace feather {
+
+// An object held by a Variant. Owning only for a RefCounted object some Ref already holds, so a stack or
+// not-yet-wrapped object is never deleted; a non-owning handle never touches its object.
+class FEATHER_REFLECTION_API ObjectHandle {
+	Reflected* _object = nullptr;
+	bool _owning = false;
+
+	void _release() noexcept;
+
+public:
+	ObjectHandle() = default;
+	explicit ObjectHandle(Reflected* object);
+	ObjectHandle(const ObjectHandle& other) noexcept;
+	ObjectHandle(ObjectHandle&& other) noexcept
+			: _object { std::exchange(other._object, nullptr) }
+			, _owning { std::exchange(other._owning, false) } {}
+	ObjectHandle& operator=(const ObjectHandle& other);
+	ObjectHandle& operator=(ObjectHandle&& other) noexcept;
+	~ObjectHandle() { _release(); }
+
+	inline Reflected* get() const noexcept { return _object; }
+	inline bool operator==(const ObjectHandle& other) const noexcept { return _object == other._object; }
+};
 
 // An instance of a reflected value type, owned by its box and managed through the ClassInfo's lifecycle hooks.
 class FEATHER_REFLECTION_API ValueBox {
@@ -226,7 +253,7 @@ FEATHER_VARIANT_STORAGE(STRING, String)
 FEATHER_VARIANT_STORAGE(ARRAY, VariantArray)
 FEATHER_VARIANT_STORAGE(PATH, Path)
 FEATHER_VARIANT_STORAGE(BYTE_ARRAY, ByteArray)
-FEATHER_VARIANT_STORAGE(OBJECT, Reflected*)
+FEATHER_VARIANT_STORAGE(OBJECT, ObjectHandle)
 FEATHER_VARIANT_STORAGE(VALUE, ValueBox)
 FEATHER_VARIANT_STORAGE(CALLABLE, Callable)
 
@@ -258,7 +285,7 @@ class FEATHER_REFLECTION_API Variant {
 			VariantArray,
 			RID,
 			ByteArray,
-			Reflected*,
+			ObjectHandle,
 			ValueBox,
 			Callable>;
 
@@ -286,11 +313,16 @@ public:
 	// Default constructor - NIL
 	inline Variant() : _data(std::monostate {}), _type(VariantType::NIL) {}
 
-	// A reflected object is referenced, never copied in.
+	// A reflected object is referenced, never copied in. A RefCounted one a Ref already holds is kept alive by this
+	// Variant.
 	template <class T>
 		requires(!std::is_const_v<T> && std::is_base_of_v<Reflected, T>)
-	Variant(T& object) : _data { static_cast<Reflected*>(&object) }
+	Variant(T& object) : _data { ObjectHandle(static_cast<Reflected*>(&object)) }
 					   , _type { VariantType::OBJECT } {}
+
+	template <class T>
+	Variant(const Ref<T>& ref) : _data { ObjectHandle(ref.get()) }
+							   , _type { VariantType::OBJECT } {}
 
 	// String literal constructor
 	inline Variant(const char* str) : _data(String(str)), _type(VariantType::STRING) {}
@@ -304,7 +336,7 @@ public:
 
 	// Generic constructor with concept constraint
 	template <VariantCompatible T>
-		requires(!std::is_base_of_v<Reflected, T> && !std::is_same_v<T, Variant>)
+		requires(!std::is_base_of_v<Reflected, T> && !std::is_same_v<T, Variant> && !is_ref<T>)
 	Variant(T value) {
 		constexpr VariantType type = get_variant_type<T>();
 		_type = type;
@@ -333,7 +365,7 @@ public:
 			}
 		}
 		else if constexpr (type == VariantType::OBJECT) {
-			_data = static_cast<Reflected*>(value);
+			_data = ObjectHandle(static_cast<Reflected*>(value));
 		}
 		else if constexpr (type == VariantType::VALUE) {
 			const ClassInfo* info = _find_class_info(FType<T>::name);
@@ -411,6 +443,22 @@ public:
 					return std::unexpected("Variant value is not of the requested class");
 				}
 				return *static_cast<const T*>(box.get());
+			}
+			else if constexpr (is_ref<T>) {
+				using Pointee = typename T::element_type;
+				Reflected* reflected = _object();
+				if (!reflected) {
+					return T {};
+				}
+				Pointee* object = object_cast<Pointee>(reflected);
+				if (!object) {
+					return std::unexpected("Variant object is not of the requested type");
+				}
+				// A Ref over an object no Ref holds would delete it when it dies, a stack object included.
+				if (!static_cast<RefCounted*>(object)->try_reference()) {
+					return std::unexpected("Variant object is not held by any Ref");
+				}
+				return T::adopt(object);
 			}
 			else if constexpr (std::is_base_of_v<Reflected, T>) {
 				static_assert(false, "An object is held by reference: read it as T*, not as a copy");
