@@ -75,7 +75,7 @@ A class can also declare `[[method]] static void _register_settings()`. The sett
 
 `RefCounted` is the base for objects that are freed when their last owner lets go, and `Ref<T>` is the owning pointer to one. The count starts at 0 and only a `Ref` raises it, so an object that is never wrapped in a `Ref`, such as a stack instance, is never deleted. `try_reference()` raises the count only while it is above 0, which lets a non-owning lookup (a cache) tell whether an object is already being destroyed. Reference cycles leak.
 
-A `Variant` holds an object through an `ObjectHandle`. The handle owns a reference only when the object already had one when the handle was made. A handle on any other object, `RefCounted` or not, is a plain pointer and never touches the object, so it can't free it.
+A `Variant` holds an object through an `ObjectHandle`. The handle owns a reference only when the object already had one when the handle was made. A handle on any other object, `RefCounted` or not, is a plain pointer and never touches the object, so it can't free it. Reading such an object back as a `Ref<T>` fails, since a new `Ref` would delete it when it died. A handle made before the first `Ref` exists stays non-owning for good, so it dangles if that `Ref` is later dropped. `Ref(T*)` takes the object to be alive, so a lookup that may race with destruction uses `try_reference()` and `Ref::adopt` instead.
 
 ## Variant and Callable
 

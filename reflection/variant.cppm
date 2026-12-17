@@ -313,7 +313,8 @@ public:
 	// Default constructor - NIL
 	inline Variant() : _data(std::monostate {}), _type(VariantType::NIL) {}
 
-	// A reflected object is referenced, never copied in. A RefCounted one is kept alive by this Variant.
+	// A reflected object is referenced, never copied in. A RefCounted one a Ref already holds is kept alive by this
+	// Variant.
 	template <class T>
 		requires(!std::is_const_v<T> && std::is_base_of_v<Reflected, T>)
 	Variant(T& object) : _data { ObjectHandle(static_cast<Reflected*>(&object)) }
@@ -453,7 +454,11 @@ public:
 				if (!object) {
 					return std::unexpected("Variant object is not of the requested type");
 				}
-				return T(object);
+				// A Ref over an object no Ref holds would delete it when it dies, a stack object included.
+				if (!static_cast<RefCounted*>(object)->try_reference()) {
+					return std::unexpected("Variant object is not held by any Ref");
+				}
+				return T::adopt(object);
 			}
 			else if constexpr (std::is_base_of_v<Reflected, T>) {
 				static_assert(false, "An object is held by reference: read it as T*, not as a copy");

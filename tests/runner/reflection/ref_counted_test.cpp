@@ -144,6 +144,17 @@ TEST_F(RefCounted_Fixture, VariantNeverFreesAnObjectNoRefHolds) {
 	EXPECT_EQ(destroyed(), 1);
 }
 
+TEST_F(RefCounted_Fixture, ReadingAnUnheldObjectBackAsARefFailsInsteadOfDeletingIt) {
+	{
+		TestCounted on_stack;
+		const Variant held { on_stack };
+		auto back = held.as<Ref<TestCounted>>();
+		EXPECT_FALSE(back.has_value());
+		EXPECT_EQ(on_stack.get_reference_count(), 0u);
+	}
+	EXPECT_EQ(destroyed(), 1);
+}
+
 TEST_F(RefCounted_Fixture, VariantOfAPlainObjectIsAPointer) {
 	TestObj object;
 	{
