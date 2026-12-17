@@ -123,12 +123,12 @@ TEST(Resources_ResourceLoader, UnknownExtensionFailsToLoad) {
 }
 
 TEST(Resources_ResourceLoader, RegisterResourceAssignsARid) {
-	auto texture = std::make_shared<Texture>();
+	auto texture = make_ref<Texture>();
 	EXPECT_FALSE(texture->get_rid().is_valid());
 	ResourceLoader::register_resource(texture);
 	EXPECT_TRUE(texture->get_rid().is_valid());
 
-	auto other = std::make_shared<Texture>();
+	auto other = make_ref<Texture>();
 	ResourceLoader::register_resource(other);
 	EXPECT_NE(texture->get_rid(), other->get_rid());
 }

@@ -24,7 +24,7 @@ public:
 	struct EntityRender {
 		Transform transform;
 		const std::shared_ptr<MeshData> triangle_mesh;
-		const std::shared_ptr<Material> material;
+		const Ref<Material> material;
 		uint32_t entity_id = 0; // For debugging/identification
 		bool cast_shadows = true;
 		bool receive_shadows = true;

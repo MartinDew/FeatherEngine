@@ -14,7 +14,7 @@ import feather.reflection;
 
 export namespace feather {
 
-class FEATHER_RESOURCES_API Resource : public Reflected {
+class FEATHER_RESOURCES_API Resource : public RefCounted {
 	FCLASS();
 	friend class ResourceLoader;
 

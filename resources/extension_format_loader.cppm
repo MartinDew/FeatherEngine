@@ -18,8 +18,8 @@ class FEATHER_RESOURCES_API ExtensionFormatLoader : public ResourceFormatLoader 
 	FCLASS();
 
 protected:
-	std::shared_ptr<Resource> instantiate(const Path& path) override;
-	void load(std::shared_ptr<Resource> resource, const Path& path) override;
+	Ref<Resource> instantiate(const Path& path) override;
+	void load(const Ref<Resource>& resource, const Path& path) override;
 	inline bool requires_immediate_load() const override { return true; }
 
 public:

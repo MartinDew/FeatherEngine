@@ -18,13 +18,13 @@ bool MeshFormatLoader::recognize_extension(std::string_view extension) const {
 
 MeshFormatLoader::~MeshFormatLoader() = default;
 
-std::shared_ptr<Resource> MeshFormatLoader::instantiate(const Path& path) {
-	auto mesh = std::make_shared<ComplexMesh>();
+Ref<Resource> MeshFormatLoader::instantiate(const Path& path) {
+	auto mesh = make_ref<ComplexMesh>();
 	mesh->set_path(path.string());
 	return mesh;
 }
 
-void MeshFormatLoader::load(std::shared_ptr<Resource> resource, const Path& path) {
+void MeshFormatLoader::load(const Ref<Resource>& resource, const Path& path) {
 	const aiScene* scene = _importer->ReadFile(
 			path.string(),
 			aiProcess_Triangulate | aiProcess_GenSmoothNormals | aiProcess_FlipUVs | aiProcess_CalcTangentSpace
@@ -65,7 +65,7 @@ void MeshFormatLoader::load(std::shared_ptr<Resource> resource, const Path& path
 		}
 	}
 
-	std::static_pointer_cast<ComplexMesh>(resource)->set_mesh_data(vertices, indices);
+	resource.ref_cast<ComplexMesh>()->set_mesh_data(vertices, indices);
 }
 
 } // namespace feather
