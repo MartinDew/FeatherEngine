@@ -8,15 +8,13 @@ module;
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_stdinc.h>
 
-
 module feather.core;
 
 import std.compat;
 
 namespace feather {
 
-FileSystem::FileSystem() {
-}
+FileSystem::FileSystem() {}
 
 namespace {
 

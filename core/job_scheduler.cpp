@@ -54,8 +54,7 @@ Variant Job::get_result() const {
 	return _state->result;
 }
 
-JobScheduler::JobScheduler() {
-}
+JobScheduler::JobScheduler() {}
 
 Job JobScheduler::schedule(const Callable& callable, JobPriority priority) {
 	return Job(flight::Scheduler::schedule(to_flight(priority), call_task(callable, {})));

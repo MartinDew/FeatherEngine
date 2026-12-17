@@ -330,12 +330,13 @@ def find_class_bodies(text: str):
 
 
 def _parse_base(base_clause: str) -> str:
-    """First base only (mirrors the old _base_name()); strips access/virtual
+    """First base that isn't the Singleton<T> mixin; strips access/virtual
     keywords, template args, and namespace qualification down to a simple
     name."""
-    if not base_clause.strip():
+    bases = [b for b in _split_top_level(base_clause) if b.strip() and not re.match(r"^\s*(?:(?:public|protected|private|virtual)\s+)*(?:feather::)?Singleton\s*<", b)]
+    if not bases:
         return ""
-    first = _split_top_level(base_clause)[0]
+    first = bases[0]
     tokens = [t for t in first.split() if t not in ("public", "protected", "private", "virtual")]
     name = " ".join(tokens)
     return name.split("<")[0].strip().split("::")[-1]

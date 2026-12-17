@@ -1,6 +1,5 @@
 module;
 
-
 export module feather.core:launch_settings;
 
 import std;

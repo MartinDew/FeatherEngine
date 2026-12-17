@@ -19,10 +19,8 @@ export namespace feather {
 
 class Renderer;
 
-class FEATHER_RENDERING_API RenderingServer {
+class FEATHER_RENDERING_API RenderingServer : public Singleton<RenderingServer> {
 	FCLASS(novtable);
-
-	static RenderingServer* _instance;
 
 	[[method]]
 	static void _register_settings();
@@ -54,8 +52,6 @@ public:
 
 	RenderingServer();
 	~RenderingServer();
-
-	static RenderingServer* get();
 
 	void init();
 	void update(double dt) const;

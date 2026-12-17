@@ -1,6 +1,5 @@
 module;
 
-
 module feather.resources;
 
 import std.compat;
@@ -8,7 +7,6 @@ import std.compat;
 namespace feather {
 
 ResourceLoader::ResourceLoader() {
-
 	ClassDB::on_subclass_registered(ResourceFormatLoader::get_class_static(), [](std::string_view class_name) {
 		auto loader = ClassDB::create_object<ResourceFormatLoader>(class_name);
 		if (loader) {

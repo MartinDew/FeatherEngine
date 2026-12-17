@@ -1,6 +1,5 @@
 module;
 
-
 module feather.core;
 
 import std;
@@ -108,7 +107,6 @@ static std::expected<Variant, String> _coerce_to_setting_type(VariantType type, 
 }
 
 EngineSettings::EngineSettings() {
-
 	for (const StaticString& name : ClassDB::get_class_names())
 		_register_class_settings(name.str());
 	_class_hook = ClassDB::on_class_registered(&EngineSettings::_register_class_settings);

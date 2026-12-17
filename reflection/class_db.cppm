@@ -1,6 +1,5 @@
 module;
 
-
 export module feather.reflection:class_db;
 
 import std.compat;

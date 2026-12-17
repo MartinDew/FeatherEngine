@@ -1,17 +1,14 @@
 module;
 
-
 module feather.core;
 
 import std.compat;
 
 namespace feather {
 
-ProjectSettings::~ProjectSettings() {
-}
+ProjectSettings::~ProjectSettings() {}
 
-ProjectSettings::ProjectSettings() : _project_path(FileSystem::get_current_path()) {
-}
+ProjectSettings::ProjectSettings() : _project_path(FileSystem::get_current_path()) {}
 
 bool ProjectSettings::init(const Path& project_path) {
 	auto& fs = *FileSystem::get();

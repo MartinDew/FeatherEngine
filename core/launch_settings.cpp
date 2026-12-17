@@ -1,6 +1,5 @@
 module;
 
-
 module feather.core;
 
 import std;
