@@ -51,3 +51,12 @@ Put the file in its area's directory and it is picked up.
 - **Files.** A test that touches disk uses `TempDir` from the support header.
 
 A Windows cross-build compiles the runner but cannot run it under Wine, so Windows runtime coverage comes from CI.
+
+## Known workaround: data behind functions
+
+A shared Windows build gives dependents an empty API macro, so they never `dllimport`. A data member of an exported class then either fails to link or ends up as a separate copy in each binary. To work around it:
+
+- State that a `test_types` class updates and a test reads, such as `TestFormatLoader::instantiate_count()`, sits behind a static function.
+- `tests/runner/support/test_support.h` spells out the settings handles (`test_settings`) and `npos` (`test_npos`) instead of using the engine's own constants.
+
+This is a workaround, not a design. The fix is to make the API macros import data for dependents. Then the accessors and the duplicated constants can go back to plain members and the engine's own names.
