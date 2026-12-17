@@ -20,7 +20,7 @@ framework → math → reflection → core → resources → rendering → world
 
 | Layer | Contents |
 | --- | --- |
-| `framework` | Containers, `StaticString`, `Delegate`, `RID`, reflection descriptors, global allocator |
+| `framework` | Containers, `StaticString`, `Delegate`, `ResourceUID`, `RID`, reflection descriptors, global allocator |
 | `math` | Vectors, quaternions, matrices, colors, `Transform`, projections |
 | `reflection` | `ClassDB`, `ClassInfo`, `Variant`, `Callable`, `VariantArray` |
 | `core` | `Engine`, `DisplayServer` / `Window`, settings, filesystem, job scheduler, shared libraries |
