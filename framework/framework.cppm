@@ -8,6 +8,7 @@ export import :delegate;
 export import :ftype;
 export import :functions;
 export import :path;
+export import :resource_uid;
 export import :rid;
 export import :singleton;
 export import :spinlock;
