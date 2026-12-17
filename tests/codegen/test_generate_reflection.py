@@ -121,9 +121,9 @@ class FindClassBodies(unittest.TestCase):
 
 class ScanOccurrences(unittest.TestCase):
     def test_finds_macros_with_arguments(self):
-        text = gr.blank_comments_and_literals("class A { FCLASS(singleton); };\nstruct B { FSTRUCT(); };")
+        text = gr.blank_comments_and_literals("class A { FCLASS(abstract); };\nstruct B { FSTRUCT(); };")
         occ = gr.scan_fclass_occurrences(text)
-        self.assertEqual([(o[2], o[3]) for o in occ], [("singleton", "FCLASS"), ("", "FSTRUCT")])
+        self.assertEqual([(o[2], o[3]) for o in occ], [("abstract", "FCLASS"), ("", "FSTRUCT")])
 
     def test_define_lines_are_skipped(self):
         self.assertEqual(gr.scan_fclass_occurrences("#define FCLASS(x) x\n"), [])
@@ -170,12 +170,12 @@ class BuildClass(unittest.TestCase):
 
     def test_modifiers_are_recorded(self):
         classes = parse_classes("""
-            class A : public Reflected { FCLASS(singleton); };
+            class A : public Reflected { FCLASS(abstract); };
             class B : public Reflected { FCLASS(abstract); };
             struct C { FSTRUCT(); };
         """)
         by_name = {c.name: c for c in classes}
-        self.assertEqual(by_name["A"].modifiers, {"singleton"})
+        self.assertEqual(by_name["A"].modifiers, {"abstract"})
         self.assertEqual(by_name["B"].modifiers, {"abstract"})
         self.assertTrue(by_name["C"].is_value_type)
         self.assertFalse(by_name["A"].is_value_type)

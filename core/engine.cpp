@@ -4,20 +4,9 @@ import std;
 
 namespace feather {
 
-Engine* Engine::_instance = nullptr;
+Engine::Engine() = default;
 
-Engine::Engine() {
-	fassert(!_instance);
-	_instance = this;
-}
-
-Engine::~Engine() {
-	_instance = nullptr;
-}
-
-Engine& Engine::get() {
-	return *_instance;
-}
+Engine::~Engine() = default;
 
 void Engine::_register_settings() {
 	[[maybe_unused]] EngineSettings& settings = *EngineSettings::get();

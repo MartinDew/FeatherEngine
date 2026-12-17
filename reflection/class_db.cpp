@@ -1,17 +1,12 @@
 module;
 
-#include <framework/singleton_helpers.h>
-
 module feather.reflection;
 
 import std;
 
 namespace feather {
 
-FSINGLETON_INSTANCE(ClassDB);
-
 ClassDB::ClassDB() {
-	FSINGLETON_CONSTRUCT_INSTANCE()
 	register_class<Reflected>();
 	register_class<RefCounted>();
 }
@@ -21,10 +16,10 @@ ClassDB::~ClassDB() {
 }
 
 void ClassDB::clear() {
-	_instance->_class_infos.clear();
-	_instance->_enum_infos.clear();
-	_instance->_subclass_delegates.clear();
-	_instance->_class_registered_delegate.clear();
+	get()->_class_infos.clear();
+	get()->_enum_infos.clear();
+	get()->_subclass_delegates.clear();
+	get()->_class_registered_delegate.clear();
 }
 
 Reflected* ClassDB::instantiate(StaticString class_name) {

@@ -9,6 +9,7 @@ export import :ftype;
 export import :functions;
 export import :path;
 export import :rid;
+export import :singleton;
 export import :spinlock;
 export import :static_indexed_array;
 export import :static_string;

@@ -4,8 +4,6 @@ import std;
 
 namespace feather {
 
-RenderingServer* RenderingServer::_instance = nullptr;
-
 void RenderingServer::_run() {
 	_render_thread = std::jthread(bind_method(&RenderingServer::_render_function, this));
 }
@@ -42,15 +40,11 @@ void RenderingServer::_render_function() {
 	}
 }
 
-RenderingServer::RenderingServer() {
-	fassert(!_instance);
-	_instance = this;
-}
+RenderingServer::RenderingServer() = default;
 
 RenderingServer::~RenderingServer() {
 	_render_thread.request_stop();
 	_wait_cv.notify_all();
-	_instance = nullptr;
 }
 
 void RenderingServer::_register_settings() {
@@ -87,9 +81,9 @@ void RenderingServer::init() {
 	_renderer = ClassDB::create_object<Renderer>(StaticString(renderer_name));
 	fassert(_renderer.get(), std::format("Failed to create renderer of type {}", renderer_name));
 
-	DisplayServer::get().get_main_window().register_notification(Notification::WINDOW_RESIZED, [&flag = _needs_resize] {
-		flag.store(true, std::memory_order_relaxed);
-	});
+	DisplayServer::get()->get_main_window().register_notification(
+			Notification::WINDOW_RESIZED, [&flag = _needs_resize] { flag.store(true, std::memory_order_relaxed); }
+	);
 
 	_single_thread = single_thread_setting.get();
 
@@ -188,11 +182,6 @@ void RenderingServer::use_renderer(std::string_view name) {
 void RenderingServer::compile_shader(const Ref<Shader>& shader) {
 	fassert(_renderer.get(), "no renderer set");
 	_renderer->_compile_shader(*shader);
-}
-
-RenderingServer* RenderingServer::get() {
-	fassert(_instance, "instance not yet initialized for RenderingServer");
-	return _instance;
 }
 
 } //namespace feather

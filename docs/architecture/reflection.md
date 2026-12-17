@@ -54,7 +54,6 @@ Modifiers go in `FCLASS(...)` or `FSTRUCT(...)`.
 
 | Modifier | Effect |
 | --- | --- |
-| `singleton` | Adds the singleton boilerplate. The class is never created through reflection. |
 | `abstract` | Forces the abstract flag. Abstract and non-default-constructible types are also detected from the type. |
 | `novtable` | A value type that does not derive from `Reflected`. `FSTRUCT` implies it. |
 | `builtin`, `builtin(Alias)` | A type `Variant` stores natively. It gets a descriptor but no `ClassDB` entry. |

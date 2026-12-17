@@ -2,14 +2,13 @@ module;
 
 #include <framework/reflection_macros.h>
 
-#include <framework/singleton_helpers.h>
 #ifndef FEATHER_REFLECTION_PARSER
 #include "job_scheduler.gen.h"
 #endif
 
 export module feather.core:job_scheduler;
 
-import std;
+import std.compat;
 import feather.framework;
 import feather.reflection;
 import flight;
@@ -46,8 +45,8 @@ public:
 	bool operator==(const Job& other) const { return _state == other._state; }
 };
 
-class FEATHER_CORE_API JobScheduler : public Reflected, public flight::Scheduler {
-	FCLASS(singleton);
+class FEATHER_CORE_API JobScheduler : public Reflected, public flight::Scheduler, public Singleton<JobScheduler> {
+	FCLASS();
 
 public:
 	JobScheduler();

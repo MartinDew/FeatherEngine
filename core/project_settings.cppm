@@ -2,7 +2,6 @@ module;
 
 #include <framework/reflection_macros.h>
 
-#include <framework/singleton_helpers.h>
 #ifndef FEATHER_REFLECTION_PARSER
 #include "project_settings.gen.h"
 #endif
@@ -16,8 +15,8 @@ import :engine_settings;
 
 export namespace feather {
 
-class FEATHER_CORE_API ProjectSettings final : public Reflected {
-	FCLASS(singleton);
+class FEATHER_CORE_API ProjectSettings final : public Reflected, public Singleton<ProjectSettings> {
+	FCLASS();
 
 	[[get(public), set(public)]]
 	Path _project_path;

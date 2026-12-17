@@ -2,14 +2,13 @@ module;
 
 #include <framework/reflection_macros.h>
 
-#include <framework/singleton_helpers.h>
 #ifndef FEATHER_REFLECTION_PARSER
 #include "filesystem.gen.h"
 #endif
 
 export module feather.core:filesystem;
 
-import std;
+import std.compat;
 import feather.framework;
 import feather.reflection;
 
@@ -17,8 +16,8 @@ export namespace feather {
 
 // All disk access goes through here. Paths may start with a scheme (res://, user://, engine://),
 // which to_disk_path swaps for the real directory; every disk operation converts to a disk path first.
-class FEATHER_CORE_API FileSystem final : public Reflected {
-	FCLASS(singleton);
+class FEATHER_CORE_API FileSystem final : public Reflected, public Singleton<FileSystem> {
+	FCLASS();
 
 public:
 	FileSystem();

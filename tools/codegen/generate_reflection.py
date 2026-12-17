@@ -118,7 +118,7 @@ class ClassDesc:
     header: Path
     fclass_line: int
     tag: str = "class"      # "class" or "struct", as the type was declared
-    modifiers: set = dc_field(default_factory=set)   # raw tokens, e.g. {"singleton", "System(A, B)"}
+    modifiers: set = dc_field(default_factory=set)   # raw tokens, e.g. {"abstract", "System(A, B)"}
     # list[(Modifier, arg_text_or_None)], resolved against the dir's Registry
     # by build_class -- see modifier_api.Registry.resolve. singleton/abstract
     # are no longer special fields: a modifier's presence (and its
@@ -330,12 +330,13 @@ def find_class_bodies(text: str):
 
 
 def _parse_base(base_clause: str) -> str:
-    """First base only (mirrors the old _base_name()); strips access/virtual
+    """First base that isn't the Singleton<T> mixin; strips access/virtual
     keywords, template args, and namespace qualification down to a simple
     name."""
-    if not base_clause.strip():
+    bases = [b for b in _split_top_level(base_clause) if b.strip() and not re.match(r"^\s*(?:(?:public|protected|private|virtual)\s+)*(?:feather::)?Singleton\s*<", b)]
+    if not bases:
         return ""
-    first = _split_top_level(base_clause)[0]
+    first = bases[0]
     tokens = [t for t in first.split() if t not in ("public", "protected", "private", "virtual")]
     name = " ".join(tokens)
     return name.split("<")[0].strip().split("::")[-1]
