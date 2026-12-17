@@ -18,9 +18,6 @@ class FEATHER_REFLECTION_API RefCounted : public Reflected {
 	std::atomic<uint32_t> _refs { 0 };
 
 protected:
-	// Called when the last reference goes. Frees the object; a class whose memory must be released by the module that
-	// created it overrides this.
-	virtual void _destroy_self() noexcept;
 
 	RefCounted() = default;
 	// A copy is a new object with its own count.

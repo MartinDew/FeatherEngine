@@ -8,13 +8,14 @@ Extension::Extension(const std::string_view& name, const std::string_view& entry
 		: _extension_name(name)
 		, _entry_point(entry_point) {}
 
+Extension::~Extension() {
+	_destroy_self();
+	// Destructors are called buttom up, so the library stays mapped until the destructor has run inside it.
+}
+
 void Extension::_destroy_self() noexcept {
-	// The library stays mapped until the destructor has run inside it.
-	std::shared_ptr<SharedLibrary> library = std::move(_library_handle);
 	if (_destroy_fn)
 		_destroy_fn(this);
-	else
-		RefCounted::_destroy_self();
 }
 
 } // namespace feather
