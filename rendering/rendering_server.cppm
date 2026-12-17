@@ -1,6 +1,7 @@
 module;
 
 #include <framework/reflection_macros.h>
+#include <framework/singleton_helpers.h>
 
 #ifndef FEATHER_REFLECTION_PARSER
 #include "rendering_server.gen.h"
@@ -22,7 +23,7 @@ class Renderer;
 class FEATHER_RENDERING_API RenderingServer {
 	FCLASS(novtable);
 
-	static RenderingServer* _instance;
+	FDECLARE_SINGLETON(RenderingServer);
 
 	[[method]]
 	static void _register_settings();
@@ -54,8 +55,6 @@ public:
 
 	RenderingServer();
 	~RenderingServer();
-
-	static RenderingServer* get();
 
 	void init();
 	void update(double dt) const;

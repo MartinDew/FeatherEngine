@@ -1,7 +1,6 @@
 module;
 
 #include <flecs.h>
-#include <framework/singleton_helpers.h>
 
 module feather.world;
 
@@ -9,10 +8,7 @@ import std;
 
 namespace feather {
 
-FSINGLETON_INSTANCE(WorldSim);
-
 WorldSim::WorldSim() : fixed_tick { _world.timer().interval(Engine::simulation_time) } {
-	FSINGLETON_CONSTRUCT_INSTANCE()
 #if BETA
 	_world.set<flecs::Rest>({});
 #endif

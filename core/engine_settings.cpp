@@ -111,8 +111,6 @@ static std::expected<Variant, String> _coerce_to_setting_type(VariantType type, 
 FSINGLETON_INSTANCE(EngineSettings);
 
 EngineSettings::EngineSettings() {
-	FSINGLETON_CONSTRUCT_INSTANCE()
-
 	for (const StaticString& name : ClassDB::get_class_names())
 		_register_class_settings(name.str());
 	_class_hook = ClassDB::on_class_registered(&EngineSettings::_register_class_settings);
@@ -120,7 +118,6 @@ EngineSettings::EngineSettings() {
 
 EngineSettings::~EngineSettings() {
 	ClassDB::unregister_class_delegate(_class_hook);
-	_instance = nullptr;
 }
 
 void EngineSettings::_register_class_settings(std::string_view class_name) {

@@ -8,19 +8,13 @@ module;
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_stdinc.h>
 
-#include <framework/singleton_helpers.h>
-
 module feather.core;
 
 import std.compat;
 
 namespace feather {
 
-FSINGLETON_INSTANCE(FileSystem);
-
-FileSystem::FileSystem() {
-	FSINGLETON_CONSTRUCT_INSTANCE()
-}
+FileSystem::FileSystem() = default;
 
 namespace {
 

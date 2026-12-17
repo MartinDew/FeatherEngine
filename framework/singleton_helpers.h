@@ -1,7 +1,6 @@
 #pragma once
 
 #include <concepts>
-#include <format>
 #include <type_traits>
 
 namespace feather {
@@ -17,14 +16,15 @@ concept is_singleton_v =
 
 } // namespace feather
 
-// get() is defined next to _instance (FSINGLETON_INSTANCE) so the data access stays in the
-// module that owns it: dependents call the exported function instead of reading _instance.
+// The guard member holds the registration in _instance for the object's lifetime; get() is defined beside
+// _instance (FSINGLETON_INSTANCE or generated code) so the data stays in the owning module.
 #define FDECLARE_SINGLETON(_type)                                                                                      \
 	static _type* _instance;                                                                                           \
-	_type(_type&) = delete;                                                                                            \
-	_type& operator=(const _type&) = delete;                                                                           \
+	SingletonGuard<_type> _singleton_guard { _instance, this };                                                        \
                                                                                                                        \
 public:                                                                                                                \
+	_type(const _type&) = delete;                                                                                      \
+	_type& operator=(const _type&) = delete;                                                                           \
 	static _type* get();                                                                                               \
                                                                                                                        \
 private:
@@ -32,11 +32,6 @@ private:
 #define FSINGLETON_INSTANCE(_name)                                                                                     \
 	_name* _name::_instance = nullptr;                                                                                 \
 	_name* _name::get() {                                                                                              \
-		if (!_instance)                                                                                                \
-			fassert(false, std::format("Singleton {} not instantiated but an attempt to get was made", #_name));       \
+		fassert(_instance, "Singleton " #_name " not instantiated but an attempt to get was made");                    \
 		return _instance;                                                                                              \
 	}
-
-#define FSINGLETON_CONSTRUCT_INSTANCE()                                                                                \
-	fassert(!_instance, "Singleton is already initialized");                                                           \
-	_instance = this;

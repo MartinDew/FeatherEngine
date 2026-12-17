@@ -11,7 +11,7 @@ export namespace feather {
 
 // The command line: the project path plus a flag for every EngineSettings entry that asks for one.
 class FEATHER_CORE_API LaunchSettings {
-	FDECLARE_SINGLETON(LaunchSettings)
+	FDECLARE_SINGLETON(LaunchSettings);
 
 	Path _project_path;
 

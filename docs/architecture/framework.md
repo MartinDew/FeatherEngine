@@ -11,7 +11,7 @@ The framework module is the bottom layer. It depends on nothing else in the engi
 
 ## Singletons
 
-Engine services are singletons constructed explicitly by `Main`, `DefaultEngine` or a test, never through reflection. `FDECLARE_SINGLETON` and `FSINGLETON_INSTANCE` generate `get()` and assert the instance exists; `FCLASS(singleton)` adds the same boilerplate. `get()` is defined in the owning module so that dependents call a function instead of reading a variable across a module boundary.
+Engine services are singletons constructed explicitly by `Main`, `DefaultEngine` or a test, never through reflection. `FDECLARE_SINGLETON` adds the instance slot, a `SingletonGuard` member that fills it for the object's lifetime, and `get()`, which asserts the instance exists. `FCLASS(singleton)` adds the same and the generated register file defines `_instance` and `get()`; a class outside reflection defines them with `FSINGLETON_INSTANCE`. `get()` is defined in the owning module so that dependents call a function instead of reading a variable across a module boundary.
 
 ## Reflection descriptors
 

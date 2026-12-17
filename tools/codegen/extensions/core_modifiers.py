@@ -15,9 +15,10 @@ from modifier_api import Modifier
 
 
 class SingletonModifier(Modifier):
-    """FCLASS(singleton). Reflection contract with FDECLARE_SINGLETON/
-    FSINGLETON_INSTANCE (framework/singleton_helpers.h): adds the
-    get()/instance boilerplate to the class body. The name reaches
+    """FCLASS(singleton). Reflection contract with FDECLARE_SINGLETON
+    (framework/singleton_helpers.h): adds the get()/instance/guard
+    declarations to the class body and defines _instance and get() in the
+    register file, so the class needs no singleton code of its own. The name reaches
     FType::modifiers, which ClassInfo::create_from_type reads to mark the
     class as not creatable through reflection (the engine constructs the
     single instance itself; reflection only ever resolves it via T::get()).
@@ -32,6 +33,16 @@ class SingletonModifier(Modifier):
 
     def gen_body_lines(self, cls, ctx):
         return [("pre", f"FDECLARE_SINGLETON({cls.name});")]
+
+    def register_cpp_definitions(self, cls, ctx):
+        n = cls.name
+        return [
+            f"{n}* {n}::_instance = nullptr;",
+            f"{n}* {n}::get() {{",
+            f'\tfassert(_instance, "Singleton {n} not instantiated but an attempt to get was made");',
+            "\treturn _instance;",
+            "}",
+        ]
 
 class AbstractModifier(Modifier):
     """FCLASS(abstract). Usually redundant -- ClassInfo::create_from_type

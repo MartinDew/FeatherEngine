@@ -1,23 +1,17 @@
+module;
+#include <framework/singleton_helpers.h>
+
 module feather.core;
 
 import std;
 
 namespace feather {
 
-Engine* Engine::_instance = nullptr;
+FSINGLETON_INSTANCE(Engine);
 
-Engine::Engine() {
-	fassert(!_instance);
-	_instance = this;
-}
+Engine::Engine() = default;
 
-Engine::~Engine() {
-	_instance = nullptr;
-}
-
-Engine& Engine::get() {
-	return *_instance;
-}
+Engine::~Engine() = default;
 
 void Engine::_register_settings() {
 	[[maybe_unused]] EngineSettings& settings = *EngineSettings::get();

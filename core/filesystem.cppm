@@ -9,7 +9,7 @@ module;
 
 export module feather.core:filesystem;
 
-import std;
+import std.compat;
 import feather.framework;
 import feather.reflection;
 

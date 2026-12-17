@@ -11,12 +11,9 @@ namespace feather {
 
 FSINGLETON_INSTANCE(LaunchSettings);
 
-LaunchSettings::LaunchSettings()
-		: _project_path(FileSystem::get_current_path()) { FSINGLETON_CONSTRUCT_INSTANCE() }
+LaunchSettings::LaunchSettings() : _project_path(FileSystem::get_current_path()) {}
 
-		LaunchSettings::~LaunchSettings() {
-	_instance = nullptr;
-}
+LaunchSettings::~LaunchSettings() = default;
 
 static String get_setting_help(const SettingInfo& info) {
 	std::vector<String> notes;

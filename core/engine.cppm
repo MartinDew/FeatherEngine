@@ -1,6 +1,7 @@
 module;
 
 #include <framework/reflection_macros.h>
+#include <framework/singleton_helpers.h>
 
 #ifndef FEATHER_REFLECTION_PARSER
 #include "engine.gen.h"
@@ -17,7 +18,7 @@ export namespace feather {
 class FEATHER_CORE_API Engine {
 	FCLASS(novtable);
 
-	static Engine* _instance;
+	FDECLARE_SINGLETON(Engine);
 
 	[[method]]
 	static void _register_settings();
@@ -36,8 +37,6 @@ public:
 	virtual ~Engine();
 
 	virtual bool run() = 0;
-
-	static Engine& get();
 
 	static bool is_editor();
 	static bool is_demo();

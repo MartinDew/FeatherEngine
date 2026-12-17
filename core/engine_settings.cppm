@@ -47,7 +47,7 @@ struct FEATHER_CORE_API SettingInfo {
 
 // Every setting the engine and its modules expose, by name, holding its value as a Variant.
 class FEATHER_CORE_API EngineSettings {
-	FDECLARE_SINGLETON(EngineSettings)
+	FDECLARE_SINGLETON(EngineSettings);
 
 public:
 	using ChangedCallback = std::function<void(const Variant&)>;

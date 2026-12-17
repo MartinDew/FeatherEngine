@@ -11,7 +11,6 @@ namespace feather {
 FSINGLETON_INSTANCE(ClassDB);
 
 ClassDB::ClassDB() {
-	FSINGLETON_CONSTRUCT_INSTANCE()
 	register_class<Reflected>();
 	register_class<RefCounted>();
 }
