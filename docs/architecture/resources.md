@@ -1,14 +1,14 @@
 # Resources
 
-A resource is an asset the engine loads and caches by path: meshes, textures, materials, shaders and extension libraries. Each has a `RID`, the path it came from, and a loaded flag.
+A resource is an asset the engine loads and caches by path: meshes, textures, materials, shaders and extension libraries. Each has a random `ResourceUID`, the path it came from, and a loaded flag.
 
 ## Lifetime
 
-Resources are `RefCounted` and held through `Ref<T>`; a resource is freed when its last `Ref` (or a `Variant` holding one) goes. `ResourceLoader` caches what it loads with `Ref`s, so a loaded resource stays alive for the whole run.
+Resources are `RefCounted` and held through `Ref<T>`; a resource is freed when its last `Ref` (or a `Variant` holding one) goes. The path cache and `Resource::find_by_uid` hold raw pointers and never keep a resource alive: a lookup takes a reference with `try_reference`, which fails for a resource already being destroyed, and `~Resource` removes its own entries. A resource nobody references is loaded again on the next request. The count starts at 0 and only a `Ref` raises it, so an object that is never wrapped in one, such as a stack instance, is never deleted.
 
 ## Loading
 
-`ResourceLoader` finds the loader for a file by its extension. When the project starts, `index_project()` walks `res://` and creates a resource for every file some loader recognizes, without loading it. A resource is loaded the first time it is requested, except for loaders that ask for immediate loading, which is how extensions get in before anything else runs. The cache key is the path from `FileSystem::to_engine_path`, so every spelling of a file finds the same resource.
+`ResourceLoader` finds the loader for a file by its extension. A resource is loaded the first time it is requested. When the project starts, `index_project()` walks `res://` and loads the files whose loader asks for immediate loading, which is how extensions get in before anything else runs; the loader keeps those alive for the whole run. The cache key is the path from `FileSystem::to_engine_path`, so every spelling of a file finds the same resource.
 
 Loaders are reflected classes derived from `ResourceFormatLoader`. The loader creates one of each as it is registered, so adding a loader, from the engine or from a project library, is just registering the class.
 

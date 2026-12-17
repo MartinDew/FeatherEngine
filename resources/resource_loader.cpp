@@ -6,77 +6,6 @@ import std.compat;
 
 namespace feather {
 
-static Path import_path(Path path) {
-	path += ".import";
-	return path;
-}
-
-std::optional<RID> ResourceLoader::_read_rid(const Path& path) {
-	auto text = FileSystem::get()->read_text(import_path(path));
-	if (!text)
-		return std::nullopt;
-
-	auto entries = TomlSerializer::parse(*text, import_path(path).string());
-	if (!entries) {
-		std::println(std::cerr, "warning: ignoring import file: {}", entries.error());
-		return std::nullopt;
-	}
-
-	for (const auto& [name, value] : *entries) {
-		if (name != "resource/rid")
-			continue;
-		auto id = value.as<int64_t>();
-		if (id && *id > 0)
-			return RID { static_cast<size_t>(*id) };
-	}
-	return std::nullopt;
-}
-
-// Keeps generate_rid() from handing out an ID that a file already owns.
-void ResourceLoader::_reserve_rid(RID rid) {
-	auto& counter = get()->m_counter;
-	size_t next = counter.load(std::memory_order_relaxed);
-	while (next <= rid.id && !counter.compare_exchange_weak(next, rid.id + 1, std::memory_order_relaxed)) {
-	}
-}
-
-// Reuses the ID saved beside the file, or generates one and saves it.
-void ResourceLoader::_assign_rid(const Path& path, const Ref<Resource>& res) {
-	const bool on_disk = !path.empty() && FileSystem::get()->is_file(path);
-
-	// A copied sidecar repeats an ID, so only the first resource to claim it keeps it.
-	if (on_disk) {
-		if (auto saved = _read_rid(path); saved && !get()->_cache.contains(*saved)) {
-			res->_rid = *saved;
-			_reserve_rid(*saved);
-			return;
-		}
-	}
-
-	res->_rid = generate_rid();
-	if (on_disk)
-		_write_rid(path, res);
-}
-
-void ResourceLoader::_write_rid(Path path, const Ref<Resource>& res) {
-	if (Engine::is_demo())
-		return;
-
-	auto& fs = *FileSystem::get();
-
-	fassert(res->_rid.is_valid(), "Resource must have a valid RID to write it to disk");
-	fassert(!path.empty(), "Path must not be empty");
-
-	// engine:// files and symlinks leading out of the project are never tagged.
-	if (!fs.is_within_project(path))
-		return;
-
-	TomlBuilder builder;
-	builder.add_entry("resource/rid", Variant { res->_rid.id });
-	String content = builder.build();
-	fs.write_text(import_path(path), content);
-}
-
 ResourceLoader::ResourceLoader() {
 	ClassDB::on_subclass_registered(ResourceFormatLoader::get_class_static(), [](std::string_view class_name) {
 		auto loader = ClassDB::create_object<ResourceFormatLoader>(class_name);
@@ -87,13 +16,8 @@ ResourceLoader::ResourceLoader() {
 	});
 };
 
-RID ResourceLoader::generate_rid() {
-	return RID { get()->m_counter.fetch_add(1, std::memory_order_relaxed) };
-}
-
-void ResourceLoader::register_resource(Ref<Resource> res) {
-	_assign_rid(res->get_path(), res);
-	get()->_cache[res->_rid] = res;
+Ref<Resource> ResourceLoader::get_by_uid(ResourceUID uid) {
+	return Resource::find_by_uid(uid);
 }
 
 static String strip_extension(const Path& path) {
@@ -105,19 +29,18 @@ Ref<Resource> ResourceLoader::load(const Path& path) {
 	auto extension = strip_extension(path);
 	auto disk_path = FileSystem::get()->to_disk_path(path);
 	const String key = FileSystem::get()->to_engine_path(disk_path).string();
+	auto& self = *get();
 
-	auto it = get()->_path_cache.find(key);
-	if (it != get()->_path_cache.end()) {
-		auto res = it->second;
-		if (!res->is_loaded()) {
-			for (const auto& loader : get()->_format_loaders) {
+	if (Ref<Resource> cached = Resource::_find_by_path(key)) {
+		if (!cached->is_loaded()) {
+			for (const auto& loader : self._format_loaders) {
 				if (loader->recognize_extension(extension)) {
-					loader->load(res, disk_path);
+					loader->load(cached, disk_path);
 					break;
 				}
 			}
 		}
-		return res;
+		return cached;
 	}
 
 	if (extension.empty()) {
@@ -125,15 +48,17 @@ Ref<Resource> ResourceLoader::load(const Path& path) {
 		return nullptr;
 	}
 
-	for (const auto& loader : get()->_format_loaders) {
+	for (const auto& loader : self._format_loaders) {
 		if (loader->recognize_extension(extension)) {
-			auto res = loader->instantiate(disk_path);
+			Ref<Resource> res = loader->instantiate(disk_path);
 			if (!res)
 				return nullptr;
-			_assign_rid(disk_path, res);
-			get()->_cache[res->_rid] = res;
-			get()->_path_cache[key] = res;
 			loader->load(res, disk_path);
+			// Published once loaded, so a concurrent load never finds a half-filled resource.
+			if (Ref<Resource> existing = Resource::_claim_cache_key(*res, key))
+				return existing;
+			if (loader->requires_immediate_load())
+				self._pinned.push_back(res);
 			return res;
 		}
 	}
@@ -160,48 +85,27 @@ void ResourceLoader::index_project() {
 	if (!fs.is_directory(project_root))
 		return;
 
+	auto& self = *get();
 	size_t count = 0;
-	const std::vector<Path> files = fs.list_directory(project_root, true);
 
-	// Saved IDs are reserved first, so a new file listed earlier can't take one.
-	for (Path path : files) {
-		if (path.extension() != ".import")
-			continue;
-		if (auto saved = _read_rid(path.replace_extension()))
-			_reserve_rid(*saved);
-	}
-
-	for (const Path& path : files) {
+	for (const Path& path : fs.list_directory(project_root, true)) {
 		if (!fs.is_file(path))
 			continue;
 
-		const String key = fs.to_engine_path(path).string();
-		if (_path_cache.contains(key))
-			continue;
-
-		auto extension = strip_extension(path);
-
-		for (const auto& loader : _format_loaders) {
+		const auto extension = strip_extension(path);
+		for (const auto& loader : self._format_loaders) {
 			if (!loader->recognize_extension(extension))
 				continue;
 
-			auto res = loader->instantiate(path);
-			if (!res)
-				break; // loader explicitly declined (e.g. DLL without _load_extension)
-
-			_assign_rid(path, res);
-			_cache[res->_rid] = res;
-			_path_cache[key] = res;
-			++count;
-
-			if (loader->requires_immediate_load()) {
-				loader->load(res, path);
-			}
+			// Only loaders that must run before anything else (extensions) have work to do at startup; the rest
+			// load when first requested.
+			if (loader->requires_immediate_load() && load(path))
+				++count;
 			break;
 		}
 	}
 
-	std::println(std::cout, "ResourceLoader: Indexed {} project resources.", count);
+	std::println(std::cout, "ResourceLoader: Loaded {} startup resources.", count);
 }
 
 } // namespace feather

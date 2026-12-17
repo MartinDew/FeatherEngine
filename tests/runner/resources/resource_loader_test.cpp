@@ -21,32 +21,6 @@ std::shared_ptr<ResourceFormatLoader> find_registered(std::string_view class_nam
 
 } // namespace
 
-TEST(Resources_ResourceLoader, GenerateRidIsUniqueAndValid) {
-	std::set<size_t> seen;
-	for (int i = 0; i < 100; ++i) {
-		const RID rid = ResourceLoader::generate_rid();
-		EXPECT_TRUE(rid.is_valid());
-		EXPECT_TRUE(seen.insert(rid.id).second);
-	}
-}
-
-TEST(Resources_ResourceLoader, GenerateRidIsUniqueAcrossThreads) {
-	std::vector<std::vector<size_t>> per_thread(4);
-	{
-		std::vector<std::jthread> threads;
-		for (auto& ids : per_thread) {
-			threads.emplace_back([&ids] {
-				for (int i = 0; i < 200; ++i)
-					ids.push_back(ResourceLoader::generate_rid().id);
-			});
-		}
-	}
-	std::set<size_t> all;
-	for (const auto& ids : per_thread)
-		all.insert(ids.begin(), ids.end());
-	EXPECT_EQ(all.size(), 800u);
-}
-
 TEST(Resources_ResourceLoader, FormatLoadersRegisterThemselvesThroughClassDB) {
 	const int before = TestFormatLoader::instantiate_count();
 	ProjectScope project;
@@ -63,7 +37,7 @@ TEST(Resources_ResourceLoader, LoadsThroughTheMatchingLoader) {
 	ASSERT_NE(resource, nullptr);
 	EXPECT_EQ(resource->get_text(), "payload");
 	EXPECT_TRUE(resource->is_loaded());
-	EXPECT_TRUE(resource->get_rid().is_valid());
+	EXPECT_TRUE(resource->get_uid().is_valid());
 	EXPECT_EQ(resource->get_path(), project / "load_basic.ftest");
 }
 
@@ -77,7 +51,7 @@ TEST(Resources_ResourceLoader, LoadCachesByPath) {
 	const auto second = loader().load("res://cache_me.ftest");
 	ASSERT_NE(first, nullptr);
 	EXPECT_EQ(first, second);
-	EXPECT_EQ(first->get_rid(), second->get_rid());
+	EXPECT_EQ(first->get_uid(), second->get_uid());
 	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 1);
 	EXPECT_EQ(TestFormatLoader::load_count(), loaded + 1);
 }
@@ -94,7 +68,7 @@ TEST(Resources_ResourceLoader, EverySpellingOfAPathSharesOneResource) {
 	EXPECT_EQ(by_scheme, by_dotdot);
 }
 
-TEST(Resources_ResourceLoader, DistinctPathsGetDistinctResourcesAndRids) {
+TEST(Resources_ResourceLoader, DistinctPathsGetDistinctResourcesAndUids) {
 	ProjectScope project;
 	ASSERT_TRUE(FileSystem::get()->write_text("res://distinct_a.ftest", "a"));
 	ASSERT_TRUE(FileSystem::get()->write_text("res://distinct_b.ftest", "b"));
@@ -102,7 +76,7 @@ TEST(Resources_ResourceLoader, DistinctPathsGetDistinctResourcesAndRids) {
 	const auto b = loader().load<TestResource>("res://distinct_b.ftest");
 	ASSERT_TRUE(a && b);
 	EXPECT_NE(a, b);
-	EXPECT_NE(a->get_rid(), b->get_rid());
+	EXPECT_NE(a->get_uid(), b->get_uid());
 	EXPECT_EQ(a->get_text(), "a");
 	EXPECT_EQ(b->get_text(), "b");
 }
@@ -122,15 +96,144 @@ TEST(Resources_ResourceLoader, UnknownExtensionFailsToLoad) {
 	EXPECT_NE(testing::internal::GetCapturedStderr().find("No loader"), std::string::npos);
 }
 
-TEST(Resources_ResourceLoader, RegisterResourceAssignsARid) {
+TEST(Resources_ResourceLoader, EveryResourceGetsADistinctUidWhenCreated) {
 	auto texture = make_ref<Texture>();
-	EXPECT_FALSE(texture->get_rid().is_valid());
-	ResourceLoader::register_resource(texture);
-	EXPECT_TRUE(texture->get_rid().is_valid());
-
 	auto other = make_ref<Texture>();
-	ResourceLoader::register_resource(other);
-	EXPECT_NE(texture->get_rid(), other->get_rid());
+	EXPECT_TRUE(texture->get_uid().is_valid());
+	EXPECT_TRUE(other->get_uid().is_valid());
+	EXPECT_NE(texture->get_uid(), other->get_uid());
+}
+
+TEST(Resources_ResourceLoader, GetByUidFindsALiveResourceOnly) {
+	auto texture = make_ref<Texture>();
+	const ResourceUID uid = texture->get_uid();
+	EXPECT_EQ(ResourceLoader::get_by_uid(uid), texture);
+	texture.reset();
+	EXPECT_EQ(ResourceLoader::get_by_uid(uid), nullptr);
+}
+
+TEST(Resources_ResourceLoader, CacheDoesNotKeepResourcesAlive) {
+	ProjectScope project;
+	ASSERT_TRUE(FileSystem::get()->write_text("res://dropped.ftest", "x"));
+	const int instantiated = TestFormatLoader::instantiate_count();
+	ResourceUID uid;
+	{
+		const auto first = loader().load("res://dropped.ftest");
+		ASSERT_NE(first, nullptr);
+		uid = first->get_uid();
+	}
+	EXPECT_EQ(ResourceLoader::get_by_uid(uid), nullptr);
+	const auto second = loader().load("res://dropped.ftest");
+	ASSERT_NE(second, nullptr);
+	EXPECT_NE(second->get_uid(), uid);
+	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 2);
+}
+
+TEST(Resources_ResourceLoader, VariantKeepsAResourceAlive) {
+	auto texture = make_ref<Texture>();
+	const ResourceUID uid = texture->get_uid();
+	Variant held { texture };
+	texture.reset();
+	EXPECT_NE(ResourceLoader::get_by_uid(uid), nullptr);
+	held = Variant();
+	EXPECT_EQ(ResourceLoader::get_by_uid(uid), nullptr);
+}
+
+TEST(Resources_ResourceLoader, VariantNeverFreesAnObjectNoRefHolds) {
+	Texture on_stack;
+	{
+		Variant held { on_stack };
+		Variant copy = held;
+	}
+	EXPECT_TRUE(on_stack.get_uid().is_valid());
+}
+
+namespace {
+
+// Unsubscribes on scope exit, so a failed assertion never leaves a callback pointing at dead locals.
+class FreedSubscription {
+	Resource::FreedListenerId _id;
+
+public:
+	explicit FreedSubscription(const Resource::FreedCallback& callback) : _id { Resource::on_freed(callback) } {}
+	~FreedSubscription() { Resource::unregister_on_freed(_id); }
+	FreedSubscription(const FreedSubscription&) = delete;
+	FreedSubscription& operator=(const FreedSubscription&) = delete;
+	void unsubscribe() { Resource::unregister_on_freed(_id); }
+};
+
+} // namespace
+
+TEST(Resources_Resource, OnFreedReportsEachFreedResourceOnce) {
+	std::vector<ResourceUID> freed;
+	FreedSubscription subscription([&freed](ResourceUID uid) { freed.push_back(uid); });
+	ResourceUID first;
+	{
+		auto texture = make_ref<Texture>();
+		first = texture->get_uid();
+		EXPECT_TRUE(freed.empty());
+	}
+	ASSERT_EQ(freed.size(), 1u);
+	EXPECT_EQ(freed[0], first);
+	subscription.unsubscribe();
+	{
+		auto unseen = make_ref<Texture>();
+	}
+	EXPECT_EQ(freed.size(), 1u);
+}
+
+TEST(Resources_Resource, OnFreedCallbackMayUseTheRegistryAndUnsubscribe) {
+	int calls = 0;
+	bool found_after_free = true;
+	Resource::FreedListenerId id = -1;
+	id = Resource::on_freed([&](ResourceUID uid) {
+		++calls;
+		found_after_free = ResourceLoader::get_by_uid(uid) != nullptr;
+		Resource::unregister_on_freed(id);
+	});
+	{
+		auto texture = make_ref<Texture>();
+	}
+	{
+		auto second = make_ref<Texture>();
+	}
+	EXPECT_EQ(calls, 1);
+	EXPECT_FALSE(found_after_free);
+}
+
+TEST(Resources_Resource, OnFreedIsNotifiedForResourcesFreedOnOtherThreads) {
+	std::atomic<int> freed { 0 };
+	FreedSubscription subscription([&freed](ResourceUID) { ++freed; });
+	{
+		std::vector<std::jthread> threads;
+		for (int i = 0; i < 4; ++i)
+			threads.emplace_back([] {
+				for (int j = 0; j < 50; ++j)
+					auto texture = make_ref<Texture>();
+			});
+	}
+	EXPECT_EQ(freed.load(), 200);
+}
+
+TEST(Resources_Resource, UnregisteringWaitsForACallbackAlreadyRunning) {
+	std::atomic<bool> in_callback { false };
+	std::atomic<bool> release { false };
+	std::atomic<bool> finished { false };
+	auto subscription = std::make_unique<FreedSubscription>([&](ResourceUID) {
+		in_callback = true;
+		while (!release)
+			std::this_thread::yield();
+		finished = true;
+	});
+	std::jthread freer([] { auto texture = make_ref<Texture>(); });
+	while (!in_callback)
+		std::this_thread::yield();
+	std::jthread releaser([&] {
+		std::this_thread::sleep_for(std::chrono::milliseconds(50));
+		release = true;
+	});
+	subscription.reset();
+	EXPECT_TRUE(finished.load());
 }
 
 TEST(Resources_ResourceLoader, AddAndRemoveFormatLoader) {
@@ -174,41 +277,20 @@ TEST(Resources_ResourceLoader, FirstMatchingLoaderWins) {
 	loader().remove_resource_format_loader(second);
 }
 
-TEST(Resources_ResourceLoader, IndexProjectInstantiatesWithoutLoading) {
+TEST(Resources_ResourceLoader, IndexProjectLeavesOrdinaryResourcesUnloaded) {
 	ProjectScope project;
 	ASSERT_TRUE(FileSystem::get()->create_directories("res://index/deeper"));
 	ASSERT_TRUE(FileSystem::get()->write_text("res://index/a.ftest", "a"));
 	ASSERT_TRUE(FileSystem::get()->write_text("res://index/deeper/b.ftest", "b"));
-	ASSERT_TRUE(FileSystem::get()->write_text("res://index/ignored.zzz_unknown", "c"));
 	const int instantiated = TestFormatLoader::instantiate_count();
-	const int loaded = TestFormatLoader::load_count();
 
 	loader().index_project();
-	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 2);
-	EXPECT_EQ(TestFormatLoader::load_count(), loaded);
+	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated);
 
-	// A second pass finds everything indexed already.
-	loader().index_project();
-	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 2);
-
-	// Loading an indexed resource fills it in place instead of making another.
 	const auto resource = loader().load<TestResource>("res://index/a.ftest");
 	ASSERT_NE(resource, nullptr);
 	EXPECT_EQ(resource->get_text(), "a");
-	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 2);
-	EXPECT_EQ(TestFormatLoader::load_count(), loaded + 1);
-	EXPECT_EQ(loader().load("res://index/a.ftest"), resource);
-	EXPECT_EQ(TestFormatLoader::load_count(), loaded + 1);
-}
-
-TEST(Resources_ResourceLoader, IndexProjectSkipsFilesAlreadyLoaded) {
-	ProjectScope project;
-	ASSERT_TRUE(FileSystem::get()->write_text("res://preloaded.ftest", "x"));
-	const auto resource = loader().load("res://preloaded.ftest");
-	const int instantiated = TestFormatLoader::instantiate_count();
-	loader().index_project();
-	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated);
-	EXPECT_EQ(loader().load("res://preloaded.ftest"), resource);
+	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 1);
 }
 
 TEST(Resources_ResourceLoader, IndexProjectOnMissingProjectDirectoryDoesNothing) {
