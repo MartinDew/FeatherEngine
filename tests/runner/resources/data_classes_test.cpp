@@ -5,12 +5,12 @@ import feather.test_types;
 
 using namespace feather;
 
-TEST(Resources_Resource, PathAndRid) {
-	auto resource = std::make_shared<TestResource>();
+TEST(Resources_Resource, PathAndUid) {
+	auto resource = make_ref<TestResource>();
 	EXPECT_TRUE(resource->get_path().empty());
 	resource->set_path("res://a.ftest");
 	EXPECT_EQ(resource->get_path(), Path("res://a.ftest"));
-	EXPECT_FALSE(resource->get_rid().is_valid());
+	EXPECT_TRUE(resource->get_uid().is_valid());
 	EXPECT_FALSE(resource->is_loaded());
 	resource->set_text("x");
 	EXPECT_TRUE(resource->is_loaded());
@@ -86,7 +86,7 @@ TEST(Resources_Material, PbrDefaults) {
 
 TEST(Resources_Material, PbrTexturesAndFactors) {
 	PBRMaterial material;
-	auto texture = std::make_shared<Texture>();
+	auto texture = make_ref<Texture>();
 	material.set_base_color_texture(texture);
 	material.set_normal_texture(texture);
 	material.set_metallic_roughness_texture(texture);
@@ -108,7 +108,7 @@ TEST(Resources_Material, PlaceholderSharesOneShader) {
 
 TEST(Resources_Material, ShaderMaterialHoldsItsShader) {
 	ShaderMaterial material;
-	auto shader = std::make_shared<Shader>();
+	auto shader = make_ref<Shader>();
 	material.set_shader(shader);
 	EXPECT_EQ(material.get_shader(), shader);
 }

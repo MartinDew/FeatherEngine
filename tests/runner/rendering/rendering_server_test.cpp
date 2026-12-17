@@ -53,7 +53,12 @@ TEST_F(Rendering_RenderingServer, InstanceIsClearedWhenTheServerDies) {
 TEST_F(Rendering_RenderingServer, HeadlessInitPicksTheNullRenderer) {
 	server->init();
 	server->update(0.016);
-	server->compile_shader(std::make_shared<Shader>());
+	server->compile_shader(make_ref<Shader>());
+}
+
+TEST_F(Rendering_RenderingServer, FreeIgnoresIdsItDoesNotHold) {
+	server->free(RID { 12345 });
+	server->free(RID::invalid());
 }
 
 TEST_F(Rendering_RenderingServer, InitWorksRepeatedlyAcrossServers) {

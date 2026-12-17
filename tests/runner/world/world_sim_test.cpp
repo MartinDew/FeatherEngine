@@ -160,7 +160,7 @@ TEST_F(World_WorldSim, RenderingModulePushesMeshesAndLights) {
 	transform.position = Vector3(1, 2, 3);
 	Entity mesh_entity = world.entity("mesh_entity");
 	mesh_entity.set<Transform>(transform);
-	mesh_entity.set<MeshInstance>({ std::make_shared<BoxMesh>() });
+	mesh_entity.set<MeshInstance>({ make_ref<BoxMesh>() });
 	sim->add_to_scene(mesh_entity);
 
 	Entity light_entity = world.entity("light_entity");
@@ -186,10 +186,10 @@ TEST_F(World_WorldSim, RenderingModulePushesMeshesAndLights) {
 TEST_F(World_WorldSim, RenderingModuleSubmitsMaterials) {
 	sim->init();
 	World& world = *sim->get_world();
-	auto material = std::make_shared<PBRMaterial>();
+	auto material = make_ref<PBRMaterial>();
 	Entity entity = world.entity("with_material");
 	entity.set<Transform>(Transform());
-	entity.set<MeshInstance>({ std::make_shared<BoxMesh>() });
+	entity.set<MeshInstance>({ make_ref<BoxMesh>() });
 	entity.set<MaterialInstance>({ material });
 	sim->add_to_scene(entity);
 	sim->update(0.016);
@@ -204,11 +204,11 @@ TEST_F(World_WorldSim, OnlyTheActiveScenesEntitiesAreRendered) {
 	Entity inactive_scene = sim->create_scene("inactive");
 	Entity hidden = world.entity("hidden");
 	hidden.set<Transform>(Transform());
-	hidden.set<MeshInstance>({ std::make_shared<BoxMesh>() });
+	hidden.set<MeshInstance>({ make_ref<BoxMesh>() });
 	hidden.child_of(inactive_scene);
 	Entity loose = world.entity("loose");
 	loose.set<Transform>(Transform());
-	loose.set<MeshInstance>({ std::make_shared<BoxMesh>() });
+	loose.set<MeshInstance>({ make_ref<BoxMesh>() });
 
 	sim->update(0.016);
 	EXPECT_EQ(get_last_scene().get_entity_count(), 0u);
@@ -231,7 +231,7 @@ TEST_F(World_WorldSim, EachUpdateStartsAFreshRenderScene) {
 	sim->init();
 	Entity entity = sim->get_world()->entity("once");
 	entity.set<Transform>(Transform());
-	entity.set<MeshInstance>({ std::make_shared<BoxMesh>() });
+	entity.set<MeshInstance>({ make_ref<BoxMesh>() });
 	sim->add_to_scene(entity);
 	sim->update(0.016);
 	sim->update(0.016);

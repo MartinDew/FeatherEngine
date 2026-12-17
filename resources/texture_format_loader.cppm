@@ -18,8 +18,8 @@ class FEATHER_RESOURCES_API TextureFormatLoader : public ResourceFormatLoader {
 	FCLASS();
 
 protected:
-	std::shared_ptr<Resource> instantiate(const Path& path) override;
-	void load(std::shared_ptr<Resource> resource, const Path& path) override;
+	Ref<Resource> instantiate(const Path& path) override;
+	void load(const Ref<Resource>& resource, const Path& path) override;
 
 public:
 	bool recognize_extension(std::string_view extension) const override;

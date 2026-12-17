@@ -79,6 +79,6 @@ A `Variant` holds an object through an `ObjectHandle`. The handle owns a referen
 
 ## Variant and Callable
 
-`Variant` is the one value type that properties, method arguments and scripts exchange. It holds `nil`, bool, int, float, the math types, `RID`, `String`, arrays, paths, byte arrays, an object, a reflected value type or a `Callable`. Objects are held by pointer. Value types and the rest are held by value, and reading a property copies it out, so a `Variant` never points into storage owned by something else. `get`, `set` and `call` walk the class chain from the most derived class and enforce the reflected access level.
+`Variant` is the one value type that properties, method arguments and scripts exchange. It holds `nil`, bool, int, float, the math types, `String`, arrays, paths, byte arrays, an object, a reflected value type or a `Callable`. Objects are held by pointer. Value types and the rest are held by value, and reading a property copies it out, so a `Variant` never points into storage owned by something else. `get`, `set` and `call` walk the class chain from the most derived class and enforce the reflected access level.
 
 `Callable` is a function value that can live in a `Variant`. It wraps a function and marshals its arguments to and from `Variant`. Copies share state, and missing trailing arguments are filled from the defaults. `VariantArray` is a copy-on-write array of `Variant`.

@@ -28,6 +28,7 @@ class FEATHER_RENDERING_API RenderingServer {
 	static void _register_settings();
 
 	std::unique_ptr<Renderer> _renderer = nullptr;
+	Resource::FreedListenerId _freed_listener = -1;
 
 	std::array<RenderScene, 2> _buffers;
 	std::atomic<int> _write_idx { 0 };
@@ -72,7 +73,11 @@ public:
 	template <class T> void use_renderer() { _renderer = std::make_unique<T>(); }
 	void use_renderer(std::string_view name);
 
-	void compile_shader(const std::shared_ptr<Shader>& shader);
+	void compile_shader(const Ref<Shader>& shader);
+
+	// Releases what this server holds for the resource with this id; ignores ids it doesn't know. Runs on whichever
+	// thread freed the resource.
+	void free(RID rid);
 };
 
 } //namespace feather

@@ -8,7 +8,7 @@ bool ExtensionFormatLoader::recognize_extension(std::string_view extension) cons
 	return extension == "dll" || extension == "so" || extension == "dylib";
 }
 
-std::shared_ptr<Resource> ExtensionFormatLoader::instantiate(const Path& path) {
+Ref<Resource> ExtensionFormatLoader::instantiate(const Path& path) {
 	auto lib = std::make_shared<SharedLibrary>();
 	if (!lib->load(path.string())) {
 		std::cerr << "ExtensionFormatLoader: Failed to load library: " << path << ": "
@@ -40,17 +40,15 @@ std::shared_ptr<Resource> ExtensionFormatLoader::instantiate(const Path& path) {
 		return nullptr;
 	}
 
-	// Capture `lib` in the deleter so the library stays mapped for the full
-	// duration of destroy_fn's call -- ext_raw's own destructor drops its
-	// _library_handle reference as part of running inside destroy_fn.
-	std::shared_ptr<Extension> ext(ext_raw, [destroy_fn, lib](Extension* p) { destroy_fn(p); });
+	Ref<Extension> ext(ext_raw);
 	ext->_library_handle = lib;
+	ext->_destroy_fn = destroy_fn;
 	ext->set_path(path);
 	return ext;
 }
 
-void ExtensionFormatLoader::load(std::shared_ptr<Resource> resource, const Path& path) {
-	auto ext = std::static_pointer_cast<Extension>(resource);
+void ExtensionFormatLoader::load(const Ref<Resource>& resource, const Path& path) {
+	auto ext = resource.ref_cast<Extension>();
 	Callable entry_fn = ext->_library_handle->get_symbol(ext->get_entry_point());
 	if (entry_fn.is_valid()) {
 		entry_fn.call();

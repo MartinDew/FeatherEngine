@@ -45,9 +45,15 @@ void RenderingServer::_render_function() {
 RenderingServer::RenderingServer() {
 	fassert(!_instance);
 	_instance = this;
+	_freed_listener = Resource::on_freed([this](ResourceUID uid) {
+		const RID rid { uid.id };
+		if (rid.is_valid())
+			free(rid);
+	});
 }
 
 RenderingServer::~RenderingServer() {
+	Resource::unregister_on_freed(_freed_listener);
 	_render_thread.request_stop();
 	_wait_cv.notify_all();
 	_instance = nullptr;
@@ -185,7 +191,12 @@ void RenderingServer::use_renderer(std::string_view name) {
 	fassert(_renderer.get(), std::format("Failed to create renderer of type {}", name));
 }
 
-void RenderingServer::compile_shader(const std::shared_ptr<Shader>& shader) {
+void RenderingServer::free(RID rid) {
+	// Unimplemented. It probably shouldn't be a uid you receive here but an id that was given by the server when the
+	// resource was created. (A handle of some sort)
+}
+
+void RenderingServer::compile_shader(const Ref<Shader>& shader) {
 	fassert(_renderer.get(), "no renderer set");
 	_renderer->_compile_shader(*shader);
 }
