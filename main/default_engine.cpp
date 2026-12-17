@@ -37,7 +37,7 @@ inline void _setup_demo_scene(WorldSim& _world_sim) {
 	Transform t3 { { 2, -1, -3 }, Quaternion::from_euler(1.f, 0, 0), Vector3::one };
 	Transform t4 { { 0, 2, -3 }, Quaternion::from_euler(1.f, 0, 0), Vector3::one };
 
-	auto material = std::make_shared<PBRMaterial>();
+	auto material = make_ref<PBRMaterial>();
 	material->set_base_color_factor({ .7f, .7f, .0f });
 
 	struct Move {};
@@ -47,29 +47,29 @@ inline void _setup_demo_scene(WorldSim& _world_sim) {
 	auto _ = w.entity("Box1")
 					 .child_of(s)
 					 .emplace<Transform>(t1)
-					 .emplace<MeshInstance>(std::make_shared<BoxMesh>())
+					 .emplace<MeshInstance>(make_ref<BoxMesh>())
 					 .emplace<MaterialInstance>(material)
 					 .add<Move>();
 
 	_ = w.entity("Box2")
 				.child_of(s)
 				.emplace<Transform>(t2)
-				.emplace<MeshInstance>(std::make_shared<BoxMesh>())
+				.emplace<MeshInstance>(make_ref<BoxMesh>())
 				.emplace<MaterialInstance>(material)
 				.add<Move>();
 
 	w.entity(s, "Box3")
 			.emplace<Transform>(t3)
-			.emplace<MeshInstance>(std::make_shared<BoxMesh>())
+			.emplace<MeshInstance>(make_ref<BoxMesh>())
 			.emplace<MaterialInstance>(material)
 			.add<Move>();
 
-	w.entity("BoxChild").emplace<Transform>(t4).emplace<MeshInstance>(std::make_shared<BoxMesh>()).child_of(_);
+	w.entity("BoxChild").emplace<Transform>(t4).emplace<MeshInstance>(make_ref<BoxMesh>()).child_of(_);
 
 	w.entity("Floor")
 			.child_of(s)
 			.emplace<Transform>(Vector3 { 0, -2, 0 }, Quaternion::identity, Vector3 { 200, 0.1f, 200 })
-			.emplace<MeshInstance>(std::make_shared<BoxMesh>());
+			.emplace<MeshInstance>(make_ref<BoxMesh>());
 
 	auto dir = Vector3 { -0.5f, -1.0f, -1.f };
 	Light l { .type = LightType::Directional,

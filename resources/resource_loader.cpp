@@ -26,7 +26,7 @@ RID ResourceLoader::generate_rid() {
 	return RID { get()->m_counter.fetch_add(1, std::memory_order_relaxed) };
 }
 
-void ResourceLoader::register_resource(std::shared_ptr<Resource> res) {
+void ResourceLoader::register_resource(Ref<Resource> res) {
 	res->_rid = generate_rid();
 	get()->_cache[res->_rid] = res;
 }
@@ -36,7 +36,7 @@ static String strip_extension(const Path& path) {
 	return String(std::string_view(ext).substr(ext.starts_with('.') ? 1 : 0));
 }
 
-std::shared_ptr<Resource> ResourceLoader::load(const Path& path) {
+Ref<Resource> ResourceLoader::load(const Path& path) {
 	auto extension = strip_extension(path);
 	auto disk_path = FileSystem::get()->to_disk_path(path);
 	const String key = FileSystem::get()->to_engine_path(disk_path).string();

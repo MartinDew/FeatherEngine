@@ -22,8 +22,8 @@ class FEATHER_RESOURCES_API ResourceLoader : public Reflected {
 
 	std::atomic<size_t> m_counter { 1 };
 
-	std::unordered_map<RID, std::shared_ptr<Resource>> _cache;
-	std::unordered_map<String, std::shared_ptr<Resource>> _path_cache;
+	std::unordered_map<RID, Ref<Resource>> _cache;
+	std::unordered_map<String, Ref<Resource>> _path_cache;
 	std::vector<std::shared_ptr<ResourceFormatLoader>> _format_loaders;
 
 public:
@@ -33,13 +33,12 @@ public:
 
 	// Allows manually registering a resource
 	// Useful for resources that are static and don't need to be loaded
-	static void register_resource(std::shared_ptr<Resource> res);
+	static void register_resource(Ref<Resource> res);
 
-	std::shared_ptr<Resource> load(const Path& path);
+	Ref<Resource> load(const Path& path);
 	template <std::derived_from<Resource> T>
-	std::shared_ptr<T> load(const Path& path) {
-		auto ptr = load(path);
-		return std::static_pointer_cast<T>(ptr);
+	Ref<T> load(const Path& path) {
+		return load(path).template ref_cast<T>();
 	}
 
 	void add_resource_format_loader(std::shared_ptr<ResourceFormatLoader> loader);

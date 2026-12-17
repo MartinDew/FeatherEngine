@@ -23,10 +23,10 @@ class FEATHER_RESOURCES_API ResourceFormatLoader : public Reflected {
 
 protected:
 	// Create a resource instance with path set but data not loaded
-	virtual std::shared_ptr<Resource> instantiate(const Path& path) = 0;
+	virtual Ref<Resource> instantiate(const Path& path) = 0;
 
 	// Fill data into an existing resource instance (called after instantiate, or for reload)
-	virtual void load(std::shared_ptr<Resource> resource, const Path& path) = 0;
+	virtual void load(const Ref<Resource>& resource, const Path& path) = 0;
 
 	// If true, index_project calls load() immediately after instantiate
 	inline virtual bool requires_immediate_load() const { return false; }

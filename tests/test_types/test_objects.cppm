@@ -110,8 +110,8 @@ class FEATHER_TEST_TYPES_API TestFormatLoader : public ResourceFormatLoader {
 	FCLASS();
 
 protected:
-	std::shared_ptr<Resource> instantiate(const Path& path) override;
-	void load(std::shared_ptr<Resource> resource, const Path& path) override;
+	Ref<Resource> instantiate(const Path& path) override;
+	void load(const Ref<Resource>& resource, const Path& path) override;
 
 public:
 	// Data members don't cross DLLs, so the state sits behind a function.
@@ -129,12 +129,12 @@ class FEATHER_TEST_TYPES_API TestManualFormatLoader : public ResourceFormatLoade
 	int _tag;
 
 protected:
-	std::shared_ptr<Resource> instantiate(const Path& path) override {
-		auto resource = std::make_shared<TestResource>();
+	Ref<Resource> instantiate(const Path& path) override {
+		auto resource = make_ref<TestResource>();
 		resource->set_path(path);
 		return resource;
 	}
-	void load(std::shared_ptr<Resource> resource, const Path& path) override {
+	void load(const Ref<Resource>& resource, const Path& path) override {
 		static_cast<TestResource&>(*resource).set_text(std::format("manual {}", _tag));
 	}
 
