@@ -26,7 +26,7 @@ function apply(target)
     end
 
     if not has_config("enable_exceptions") then
-        if is_msvc() and not is_clang_cl() then
+        if is_msvc() then
             target:add("cxflags", "/EHs-c-", {force = true})
             target:add("defines", "_HAS_EXCEPTIONS=0")
         else
