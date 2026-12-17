@@ -185,9 +185,42 @@ Variant Variant::default_value(const ClassInfo& info) {
 	return from_value(info, nullptr);
 }
 
+ObjectHandle::ObjectHandle(Reflected* object) : _object { object } {
+	_owning = _object && _object->is_ref_counted() && static_cast<RefCounted*>(_object)->try_reference();
+}
+
+ObjectHandle::ObjectHandle(const ObjectHandle& other) noexcept : _object { other._object }, _owning { other._owning } {
+	if (_owning)
+		static_cast<RefCounted*>(_object)->reference();
+}
+
+void ObjectHandle::_release() noexcept {
+	if (_owning)
+		static_cast<RefCounted*>(_object)->unreference();
+	_object = nullptr;
+	_owning = false;
+}
+
+ObjectHandle& ObjectHandle::operator=(const ObjectHandle& other) {
+	// Reference first, so assigning a handle its own object never drops the last count.
+	ObjectHandle copy { other };
+	std::swap(_object, copy._object);
+	std::swap(_owning, copy._owning);
+	return *this;
+}
+
+ObjectHandle& ObjectHandle::operator=(ObjectHandle&& other) noexcept {
+	if (this != &other) {
+		_release();
+		_object = std::exchange(other._object, nullptr);
+		_owning = std::exchange(other._owning, false);
+	}
+	return *this;
+}
+
 Reflected* Variant::_object() const {
-	auto* object = std::get_if<Reflected*>(&_data);
-	return object ? *object : nullptr;
+	auto* object = std::get_if<ObjectHandle>(&_data);
+	return object ? object->get() : nullptr;
 }
 
 bool Variant::operator==(const Variant& other) const {
@@ -288,8 +321,8 @@ bool Variant::booleanize() const {
 				{
 					return !value.empty();
 				}
-				else if constexpr (std::is_same_v<T, Reflected*>) {
-					return value != nullptr;
+				else if constexpr (std::is_same_v<T, ObjectHandle>) {
+					return value.get() != nullptr;
 				}
 				else if constexpr (std::is_same_v<T, ValueBox>) {
 					return true;
@@ -388,8 +421,9 @@ Variant::Instance Variant::get_instance() const {
 	return std::visit(
 			[](const auto& value) -> Instance {
 				using T = std::decay_t<decltype(value)>;
-				if constexpr (std::is_same_v<T, Reflected*>) {
-					return { value, value ? value->get_class_info() : nullptr };
+				if constexpr (std::is_same_v<T, ObjectHandle>) {
+					Reflected* object = value.get();
+					return { object, object ? object->get_class_info() : nullptr };
 				}
 				else if constexpr (std::is_same_v<T, ValueBox>) {
 					return { const_cast<void*>(value.get()), value.get() ? value.get_class_info() : nullptr };

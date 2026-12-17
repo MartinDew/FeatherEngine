@@ -24,6 +24,8 @@ public:
 	constexpr static StaticString get_parent_name() { return ""_ss; }
 	inline virtual bool is_of_type(StaticString type_name) const { return get_class_static() == type_name; }
 	virtual StaticString get_class_name() = 0;
+	// RefCounted objects are kept alive by the Refs and Variants that hold them.
+	inline virtual bool is_ref_counted() const { return false; }
 	const ClassInfo* get_class_info();
 	template <is_reflected T>
 	bool is_of_type() const {
