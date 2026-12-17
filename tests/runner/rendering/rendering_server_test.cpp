@@ -5,6 +5,8 @@ import feather.test_types;
 
 using namespace feather;
 
+#include "../support/test_support.h"
+
 namespace {
 
 // Builds the display and rendering servers for one test and tears them down in the reverse order.
@@ -14,7 +16,7 @@ protected:
 	std::unique_ptr<RenderingServer> server;
 
 	void SetUp() override {
-		TestRecordingRenderer::render_count = 0;
+		TestRecordingRenderer::render_count() = 0;
 		display = std::make_unique<DisplayServer>();
 		server = std::make_unique<RenderingServer>();
 	}
@@ -22,8 +24,8 @@ protected:
 		server.reset();
 		display.reset();
 		{
-			std::lock_guard lock(TestRecordingRenderer::last_scene_mutex);
-			TestRecordingRenderer::last_scene = RenderScene();
+			std::lock_guard lock(TestRecordingRenderer::last_scene_mutex());
+			TestRecordingRenderer::last_scene() = RenderScene();
 		}
 		(void)EngineSettings::get()->clear_setting("rendering/single_thread", SettingSource::CommandLine);
 		(void)EngineSettings::get()->clear_setting("rendering/renderer", SettingSource::CommandLine);
@@ -33,8 +35,8 @@ protected:
 		return { Transform(), std::make_shared<MeshData>(), nullptr, id };
 	}
 	static RenderScene get_last_scene() {
-		std::lock_guard lock(TestRecordingRenderer::last_scene_mutex);
-		return TestRecordingRenderer::last_scene;
+		std::lock_guard lock(TestRecordingRenderer::last_scene_mutex());
+		return TestRecordingRenderer::last_scene();
 	}
 };
 
@@ -77,7 +79,7 @@ TEST_F(Rendering_RenderingServer, UseRendererByName) {
 	server->begin_scene_frame();
 	server->commit_scene_frame();
 	// Without a render thread nothing renders unless rendering/single_thread is set.
-	EXPECT_EQ(TestRecordingRenderer::render_count.load(), 0u);
+	EXPECT_EQ(TestRecordingRenderer::render_count().load(), 0u);
 }
 
 TEST_F(Rendering_RenderingServer, UseRendererByType) {
@@ -87,7 +89,7 @@ TEST_F(Rendering_RenderingServer, UseRendererByType) {
 }
 
 TEST_F(Rendering_RenderingServer, SingleThreadCommitRendersTheFinishedFrame) {
-	ASSERT_TRUE(RenderingServer::single_thread_setting.set(true, SettingSource::CommandLine));
+	ASSERT_TRUE(test_settings::single_thread_setting.set(true, SettingSource::CommandLine));
 	server->init();
 	server->use_renderer("TestRecordingRenderer");
 
@@ -100,7 +102,7 @@ TEST_F(Rendering_RenderingServer, SingleThreadCommitRendersTheFinishedFrame) {
 	server->set_camera_transform(camera);
 	server->commit_scene_frame();
 
-	ASSERT_EQ(TestRecordingRenderer::render_count.load(), 1u);
+	ASSERT_EQ(TestRecordingRenderer::render_count().load(), 1u);
 	const RenderScene scene = get_last_scene();
 	EXPECT_EQ(scene.get_entity_count(), 2u);
 	EXPECT_EQ(scene.get_entities()[1].entity_id, 2u);
@@ -109,7 +111,7 @@ TEST_F(Rendering_RenderingServer, SingleThreadCommitRendersTheFinishedFrame) {
 }
 
 TEST_F(Rendering_RenderingServer, FramesSwapBuffersAndStartClean) {
-	ASSERT_TRUE(RenderingServer::single_thread_setting.set(true, SettingSource::CommandLine));
+	ASSERT_TRUE(test_settings::single_thread_setting.set(true, SettingSource::CommandLine));
 	server->init();
 	server->use_renderer("TestRecordingRenderer");
 
@@ -129,11 +131,11 @@ TEST_F(Rendering_RenderingServer, FramesSwapBuffersAndStartClean) {
 	server->begin_scene_frame();
 	server->commit_scene_frame();
 	EXPECT_EQ(get_last_scene().get_entity_count(), 0u);
-	EXPECT_EQ(TestRecordingRenderer::render_count.load(), 3u);
+	EXPECT_EQ(TestRecordingRenderer::render_count().load(), 3u);
 }
 
 TEST_F(Rendering_RenderingServer, EnvironmentAndProjectionReachTheRenderer) {
-	ASSERT_TRUE(RenderingServer::single_thread_setting.set(true, SettingSource::CommandLine));
+	ASSERT_TRUE(test_settings::single_thread_setting.set(true, SettingSource::CommandLine));
 	server->init();
 	server->use_renderer("TestRecordingRenderer");
 	const Projection projection = Projection::create_perspective_fov(70.0f, 1.5f, 0.5f, 50.0f);
@@ -152,9 +154,9 @@ TEST_F(Rendering_RenderingServer, EnvironmentAndProjectionReachTheRenderer) {
 
 TEST_F(Rendering_RenderingServer, RendererSelectedFromSettingWhenNotHeadless) {
 	// Headless is cached for the process, so the setting is only checked, not applied, here.
-	ASSERT_TRUE(RenderingServer::renderer_setting.set("TestRecordingRenderer", SettingSource::CommandLine));
-	EXPECT_EQ(RenderingServer::renderer_setting.get(), "TestRecordingRenderer");
-	EXPECT_FALSE(RenderingServer::renderer_setting.set("NotARenderer", SettingSource::CommandLine));
+	ASSERT_TRUE(test_settings::renderer_setting.set("TestRecordingRenderer", SettingSource::CommandLine));
+	EXPECT_EQ(test_settings::renderer_setting.get(), "TestRecordingRenderer");
+	EXPECT_FALSE(test_settings::renderer_setting.set("NotARenderer", SettingSource::CommandLine));
 }
 
 TEST_F(Rendering_RenderingServer, ResizeNotificationReachesTheWindow) {

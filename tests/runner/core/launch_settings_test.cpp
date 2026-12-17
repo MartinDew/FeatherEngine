@@ -7,6 +7,8 @@ import feather.test_types;
 
 using namespace feather;
 
+#include "../support/test_support.h"
+
 namespace {
 
 // Parses a fake command line and undoes its effect on the shared singletons when destroyed.
@@ -72,33 +74,33 @@ TEST(Core_LaunchSettings, ListSettingsPrintsEverySettingAndExits) {
 TEST(Core_LaunchSettings, FlagWritesTheCommandLineLayer) {
 	ParseScope scope;
 	EXPECT_EQ(scope.parse({ "--renderer", "NullRenderer" }, { "rendering/renderer" }), LaunchSettings::ParseResult::Ok);
-	EXPECT_EQ(RenderingServer::renderer_setting.get(), "NullRenderer");
-	EXPECT_EQ(RenderingServer::renderer_setting.get_source(), SettingSource::CommandLine);
+	EXPECT_EQ(test_settings::renderer_setting.get(), "NullRenderer");
+	EXPECT_EQ(test_settings::renderer_setting.get_source(), SettingSource::CommandLine);
 }
 
 TEST(Core_LaunchSettings, FlagWithEqualsSyntax) {
 	ParseScope scope;
 	EXPECT_EQ(scope.parse({ "--renderer=NullRenderer" }, { "rendering/renderer" }), LaunchSettings::ParseResult::Ok);
-	EXPECT_EQ(RenderingServer::renderer_setting.get(), "NullRenderer");
+	EXPECT_EQ(test_settings::renderer_setting.get(), "NullRenderer");
 }
 
 TEST(Core_LaunchSettings, BooleanFlagIsImplicitTrue) {
 	ParseScope scope;
 	EXPECT_EQ(scope.parse({ "--single-thread" }, { "rendering/single_thread" }), LaunchSettings::ParseResult::Ok);
-	EXPECT_TRUE(RenderingServer::single_thread_setting.get());
+	EXPECT_TRUE(test_settings::single_thread_setting.get());
 }
 
 TEST(Core_LaunchSettings, BooleanFlagAcceptsExplicitValue) {
 	ParseScope scope;
 	EXPECT_EQ(scope.parse({ "--single-thread=false" }, { "rendering/single_thread" }), LaunchSettings::ParseResult::Ok);
-	EXPECT_FALSE(RenderingServer::single_thread_setting.get());
-	EXPECT_EQ(RenderingServer::single_thread_setting.get_source(), SettingSource::CommandLine);
+	EXPECT_FALSE(test_settings::single_thread_setting.get());
+	EXPECT_EQ(test_settings::single_thread_setting.get_source(), SettingSource::CommandLine);
 }
 
 TEST(Core_LaunchSettings, ShortFlag) {
 	ParseScope scope;
 	EXPECT_EQ(scope.parse({ "-w", "headless" }, { "display/window_mode" }), LaunchSettings::ParseResult::Ok);
-	EXPECT_EQ(DisplayServer::window_mode_setting.get(), "headless");
+	EXPECT_EQ(test_settings::window_mode_setting.get(), "headless");
 }
 
 TEST(Core_LaunchSettings, SetOverridesAnySetting) {
@@ -110,8 +112,8 @@ TEST(Core_LaunchSettings, SetOverridesAnySetting) {
 			),
 			LaunchSettings::ParseResult::Ok
 	);
-	EXPECT_EQ(ProjectSettings::name_setting.get(), "From Cli");
-	EXPECT_EQ(ProjectSettings::organization_setting.get(), "acme");
+	EXPECT_EQ(test_settings::name_setting.get(), "From Cli");
+	EXPECT_EQ(test_settings::organization_setting.get(), "acme");
 }
 
 TEST(Core_LaunchSettings, SetValueMayContainEquals) {
@@ -119,7 +121,7 @@ TEST(Core_LaunchSettings, SetValueMayContainEquals) {
 	EXPECT_EQ(
 			scope.parse({ "--set", "application/name=a=b" }, { "application/name" }), LaunchSettings::ParseResult::Ok
 	);
-	EXPECT_EQ(ProjectSettings::name_setting.get(), "a=b");
+	EXPECT_EQ(test_settings::name_setting.get(), "a=b");
 }
 
 TEST(Core_LaunchSettings, SetWithoutEqualsFails) {
@@ -136,7 +138,7 @@ TEST(Core_LaunchSettings, SetWithInvalidValueFails) {
 	const auto result = scope.parse({ "--set", "rendering/single_thread=maybe" });
 	testing::internal::GetCapturedStderr();
 	EXPECT_EQ(result, LaunchSettings::ParseResult::ExitFailure);
-	EXPECT_FALSE(RenderingServer::single_thread_setting.get());
+	EXPECT_FALSE(test_settings::single_thread_setting.get());
 }
 
 TEST(Core_LaunchSettings, InvalidAllowedValueFails) {
@@ -184,5 +186,5 @@ TEST(Core_LaunchSettings, FlagsAndPositionalMix) {
 			LaunchSettings::ParseResult::Ok
 	);
 	EXPECT_EQ(LaunchSettings::get()->get_project_path(), Path("/proj"));
-	EXPECT_TRUE(RenderingServer::single_thread_setting.get());
+	EXPECT_TRUE(test_settings::single_thread_setting.get());
 }

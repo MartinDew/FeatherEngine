@@ -5,6 +5,8 @@ import feather.test_types;
 
 using namespace feather;
 
+#include "../support/test_support.h"
+
 namespace {
 
 std::vector<std::string> to_std(const CowVector<String>& parts) {
@@ -189,7 +191,7 @@ TEST(Framework_String, Find) {
 	const String s = "abcabc";
 	EXPECT_EQ(s.find("bc"), 1u);
 	EXPECT_EQ(s.find("bc", 2), 4u);
-	EXPECT_EQ(s.find("zz"), String::npos);
+	EXPECT_EQ(s.find("zz"), test_npos);
 	EXPECT_EQ(s.rfind("bc"), 4u);
 	EXPECT_EQ(s.rfind("bc", 3), 1u);
 	EXPECT_EQ(s.find(""), 0u);
@@ -199,7 +201,7 @@ TEST(Framework_String, Find) {
 	EXPECT_FALSE(s.starts_with("bc"));
 	EXPECT_TRUE(s.ends_with("abc"));
 	EXPECT_TRUE(s.starts_with(""));
-	EXPECT_EQ(String().find("a"), String::npos);
+	EXPECT_EQ(String().find("a"), test_npos);
 }
 
 TEST(Framework_String, SubstrEdgeCases) {

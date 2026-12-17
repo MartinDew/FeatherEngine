@@ -165,13 +165,13 @@ consteval VariantType get_variant_type() {
 	}
 }
 
-class Variant;
+class FEATHER_REFLECTION_API Variant;
 
 // A type Variant can hold, or Variant itself, which a bound method takes or returns as is.
 template <typename T>
 concept VariantCompatible = std::is_same_v<T, Variant> || get_variant_type<T>() != VariantType::INVALID;
 
-struct ClassInfo;
+struct FEATHER_REFLECTION_API ClassInfo;
 
 } // namespace feather
 
