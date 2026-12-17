@@ -25,11 +25,6 @@ class FEATHER_RESOURCES_API Extension final : public Resource {
 	String _extension_name;
 	String _entry_point;
 	std::optional<SharedLibrary> _library_handle;
-	// Frees the extension inside its own library, whose heap allocated it.
-	void (*_destroy_fn)(Extension*) = nullptr;
-
-protected:
-	void _destroy_self() noexcept;
 
 public:
 	Extension() = default;

@@ -8,14 +8,8 @@ Extension::Extension(const std::string_view& name, const std::string_view& entry
 		: _extension_name(name)
 		, _entry_point(entry_point) {}
 
-Extension::~Extension() {
-	_destroy_self();
-	// Destructors are called buttom up, so the library stays mapped until the destructor has run inside it.
-}
-
-void Extension::_destroy_self() noexcept {
-	if (_destroy_fn)
-		_destroy_fn(this);
-}
+// Out of line, so the vtable and destructor belong to the engine and not to a library that creates an Extension. The
+// library handle is destroyed first, once nothing of the library is left to run.
+Extension::~Extension() = default;
 
 } // namespace feather

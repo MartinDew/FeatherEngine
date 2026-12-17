@@ -23,25 +23,12 @@ Ref<Resource> ExtensionFormatLoader::instantiate(const Path& path) {
 		return nullptr;
 	}
 
-	// The extension is `new`'d in the DLL's own CRT heap, so it must be
-	// `delete`d there too -- static CRT linking gives each binary its own
-	// private heap on Windows, and freeing across that boundary corrupts it.
-	using DestroyExtensionFn = void (*)(Extension*);
-	auto destroy_fn = lib.get_typed_symbol<DestroyExtensionFn>("_destroy_extension");
-	if (!destroy_fn) {
-		std::cerr << "ExtensionFormatLoader: extension exports _load_extension but not "
-					 "_destroy_extension: "
-				  << path << std::endl;
-		return nullptr;
-	}
-
 	Ref<Extension> ext { load_fn() };
 	if (!ext.is_valid()) {
 		return nullptr;
 	}
 
 	ext->_library_handle = std::move(lib);
-	ext->_destroy_fn = destroy_fn;
 	ext->set_path(path);
 	return ext;
 }

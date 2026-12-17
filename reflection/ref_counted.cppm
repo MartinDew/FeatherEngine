@@ -18,7 +18,6 @@ class FEATHER_REFLECTION_API RefCounted : public Reflected {
 	std::atomic<uint32_t> _refs { 0 };
 
 protected:
-
 	RefCounted() = default;
 	// A copy is a new object with its own count.
 	RefCounted(const RefCounted&) : Reflected(), _refs { 0 } {}
