@@ -40,7 +40,7 @@ Ref<Resource> ExtensionFormatLoader::instantiate(const Path& path) {
 		return nullptr;
 	}
 
-	ext->_library_handle = lib;
+	ext->_library_handle = std::move(lib);
 	ext->_destroy_fn = destroy_fn;
 	ext->set_path(path);
 	return ext;
