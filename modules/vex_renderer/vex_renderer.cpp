@@ -32,8 +32,7 @@ DEFINE_RENDER_DATA_TYPES(vex::BindlessHandle);
 using namespace vex;
 
 vex::PlatformWindowHandle VexRenderer::_create_vex_window(Window& window) {
-	Window& engine_window = DisplayServer::get()->get_main_window();
-	SDL_Window* internal_window = Renderer::_extract_internal_window(engine_window);
+	SDL_Window* internal_window = Renderer::_extract_internal_window(window);
 
 	PlatformWindowHandle vex_window;
 	auto pid = SDL_GetWindowProperties(internal_window);

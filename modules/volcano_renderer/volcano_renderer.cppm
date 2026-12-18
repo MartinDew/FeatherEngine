@@ -9,6 +9,7 @@ export module feather.volcano_renderer:renderer;
 import std.compat;
 import feather.rendering;
 import Vex;
+import :render_context;
 
 export namespace feather {
 
@@ -21,6 +22,12 @@ public:
 
 protected:
 	void _on_resize() override;
+
+	RenderContext _create_render_context(vex::QueueType queue_type = vex::QueueType::Graphics);
+	vex::SyncToken _submit_context(RenderContext&& rc);
+
+	vex::Graphics _gfx;
+	vex::ShaderCompiler _shader_compiler;
 };
 
 

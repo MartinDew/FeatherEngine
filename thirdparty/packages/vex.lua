@@ -1,7 +1,11 @@
 package("vex")
     set_kind("library")
-    set_homepage("https://github.com/Narvin-Chana/Vex")
-    set_urls("https://github.com/Narvin-Chana/Vex.git", {branch = "main"})
+
+    set_policy("package.install_always", true)
+    set_sourcedir("E:\\Programming\\Vex")
+
+    -- set_homepage("https://github.com/Narvin-Chana/Vex")
+    -- set_urls("https://github.com/Narvin-Chana/Vex.git", {branch = "main"})
     -- Selects Vex's build type and its VEX_DEBUG/VEX_DEVELOPMENT/VEX_SHIPPING macros, which importers must share.
     add_configs("vex_mode", {description = "Vex build mode.", default = "shipping",
                              values = {"debug", "development", "shipping"}})

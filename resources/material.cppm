@@ -43,6 +43,14 @@ public:
 	inline void set_shader(Ref<Shader> shader) { _shader = std::move(shader); }
 };
 
+FENUM()
+enum class MaterialDomain : uint8_t
+{
+	Opaque,
+	Transluscent,
+	AlphaMasked
+};
+
 class FEATHER_RESOURCES_API PBRMaterial : public Material {
 	FCLASS();
 
@@ -68,6 +76,8 @@ protected:
 	bool _alpha_blend = false;
 	[[get(public), set(public)]]
 	bool _double_sided = false;
+	[[get(public), set(public)]]
+	MaterialDomain _material_domain = MaterialDomain::Opaque;
 
 public:
 	PBRMaterial() = default;

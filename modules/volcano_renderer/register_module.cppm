@@ -1,7 +1,5 @@
 export module feather.volcano_renderer;
 
-export import feather.rendering;
-
 export import :renderer;
 export import :register_volcano_renderer_types;
 

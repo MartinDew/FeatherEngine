@@ -1,5 +1,3 @@
-module;
-
 module feather.volcano_renderer;
 
 namespace feather {
