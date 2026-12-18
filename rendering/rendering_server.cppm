@@ -22,8 +22,7 @@ class Renderer;
 class FEATHER_RENDERING_API RenderingServer : public Singleton<RenderingServer> {
 	FCLASS(novtable);
 
-	[[method]]
-	static void _register_settings();
+	[[method]] static void _register_settings();
 
 	std::unique_ptr<Renderer> _renderer = nullptr;
 
