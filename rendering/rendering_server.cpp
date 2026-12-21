@@ -153,6 +153,8 @@ RenderingServer::RenderingServer() = default;
 
 RenderingServer::~RenderingServer() {
 	stop();
+	if (_display_subscription >= 0)
+		DisplayServer::get()->unsubscribe(_display_subscription);
 }
 
 void RenderingServer::_register_settings() {
@@ -209,8 +211,12 @@ void RenderingServer::init() {
 	fassert(renderer.get(), std::format("Failed to create renderer of type {}", renderer_name));
 	_adopt_renderer(std::move(renderer));
 
-	DisplayServer::get()->get_main_window().register_notification(Notification::WINDOW_RESIZED, [this] {
-		_on_main_window_resized();
+	if (_display_subscription >= 0)
+		DisplayServer::get()->unsubscribe(_display_subscription);
+	_display_subscription = DisplayServer::get()->subscribe([this](const DisplayEvent& event) {
+		const auto* resized = std::get_if<WindowResized>(&event);
+		if (resized && resized->window == DisplayServer::get()->get_main_window().get_id())
+			_on_main_window_resized();
 	});
 
 	// A render thread whose only job is to call a no-op isn't worth spawning.

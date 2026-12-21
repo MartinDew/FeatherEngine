@@ -64,6 +64,8 @@ class FEATHER_RENDERING_API RenderingServer : public Singleton<RenderingServer> 
 	void _serve_readbacks();
 	void _queue_command(std::function<void(Renderer&)> command);
 	void _on_main_window_resized();
+	// Negative until init() subscribes.
+	DisplayServer::EventDelegate::id_t _display_subscription = -1;
 	void _adopt_renderer(std::unique_ptr<Renderer> renderer);
 	// Cached from single_thread_setting in init(); commit_scene_frame reads it every frame.
 	bool _single_thread = false;

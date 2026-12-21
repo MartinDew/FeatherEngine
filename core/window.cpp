@@ -12,32 +12,7 @@ import std;
 
 namespace feather {
 
-namespace {
-
-constexpr Notification to_notification(const SDL_Event& event) {
-	switch (event.type) {
-	case SDL_EVENT_WINDOW_SHOWN:
-		return Notification::WINDOW_SHOWN;
-	case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
-	case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
-	case SDL_EVENT_WINDOW_RESIZED:
-		return Notification::WINDOW_RESIZED;
-	default:
-		return Notification::NONE;
-	}
-}
-
-} //namespace
-
-Window::Window() : _internal_event(), _fullscreen_mode() {
-	if (DisplayServer::is_headless()) {
-		SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
-	}
-
-	if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
-		fassert(false, SDL_GetError());
-	}
-
+Window::Window() : _fullscreen_mode() {
 	const SDL_DisplayMode* dm = SDL_GetCurrentDisplayMode(SDL_GetPrimaryDisplay());
 
 	if (!dm) {
@@ -61,7 +36,6 @@ Window::~Window() {
 	SDL_RemoveEventWatch(&Window::_watch_event, this);
 	if (_internal_window)
 		SDL_DestroyWindow(_internal_window);
-	SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
 bool Window::_watch_event(void* userdata, SDL_Event* event) {
@@ -105,7 +79,8 @@ NativeWindowHandle Window::get_native_handle() const {
 	return std::monostate {};
 }
 
-void Window::set_fullscreen_mode(const FullscreenMode mode) const {
+void Window::set_fullscreen_mode(const FullscreenMode mode) {
+	_fullscreen_mode = mode;
 	switch (mode) {
 	case FullscreenMode::WINDOWED:
 		SDL_SetWindowFullscreen(_internal_window, false);
@@ -138,32 +113,8 @@ void Window::set_fullscreen_mode(const FullscreenMode mode) const {
 	}
 }
 
-void Window::register_notification(Notification notification, const std::function<void()>& delegate) {
-	_notification_listeners[std::to_underlying(notification)].subscribe(delegate);
-}
-
-bool Window::update() {
-	while (SDL_PollEvent(&_internal_event)) {
-		switch (_internal_event.type) {
-		case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-			SDL_LogDebug(0, "Close window requested");
-			return false;
-		case SDL_EVENT_KEY_DOWN: {
-			// Hard code alt + enter for fullscreen toggle
-			if (_internal_event.key.key == SDLK_F11) {
-				_fullscreen_mode = (_fullscreen_mode == FullscreenMode::WINDOWED) ? FullscreenMode::FULLSCREEN
-																				  : FullscreenMode::WINDOWED;
-				set_fullscreen_mode(_fullscreen_mode);
-			}
-			break;
-		}
-		}
-
-		auto notification = to_notification(_internal_event);
-		_notification_listeners[std::to_underlying(notification)].execute();
-	}
-
-	return true;
+WindowID Window::get_id() const {
+	return { SDL_GetWindowID(_internal_window) };
 }
 
 } //namespace feather

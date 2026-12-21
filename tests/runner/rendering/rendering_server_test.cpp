@@ -174,11 +174,6 @@ TEST_F(Rendering_RenderingServer, RendererSelectedFromSettingWhenNotHeadless) {
 	EXPECT_FALSE(test_settings::renderer_setting.set("NotARenderer", SettingSource::CommandLine));
 }
 
-TEST_F(Rendering_RenderingServer, ResizeNotificationReachesTheWindow) {
-	server->init();
-	display->get_main_window().register_notification(Notification::WINDOW_RESIZED, [] {});
-}
-
 TEST_F(Rendering_RenderingServer, ARendererIsToldAboutEveryLiveTarget) {
 	server->init();
 	const RID texture = server->create_texture_target(64, 32);
@@ -278,7 +273,7 @@ TEST_F(Rendering_RenderingServer, SingleThreadResizeReachesTheMainTarget) {
 	use_single_thread_recorder();
 	Window& window = display->get_main_window();
 	window.set_fullscreen_mode(Window::FullscreenMode::FULLSCREEN);
-	window.update();
+	(void)display->process_events();
 	commit_frame();
 
 	EXPECT_GT(TestRecordingRenderer::resize_count().load(), 0u);

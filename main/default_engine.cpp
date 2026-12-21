@@ -163,7 +163,15 @@ bool DefaultEngine::run() {
 	// update
 	double accumulator = 0.0;
 	while (keep_running && !quit_requested) {
-		keep_running = _display_server.get_main_window().update();
+		keep_running = _display_server.process_events();
+		if (_display_server.get_input().is_key_just_pressed(Key::F11)) {
+			Window& window = _display_server.get_main_window();
+			window.set_fullscreen_mode(
+					window.get_fullscreen_mode() == Window::FullscreenMode::WINDOWED
+							? Window::FullscreenMode::FULLSCREEN
+							: Window::FullscreenMode::WINDOWED
+			);
+		}
 
 		auto new_time = Clock::now();
 

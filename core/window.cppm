@@ -6,7 +6,7 @@ export module feather.core:window;
 
 import std;
 import feather.framework;
-import :notification;
+import :display_events;
 
 export namespace feather {
 
@@ -55,13 +55,9 @@ public:
 
 private:
 	SDL_Window* _internal_window = nullptr;
-	SDL_Event _internal_event;
 
 	WindowProperties _properties;
 	FullscreenMode _fullscreen_mode;
-
-	using NotificationDelegate = Delegate<>;
-	std::array<NotificationDelegate, std::to_underlying(Notification::COUNT)> _notification_listeners;
 
 	static bool _watch_event(void* userdata, SDL_Event* event);
 	void _on_resize();
@@ -73,19 +69,15 @@ public:
 	Window(const Window&) = delete;
 	Window& operator=(const Window&) = delete;
 
-	// Resolve events
-	bool update();
-
+	WindowID get_id() const;
 	inline SDL_Window* get_internal_window() const { return _internal_window; }
 
 	Size get_size() const { return { _properties.width, _properties.height }; }
 	Position get_position() const { return { _properties.x, _properties.y }; }
 	NativeWindowHandle get_native_handle() const;
 
-	const FullscreenMode& fullscreen_mode = _fullscreen_mode;
-
-	void set_fullscreen_mode(const FullscreenMode mode) const;
-	void register_notification(Notification notification, const std::function<void()>& delegate);
+	FullscreenMode get_fullscreen_mode() const { return _fullscreen_mode; }
+	void set_fullscreen_mode(const FullscreenMode mode);
 };
 
 } //namespace feather
