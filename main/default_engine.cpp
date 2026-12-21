@@ -136,7 +136,7 @@ bool DefaultEngine::run() {
 		_rendering_server.add_persistent_view(
 				{
 						.target = demo_target,
-						.camera_transform = { { 0, 3, 0 }, Quaternion::from_euler(-0.7f, 0, 0), Vector3::one },
+						.camera_transform = { { 0, 3, 0 }, Quaternion::from_euler(0, -0.7f, 0), Vector3::one },
 						.projection = Projection::create_perspective_fov(90.0f, 16.0f / 9.0f, 0.1f, 1000.0f),
 				}
 		);
@@ -150,7 +150,20 @@ bool DefaultEngine::run() {
 		std::println(std::cerr, "readback test: needs --demo");
 		return false;
 	}
+	// The same shot as the demo target from another spot, so the test can tell that each view used its own camera.
+	RID control_target;
+	if (readback_test) {
+		control_target = _rendering_server.create_texture_target(480, 270);
+		_rendering_server.add_persistent_view(
+				{
+						.target = control_target,
+						.camera_transform = { { 0, 3, 4 }, Quaternion::from_euler(0, -0.7f, 0), Vector3::one },
+						.projection = Projection::create_perspective_fov(90.0f, 16.0f / 9.0f, 0.1f, 1000.0f),
+				}
+		);
+	}
 	std::optional<ReadbackRequest> readback;
+	std::optional<ReadbackRequest> control_readback;
 	int frame_count = 0;
 #endif
 	bool passed = true;
@@ -195,11 +208,13 @@ bool DefaultEngine::run() {
 		if (readback_test) {
 			if (++frame_count == 30) {
 				readback = _rendering_server.request_readback(demo_target);
+				control_readback = _rendering_server.request_readback(control_target);
 			}
-			else if (readback && readback->is_done()) {
+			else if (readback && readback->is_done() && control_readback->is_done()) {
 				// Texture targets clear to zero, so any other byte was drawn.
 				const ReadbackResult& result = readback->get_result();
-				passed = std::ranges::any_of(result.data, [](std::byte b) { return b != std::byte { 0 }; });
+				passed = std::ranges::any_of(result.data, [](std::byte b) { return b != std::byte { 0 }; }) &&
+						result.data != control_readback->get_result().data;
 				std::println("readback test: {}", passed ? "passed" : "failed");
 				keep_running = false;
 			}

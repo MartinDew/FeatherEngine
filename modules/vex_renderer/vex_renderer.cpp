@@ -90,8 +90,14 @@ VexRenderer::VexRenderer()
 	vex::CommandContext ctx = graphics.CreateCommandContext(vex::QueueType::Graphics);
 
 	// Create GPU buffers
+	// GPU memory, so each view's upload is ordered with the draws; a CPU-written buffer would keep the last one.
 	_camera_uniform_buffer = graphics.CreateBuffer(
-			vex::BufferDesc::CreateUniformBufferDesc("Camera Uniforms", sizeof(CameraBufferData))
+			{
+					.name = "Camera Uniforms",
+					.byteSize = sizeof(CameraBufferData),
+					.usage = vex::BufferUsage::ShaderReadUniform,
+					.memoryLocality = vex::ResourceMemoryLocality::GPUOnly,
+			}
 	);
 	_lights_structured_buffer =
 			graphics.CreateBuffer(vex::BufferDesc::CreateGenericBufferDesc("Lights Buffer", sizeof(LightBufferData)));
