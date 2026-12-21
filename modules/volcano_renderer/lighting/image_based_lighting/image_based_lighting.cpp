@@ -14,7 +14,7 @@ import :compute_utils;
 import :vex_helpers;
 
 namespace feather {
-namespace IBL {
+namespace image_based_lighting {
 
 vex::Texture GenerateMipsForTexture(RenderContext &rc, const vex::Texture& texture, std::optional<vex::u16> mips = {})
 {
@@ -36,7 +36,7 @@ vex::Texture GenerateMipsForTexture(RenderContext &rc, const vex::Texture& textu
 	return mippedTexture;
 }
 
-vex::Texture BuildEnvironmentMapFromSky(RenderContext& rc, const RenderEnvironment& environment, u32 size)
+vex::Texture build_environment_map_from_sky(RenderContext& rc, const RenderEnvironment& environment, u32 size)
 {
 	VEX_GPU_SCOPED_EVENT(rc.ctx, "Environment Map");
 
@@ -53,16 +53,16 @@ vex::Texture BuildEnvironmentMapFromSky(RenderContext& rc, const RenderEnvironme
 	vex::TextureBinding destBinding{ environmentMap, vex::TextureBindingUsage::ShaderReadWrite };
 
 	RenderEnvironment::GPU gpuRenderEnv{
-		.skyboxHandle = vex_helpers::GetBindlessHandleChecked(rc, environment.skyboxTexture.GetSRVChecked()),
-		.atmosphereBufferHandle = vex_helpers::GetBindlessHandleChecked(rc, environment.atmosphereParamsBuffer.GetCBVChecked()),
+		.skybox_handle = vex_helpers::get_bindless_handle_checked(rc, environment.skybox_texture.get_srv_checked()),
+		.atmosphere_buffer_handle = vex_helpers::get_bindless_handle_checked(rc, environment.atmosphere_params_buffer.get_cbv_checked()),
 	};
 
 	BufferView<RenderEnvironment::GPU> tempEnvironmentBuffer;
-	CacheUploadBuffer(rc, *tempEnvironmentBuffer, vex::BufferDesc::CreateUniformBufferDesc("Temp Render Environment", SizeOf(gpuRenderEnv)), AsBytes(gpuRenderEnv));
+	buffer_helpers::cache_upload_buffer(rc, *tempEnvironmentBuffer, vex::BufferDesc::CreateUniformBufferDesc("Temp Render Environment", byte_utils::size_of(gpuRenderEnv)), byte_utils::as_bytes(gpuRenderEnv));
 
 	struct ShaderUniforms
 	{
-		vex::BindlessHandle sourceHandle = rc.gfx.GetBindlessHandle(tempEnvironmentBuffer.GetCBV());
+		vex::BindlessHandle sourceHandle = rc.gfx.GetBindlessHandle(tempEnvironmentBuffer.get_cbv());
 		vex::BindlessHandle destHandle = rc.gfx.GetBindlessHandle(destBinding);
 		u32 texSize = size;
 	} uniforms{};
@@ -71,7 +71,7 @@ vex::Texture BuildEnvironmentMapFromSky(RenderContext& rc, const RenderEnvironme
 
 	rc.ctx.Dispatch(
 		rc.sc.GetShaderView({
-			.filepath = FileSystem::get()->to_disk_path("engine://shaders/RenderSkyToCubemap.hlsl").string(),
+			.filepath = FileSystem::get()->to_disk_path("engine://shaders/sky/render_sky_to_cubemap.hlsl").string(),
 			.entryPoint = "RenderSkyToCubemap",
 			.type = vex::ShaderType::ComputeShader,
 			.defines = {
@@ -82,7 +82,7 @@ vex::Texture BuildEnvironmentMapFromSky(RenderContext& rc, const RenderEnvironme
 		}),
 		vex::ConstantBinding(uniforms),
 		{ destBinding },
-		GetDispatchFromTextureSize({ size, size, 6 }, threadPerGroup)
+		get_dispatch_from_texture_size({ size, size, 6 }, threadPerGroup)
 	);
 
 	rc.ctx.GenerateMips(destBinding);
@@ -92,7 +92,7 @@ vex::Texture BuildEnvironmentMapFromSky(RenderContext& rc, const RenderEnvironme
 	return environmentMap;
 }
 
-vex::Texture BuildPrefilteredEnvMap(RenderContext &rc, const vex::Texture& environmentMap)
+vex::Texture build_prefiltered_env_map(RenderContext &rc, const vex::Texture& environmentMap)
 {
 	VEX_GPU_SCOPED_EVENT(rc.ctx, "Prefiltered Env Map")
 
@@ -140,7 +140,7 @@ vex::Texture BuildPrefilteredEnvMap(RenderContext &rc, const vex::Texture& envir
 
 		rc.ctx.Dispatch(
 			rc.sc.GetShaderView({
-				.filepath = FileSystem::get()->to_disk_path("engine://shaders/IBL/PrefilteredEnvMap.hlsl").string(),
+				.filepath = FileSystem::get()->to_disk_path("engine://shaders/ibl/prefiltered_env_map.hlsl").string(),
 				.entryPoint = "GeneratePrefilteredEnvironmentMap",
 				.type = vex::ShaderType::ComputeShader,
 				.defines = {
@@ -151,7 +151,7 @@ vex::Texture BuildPrefilteredEnvMap(RenderContext &rc, const vex::Texture& envir
 			}),
 			vex::ConstantBinding(uniforms),
 			{ destBinding },
-			GetDispatchFromTextureSize({ size, size, 6 }, threadPerGroup)
+			get_dispatch_from_texture_size({ size, size, 6 }, threadPerGroup)
 		);
 	}
 
@@ -182,7 +182,7 @@ vex::Texture build_brdf_lut(RenderContext &rc)
 
 	rc.ctx.Dispatch(
 		rc.sc.GetShaderView({
-			.filepath = FileSystem::get()->to_disk_path("engine://shaders/IBL/brdf_lut_generation.hlsl").string(),
+			.filepath = FileSystem::get()->to_disk_path("engine://shaders/ibl/brdf_lut_generation.hlsl").string(),
 			.entryPoint = "generate_brdf_lut",
 			.type = vex::ShaderType::ComputeShader,
 			.defines = {
@@ -193,13 +193,13 @@ vex::Texture build_brdf_lut(RenderContext &rc)
 		}),
 		vex::ConstantBinding(uniforms),
 		{ brdfLUTBinding },
-		GetDispatchFromTextureSize({ BRDFLUTTexture.desc.width, BRDFLUTTexture.desc.height, 1 }, threadPerGroup)
+		get_dispatch_from_texture_size({ BRDFLUTTexture.desc.width, BRDFLUTTexture.desc.height, 1 }, threadPerGroup)
 	);
 
 	return BRDFLUTTexture;
 }
 
-vex::Texture BuildIrradianceMap(RenderContext& rc, const vex::Texture& environmentMap)
+vex::Texture build_irradiance_map(RenderContext& rc, const vex::Texture& environmentMap)
 {
 	VEX_GPU_SCOPED_EVENT(rc.ctx, "Irradiance Map")
 
@@ -231,7 +231,7 @@ vex::Texture BuildIrradianceMap(RenderContext& rc, const vex::Texture& environme
 
 	rc.ctx.Dispatch(
 		rc.sc.GetShaderView({
-			.filepath = FileSystem::get()->to_disk_path("engine://shaders/IBL/IrradianceMap.hlsl").string(),
+			.filepath = FileSystem::get()->to_disk_path("engine://shaders/ibl/irradiance_map.hlsl").string(),
 			.entryPoint = "GeneratedIrradianceMap",
 			.type = vex::ShaderType::ComputeShader,
 			.defines = {
@@ -241,39 +241,39 @@ vex::Texture BuildIrradianceMap(RenderContext& rc, const vex::Texture& environme
 		}),
 		vex::ConstantBinding(uniforms),
 		{ destBinding },
-		GetDispatchFromTextureSize({ uniforms.textureSize, uniforms.textureSize, 6 }, threadPerGroup)
+		get_dispatch_from_texture_size({ uniforms.textureSize, uniforms.textureSize, 6 }, threadPerGroup)
 	);
 
 	return irradianceMap;
 }
 
-void ComputeRadianceSH(RenderContext &rc, const vex::Texture& environmentMap, const BufferView<SHColor>& shBuffer, u32 shIndex)
+void compute_radiance_sh(RenderContext& rc, const vex::Texture& environment_map, const BufferView<SHColor>& shBuffer, u32 shIndex)
 {
 	VEX_GPU_SCOPED_EVENT(rc.ctx, "Irradiance Map SH")
 
-	vex::TextureBinding sourceBinding{
-		.texture = environmentMap,
+	vex::TextureBinding source_binding{
+		.texture = environment_map,
 		.usage = vex::TextureBindingUsage::ShaderRead
 	};
 
 	// Returns a binding with usage = vex::BufferBindingUsage::ShaderReadWrite
-	auto shBufferBinding = shBuffer.GetUAV();
+	auto shBufferBinding = shBuffer.get_uav();
 
 	struct ShaderUniforms
 	{
-		vex::BindlessHandle sourceHandle = rc.gfx.GetBindlessHandle(sourceBinding);
+		vex::BindlessHandle sourceHandle = rc.gfx.GetBindlessHandle(source_binding);
 		vex::BindlessHandle destHandle = rc.gfx.GetBindlessHandle(shBufferBinding);
 		u32 shId = shIndex;
 	} uniforms{};
 
 	rc.ctx.Dispatch(
 		rc.sc.GetShaderView({
-			.filepath = FileSystem::get()->to_disk_path("engine://shaders/IBL/IrradianceSH.hlsl").string(),
+			.filepath = FileSystem::get()->to_disk_path("engine://shaders/ibl/irradiance_sh.hlsl").string(),
 			.entryPoint = "GeneratedIrradianceSH",
 			.type = vex::ShaderType::ComputeShader,
 		}),
 		vex::ConstantBinding(uniforms),
-		{ sourceBinding, shBufferBinding },
+		{ source_binding, shBufferBinding },
 		{ 1, 1, 1 }
 	);
 }

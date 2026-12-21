@@ -21,12 +21,12 @@ class FEATHER_RESOURCES_API Material : public Resource {
 	FCLASS();
 
 protected:
-	Ref<Shader> _shader;
+	Ref<MaterialShader> _shader;
 
 	// Todo : shader params
 
 public:
-	inline Ref<Shader> get_shader() const { return _shader; }
+	inline Ref<MaterialShader> get_shader() const { return _shader; }
 };
 
 class FEATHER_RESOURCES_API PlaceholderMaterial : public Material {
@@ -40,7 +40,7 @@ class FEATHER_RESOURCES_API ShaderMaterial : public Material {
 	FCLASS();
 
 public:
-	inline void set_shader(Ref<Shader> shader) { _shader = std::move(shader); }
+	inline void set_shader(Ref<MaterialShader> shader) { _shader = std::move(shader); }
 };
 
 FENUM()

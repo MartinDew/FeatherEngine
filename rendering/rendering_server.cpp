@@ -179,9 +179,9 @@ void RenderingServer::use_renderer(std::string_view name) {
 	fassert(_renderer.get(), std::format("Failed to create renderer of type {}", name));
 }
 
-void RenderingServer::compile_shader(const Ref<Shader>& shader) {
+void RenderingServer::compile_shader(const Ref<MaterialShader>& shader) {
 	fassert(_renderer.get(), "no renderer set");
-	_renderer->_compile_shader(*shader);
+	_renderer->_compile_material_shader(*shader);
 }
 
 } //namespace feather

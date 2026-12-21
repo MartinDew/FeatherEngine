@@ -378,7 +378,7 @@ void VexRenderer::_build_draw_descs() {
 	};
 }
 
-std::string VexRenderer::_get_shader_virtual_path(const Shader& shader) const {
+std::string VexRenderer::_get_shader_virtual_path(const MaterialShader& shader) const {
 	if (shader.is_path_based())
 		return std::string(shader.get_source());
 	auto resource_path = shader.get_path();
@@ -386,7 +386,7 @@ std::string VexRenderer::_get_shader_virtual_path(const Shader& shader) const {
 								 : std::string("user://shaders/") + resource_path.string();
 }
 
-void VexRenderer::_compile_shader(Shader& shader) {
+void VexRenderer::_compile_material_shader(MaterialShader& shader) {
 	if (!shader.is_valid())
 		return;
 
@@ -411,12 +411,12 @@ void VexRenderer::_compile_shader(Shader& shader) {
 // TODO: ShaderMaterial shaders still assume input-assembler vertex attributes (POSITION/NORMAL/TEXCOORD).
 // Vex no longer binds vertex buffers, so they must fetch MeshVertex via SV_VertexID from the bindless
 // vertex buffer handle (first push constant, see pbr_forward.slang) before they work again.
-vex::DrawDesc& VexRenderer::_get_or_build_shader_draw_desc(Shader& shader) {
+vex::DrawDesc& VexRenderer::_get_or_build_shader_draw_desc(MaterialShader& shader) {
 	auto it = _shader_draw_desc_cache.find(&shader);
 	if (it != _shader_draw_desc_cache.end())
 		return it->second;
 
-	_compile_shader(shader);
+	_compile_material_shader(shader);
 
 	std::string filepath = _get_shader_virtual_path(shader);
 	auto get_view = [&](std::string_view entry, ShaderType type) {

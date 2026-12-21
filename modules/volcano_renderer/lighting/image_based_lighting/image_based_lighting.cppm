@@ -11,12 +11,12 @@ export namespace feather {
 
 struct RenderContext;
 
-namespace IBL {
-    vex::Texture BuildEnvironmentMapFromSky(RenderContext& rc, const RenderEnvironment& environment, u32 size);
-    vex::Texture BuildPrefilteredEnvMap(RenderContext& rc, const vex::Texture& environmentMap);
+namespace image_based_lighting {
+    vex::Texture build_environment_map_from_sky(RenderContext& rc, const RenderEnvironment& environment, u32 size);
+    vex::Texture build_prefiltered_env_map(RenderContext& rc, const vex::Texture& environmentMap);
     vex::Texture build_brdf_lut(RenderContext& rc);
-    vex::Texture BuildIrradianceMap(RenderContext& rc, const vex::Texture& environmentMap);
-    void ComputeRadianceSH(RenderContext& rc, const vex::Texture& environmentMap, const BufferView<SHColor>& shBuffer, u32 shIndex);
+    vex::Texture build_irradiance_map(RenderContext& rc, const vex::Texture& environmentMap);
+    void compute_radiance_sh(RenderContext& rc, const vex::Texture& environment_map, const BufferView<SHColor>& shBuffer, u32 shIndex);
 }
 
 }

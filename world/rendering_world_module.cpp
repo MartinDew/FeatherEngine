@@ -12,6 +12,10 @@ inline void _begin_render_scene(const flecs::iter& it) {
 	rs->begin_scene_frame();
 	rs->set_camera_projection(Projection::create_perspective_fov(90.0f, 16.0f / 9.0f, 0.1f, 1000.0f));
 	rs->set_camera_transform({});
+	rs->set_environment({
+		.type = RenderScene::EnvironmentSettings::EnvironmentType::Atmosphere,
+		.atmosphere_parameters = {}
+	});
 }
 
 inline void _update_meshes(Entity e, Transform transform, MeshInstance& mesh, MaterialInstance* mat) {

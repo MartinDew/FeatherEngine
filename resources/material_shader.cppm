@@ -2,7 +2,7 @@ module;
 
 #include <framework/reflection_macros.h>
 #ifndef FEATHER_REFLECTION_PARSER
-#include "shader.gen.h"
+#include "material_shader.gen.h"
 #endif
 
 export module feather.resources:shader;
@@ -14,7 +14,7 @@ import feather.reflection;
 
 export namespace feather {
 
-class FEATHER_RESOURCES_API Shader : public Resource {
+class FEATHER_RESOURCES_API MaterialShader : public Resource {
 	FCLASS();
 
 	enum class ShaderSourceType : uint8_t {
@@ -29,7 +29,7 @@ class FEATHER_RESOURCES_API Shader : public Resource {
 	String _pixel_entry = "PSMain";
 
 public:
-	Shader() = default;
+	MaterialShader() = default;
 
 	void set_shader_path(std::string_view path);
 	void set_shader_code(std::string_view code);

@@ -60,6 +60,8 @@ public:
 	inline const std::vector<uint8_t>& get_pixel_data() const { return _pixel_data; }
 	inline TextureFormat get_format() const { return _format; }
 	inline bool is_loaded() override { return _is_loaded; }
+	inline uint32_t get_width() const { return _width; }
+	inline uint32_t get_height() const { return _height; }
 
 	// Get bytes per pixel for format
 	static uint32_t get_bytes_per_pixel(TextureFormat format);

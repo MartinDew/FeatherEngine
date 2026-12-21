@@ -142,6 +142,10 @@ class Setting {
 
 public:
 	constexpr explicit Setting(std::string_view name) : _name(name) {}
+	constexpr explicit Setting(const SettingInfo& info)
+		: _name(info.name)
+	{
+	}
 
 	constexpr std::string_view get_name() const { return _name; }
 	T get() const { return EngineSettings::get()->get_setting_value<T>(_name); }

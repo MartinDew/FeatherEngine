@@ -1,14 +1,14 @@
-﻿module;
+﻿export module feather.volcano_renderer:window;
 
-export module feather.volcano_renderer:window;
-
+import std;
 import Vex;
 import feather.rendering;
+import :base_types;
 
-namespace feather
+export namespace feather
 {
 
-vex::PlatformWindowHandle _create_vex_window(Window& window);
+vex::PlatformWindowHandle create_vex_window(Window& window);
 
 }
 

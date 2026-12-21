@@ -19,80 +19,80 @@ public:
     const vex::Texture& operator*() const { return texture; }
     const vex::Texture* operator->() const { return &texture; }
 
-    vex::TextureBinding GetSRV() const;
-    vex::TextureBinding GetSRVChecked() const;
+    vex::TextureBinding get_srv() const;
+    vex::TextureBinding get_srv_checked() const;
 
-    vex::TextureBinding GetUAV() const;
-    vex::TextureBinding GetUAVChecked() const;
+    vex::TextureBinding get_uav() const;
+    vex::TextureBinding get_uav_checked() const;
 
-    vex::DepthStencilBinding GetDSV() const;
-    vex::DepthStencilBinding GetDSVChecked() const;
+    vex::DepthStencilBinding get_dsv() const;
+    vex::DepthStencilBinding get_dsv_checked() const;
 
-    vex::RenderTargetBinding GetRTV() const;
-    vex::RenderTargetBinding GetRTVChecked() const;
+    vex::RenderTargetBinding get_rtv() const;
+    vex::RenderTargetBinding get_rtv_checked() const;
 };
 
-inline vex::TextureBinding TextureView::GetSRV() const
+inline vex::TextureBinding TextureView::get_srv() const
 {
     fassert(texture.handle.IsValid());
     fassert((texture.desc.usage & vex::TextureUsage::ShaderRead) != 0);
     return { texture, vex::TextureBindingUsage::ShaderRead };
 }
 
-inline vex::TextureBinding TextureView::GetSRVChecked() const
+inline vex::TextureBinding TextureView::get_srv_checked() const
 {
     if (!texture.handle.IsValid())
     {
         return {};
     }
-    return GetSRV();
+    return get_srv();
 }
 
-inline vex::TextureBinding TextureView::GetUAV() const
+inline vex::TextureBinding TextureView::get_uav() const
 {
     fassert(texture.handle.IsValid());
     fassert((texture.desc.usage & vex::TextureUsage::ShaderReadWrite) != 0);
     return { texture, vex::TextureBindingUsage::ShaderReadWrite };
 }
 
-inline vex::TextureBinding TextureView::GetUAVChecked() const
+inline vex::TextureBinding TextureView::get_uav_checked() const
 {
     if (!texture.handle.IsValid())
     {
         return {};
     }
-    return GetUAV();
+    return get_uav();
 }
 
-inline vex::DepthStencilBinding TextureView::GetDSV() const
+inline vex::DepthStencilBinding TextureView::get_dsv() const
 {
     fassert(texture.handle.IsValid());
     fassert((texture.desc.usage & vex::TextureUsage::DepthStencil) != 0);
     return { texture };
 }
 
-inline vex::DepthStencilBinding TextureView::GetDSVChecked() const
+inline vex::DepthStencilBinding TextureView::get_dsv_checked() const
 {
     if (!texture.handle.IsValid())
     {
         return {};
     }
-    return GetDSV();
+    return get_dsv();
 }
 
-inline vex::RenderTargetBinding TextureView::GetRTV() const
+inline vex::RenderTargetBinding TextureView::get_rtv() const
 {
     fassert(texture.handle.IsValid());
     fassert((texture.desc.usage & vex::TextureUsage::RenderTarget) != 0);
     return { texture };
 }
 
-inline vex::RenderTargetBinding TextureView::GetRTVChecked() const
+inline vex::RenderTargetBinding TextureView::get_rtv_checked() const
 {
     if (!texture.handle.IsValid())
     {
         return {};
     }
-    return GetRTV();
+    return get_rtv();
 }
 

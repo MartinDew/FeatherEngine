@@ -80,6 +80,16 @@ rule("volcano_renderer.deploy_runtime")
             os.mkdir(shaders_dst)
             os.cp(path.join(shaders_src, "*"), shaders_dst)
         end
+
+        local volcano_pkg = target:dep("volcano_renderer")
+        local pkg_shaders_src = path.join(volcano_pkg:scriptdir(), "shaders")
+        print("volcano shaders : %s", pkg_shaders_src)
+        if os.isdir(pkg_shaders_src) then
+            -- The renderer's shader include dir is engine://shaders (next to the executable), which is where `import Vex` resolves.
+            local shaders_dst = path.join(target:targetdir(), "shaders")
+            os.mkdir(shaders_dst)
+            os.cp(path.join(pkg_shaders_src, "*"), shaders_dst)
+        end
     end)
 rule_end()
 

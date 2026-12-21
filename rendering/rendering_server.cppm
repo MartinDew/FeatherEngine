@@ -67,7 +67,7 @@ public:
 	template <class T> void use_renderer() { _renderer = std::make_unique<T>(); }
 	void use_renderer(std::string_view name);
 
-	void compile_shader(const Ref<Shader>& shader);
+	void compile_shader(const Ref<MaterialShader>& shader);
 };
 
 } //namespace feather

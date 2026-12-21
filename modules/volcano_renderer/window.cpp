@@ -14,11 +14,12 @@
 module feather.volcano_renderer;
 
 import Vex;
+import :base_types;
 
 namespace feather
 {
 
-vex::PlatformWindowHandle _create_vex_window(Window& window)
+vex::PlatformWindowHandle create_vex_window(Window& window)
 {
 	SDL_Window* internal_window = window.get_internal_window();
 

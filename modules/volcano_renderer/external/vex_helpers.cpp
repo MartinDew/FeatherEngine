@@ -7,7 +7,7 @@ namespace feather {
 namespace vex_helpers
 {
 
-vex::BindlessHandle GetBindlessHandleChecked(RenderContext& rc, const vex::TextureBinding& textureBinding)
+vex::BindlessHandle get_bindless_handle_checked(RenderContext& rc, const vex::TextureBinding& textureBinding)
 {
 	if (!textureBinding.texture.handle.IsValid())
 	{
@@ -16,7 +16,7 @@ vex::BindlessHandle GetBindlessHandleChecked(RenderContext& rc, const vex::Textu
 	return rc.gfx.GetBindlessHandle(textureBinding);
 }
 
-vex::BindlessHandle GetBindlessHandleChecked(RenderContext &rc, const vex::BufferBinding &bufferBinding)
+vex::BindlessHandle get_bindless_handle_checked(RenderContext &rc, const vex::BufferBinding &bufferBinding)
 {
 	if (!bufferBinding.buffer.handle.IsValid())
 	{

@@ -8,6 +8,7 @@ import Vex;
 import :base_types;
 import :buffer_view;
 import :texture_view;
+import feather.rendering;
 
 export namespace feather {
 
@@ -149,17 +150,17 @@ struct RenderObject
 
 struct RenderEnvironmentProbe
 {
-	TextureView irradianceMap;
+	TextureView irradiance_map;
 	vex::i32 shIndex;
 
-	TextureView prefiltererdEnvironmentMap;
+	TextureView prefiltererd_environment_map;
 
 	struct GPU
 	{
-		vex::BindlessHandle irradianceMap;
+		vex::BindlessHandle irradiance_map;
 		u32 shIndex;
-		vex::BindlessHandle prefiltererdEnvironmentMap;
-		u32 prefilteredEnvMapMipCount;
+		vex::BindlessHandle prefiltererd_environment_map;
+		u32 prefiltered_env_map_mip_count;
 	};
 };
 
@@ -172,76 +173,72 @@ struct SHColor
 
 struct RenderAtmosphere
 {
-	RenderLight sunLight;
-	TextureView transmittanceLUT;
-	TextureView skyViewLUT;
-	TextureView aerialPerspectiveLUT;
-	Vector3 atmosphereCenter;
-	float topAtmosphereHeight;
-	float groundHeight;
-	float MieScattScale = 1;
-	float MieExtinctionScale = 1;
-	float RayleighScale = 1;
-	float OzoneScale = 1;
+	Vector3 sun_direction;
+	Color sun_color_and_intensity;
+	Vector3 atmosphere_center;
+	float top_atmosphere_height;
+	float ground_height;
+	float mie_scatt_scale = 1;
+	float mie_extinction_scale = 1;
+	float rayleigh_scale = 1;
+	float ozone_scale = 1;
+
+	TextureView transmittance_lut;
+	TextureView sky_view_lut;
+	TextureView aerial_perspective_lut;
 
 	struct GPU
 	{
-		Color sunColorAndIntensity;
+		Color sun_color_and_intensity;
 
-		Vector3 sunDirection;
-		float groundHeight;
+		Vector3 sun_direction;
+		float ground_height;
 
-		Vector3 atmosphereCenter;
-		float topAtmosphereHeight;
+		Vector3 atmosphere_center;
+		float top_atmosphere_height;
 
-		float MieScattScale;
-		float MieExtinctionScale;
-		float RayleighScale;
-		float OzoneScale;
+		float mie_scatt_scale;
+		float mie_extinction_scale;
+		float rayleigh_scale;
+		float ozone_scale;
 
-		vex::BindlessHandle transmittanceLUTHandle;
-		vex::BindlessHandle skyViewLUTHandle;
-		vex::BindlessHandle aerialPerspectiveLUTHandle;
+		vex::BindlessHandle transmittance_lut_handle;
+		vex::BindlessHandle sky_view_lut_handle;
+		vex::BindlessHandle aerial_perspective_lut_handle;
 	};
 };
 
 struct RenderEnvironment
 {
-	enum class EnvironmentType
-	{
-		None = 0,
-		CubeMapSkybox = 1,
-		EquirectangularSkybox = 2,
-		Atmosphere = 3
-	} type;
-	TextureView skyboxTexture;
+	RenderScene::EnvironmentSettings::EnvironmentType type;
+	TextureView skybox_texture;
 
-	RenderAtmosphere atmosphereParams;
-	BufferView<RenderAtmosphere::GPU> atmosphereParamsBuffer;
+	RenderAtmosphere atmosphere;
+	BufferView<RenderAtmosphere::GPU> atmosphere_params_buffer;
 
 	// Probe 0 is always global env map
-	std::vector<RenderEnvironmentProbe> environmentProbes;
-	std::vector<SHColor> envSHs;
+	std::vector<RenderEnvironmentProbe> environment_probes;
+	std::vector<SHColor> env_shs;
 
-	TextureView BRDFLUT;
-	BufferView<RenderEnvironmentProbe::GPU> envProbeBuffer;
-	BufferView<SHColor> envSHBuffer;
+	TextureView brdf_lut;
+	BufferView<RenderEnvironmentProbe::GPU> env_probe_buffer;
+	BufferView<SHColor> env_sh_buffer;
 
 	struct GPU
 	{
-		vex::BindlessHandle skyboxHandle;
-		vex::BindlessHandle atmosphereBufferHandle;
+		vex::BindlessHandle skybox_handle;
+		vex::BindlessHandle atmosphere_buffer_handle;
 
-		vex::BindlessHandle BRDFLUT;
-		vex::BindlessHandle envProbeBuffer;
-		u32 numEnvProbes;
+		vex::BindlessHandle brdf_lut_handle;
+		vex::BindlessHandle env_probe_buffer_handle;
+		u32 num_env_probes;
 
-		vex::BindlessHandle envSHBuffer;
-		bool useAtmsophere;
+		vex::BindlessHandle env_sh_buffer_handle;
+		bool use_atmosphere;
 	};
 };
 
-struct scene_definitions
+struct RenderGPUScene
 {
 	struct GPU
 	{

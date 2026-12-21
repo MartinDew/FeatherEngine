@@ -25,66 +25,66 @@ public:
     const vex::Buffer& operator*() const { return buffer; }
     const vex::Buffer* operator->() const { return &buffer; }
 
-    vex::BufferBinding GetCBV(u32 index = 0) const;
-    vex::BufferBinding GetCBVChecked(u32 index = 0) const;
-    vex::BufferBinding GetSRV(u32 offset = 0, std::optional<u32> elementCount = {}) const;
-    vex::BufferBinding GetSRVChecked(u32 offset = 0, std::optional<u32> elementCount = {}) const;
-    vex::BufferBinding GetUAV(u32 offset = 0, std::optional<u32> elementCount = {}) const;
-    vex::BufferBinding GetUAVChecked(u32 offset = 0, std::optional<u32> elementCount = {}) const;
+    vex::BufferBinding get_cbv(u32 index = 0) const;
+    vex::BufferBinding get_cbv_checked(u32 index = 0) const;
+    vex::BufferBinding get_srv(u32 offset = 0, std::optional<u32> elementCount = {}) const;
+    vex::BufferBinding get_srv_checked(u32 offset = 0, std::optional<u32> elementCount = {}) const;
+    vex::BufferBinding get_uav(u32 offset = 0, std::optional<u32> elementCount = {}) const;
+    vex::BufferBinding get_uav_checked(u32 offset = 0, std::optional<u32> elementCount = {}) const;
 };
 
 template<class T>
-vex::BufferBinding BufferView<T>::GetCBV(u32 index) const
+vex::BufferBinding BufferView<T>::get_cbv(u32 index) const
 {
     fassert(buffer.handle.IsValid());
     fassert((buffer.desc.usage & vex::BufferUsage::ShaderReadUniform) != 0);
-    return vex::BufferBinding::CreateUniform(buffer, SizeOf<T>() * index, SizeOf<T>());
+    return vex::BufferBinding::CreateUniform(buffer, byte_utils::size_of<T>() * index, byte_utils::size_of<T>());
 }
 
 template<class T>
-vex::BufferBinding BufferView<T>::GetCBVChecked(u32 index) const
+vex::BufferBinding BufferView<T>::get_cbv_checked(u32 index) const
 {
     if (!buffer.handle.IsValid())
     {
         return {};
     }
-    return GetCBV(index);
+    return get_cbv(index);
 }
 
 template<class T>
-vex::BufferBinding BufferView<T>::GetSRV(u32 offset, std::optional<u32> elementCount) const
+vex::BufferBinding BufferView<T>::get_srv(u32 offset, std::optional<u32> elementCount) const
 {
     fassert(buffer.handle.IsValid());
     fassert((buffer.desc.usage & vex::BufferUsage::ShaderReadUniform) == 0);
-    return vex::BufferBinding::CreateStructured(buffer, SizeOf<T>(), offset, elementCount);
+    return vex::BufferBinding::CreateStructured(buffer, byte_utils::size_of<T>(), offset, elementCount);
 }
 
 template<class T>
-vex::BufferBinding BufferView<T>::GetSRVChecked(u32 offset, std::optional<u32> elementCount) const
+vex::BufferBinding BufferView<T>::get_srv_checked(u32 offset, std::optional<u32> elementCount) const
 {
     if (!buffer.handle.IsValid())
     {
         return {};
     }
-    return GetSRV(offset, elementCount);
+    return get_srv(offset, elementCount);
 }
 
 template<class T>
-vex::BufferBinding BufferView<T>::GetUAV(u32 offset, std::optional<u32> elementCount) const
+vex::BufferBinding BufferView<T>::get_uav(u32 offset, std::optional<u32> elementCount) const
 {
     fassert(buffer.handle.IsValid());
     fassert((buffer.desc.usage & vex::BufferUsage::ShaderReadWrite) != 0);
-    return vex::BufferBinding::CreateRWStructured(buffer, SizeOf<T>(), offset, elementCount);
+    return vex::BufferBinding::CreateRWStructured(buffer, byte_utils::size_of<T>(), offset, elementCount);
 }
 
 template<class T>
-vex::BufferBinding BufferView<T>::GetUAVChecked(u32 offset, std::optional<u32> elementCount) const
+vex::BufferBinding BufferView<T>::get_uav_checked(u32 offset, std::optional<u32> elementCount) const
 {
     if (!buffer.handle.IsValid())
     {
         return {};
     }
-    return GetUAV(offset, elementCount);
+    return get_uav(offset, elementCount);
 }
 
 }

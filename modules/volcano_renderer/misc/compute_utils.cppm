@@ -6,7 +6,7 @@ import :base_types;
 export namespace feather
 {
 
-inline std::array<u32, 3> GetDispatchFromTextureSize(std::array<u32, 3> dimensions, std::array<u32, 3> threadCounts) {
+inline std::array<u32, 3> get_dispatch_from_texture_size(std::array<u32, 3> dimensions, std::array<u32, 3> threadCounts) {
 	auto [x, y, z] = threadCounts;
 	auto [w, h, d] = dimensions;
 	return {
