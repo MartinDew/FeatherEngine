@@ -299,8 +299,8 @@ void VexRenderer::_read_back(RID target, const ReadbackRequest& request) {
 	readback.ReadData(std::span<std::byte>(result.data));
 
 	const uint32_t pixel_size = it->second.color.desc.format == vex::TextureFormat::RGBA16_FLOAT ? 8 : 4;
-	const uint32_t alignment = vex::TextureUtil::RowPitchAlignment;
-	result.row_pitch = (result.width * pixel_size + alignment - 1) / alignment * alignment;
+	// ReadData strips the GPU row alignment, so rows are tightly packed.
+	result.row_pitch = result.width * pixel_size;
 	request.complete(std::move(result));
 }
 
