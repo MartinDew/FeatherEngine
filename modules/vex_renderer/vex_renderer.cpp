@@ -206,10 +206,10 @@ void VexRenderer::_create_target(RID target, const RenderTargetDesc& desc) {
 	fassert(desc.kind == RenderTargetKind::WINDOW, "VexRenderer: only window targets are supported");
 	fassert(desc.depth, "VexRenderer: targets without depth are not supported");
 	// Graphics owns a single swapchain, so a second window target has nothing to present through.
-	fassert(
-			std::ranges::none_of(_targets, [](const auto& entry) { return entry.second.desc.kind == RenderTargetKind::WINDOW; }),
-			"VexRenderer: only one window target is supported"
-	);
+	fassert(std::ranges::none_of(
+					_targets, [](const auto& entry) { return entry.second.desc.kind == RenderTargetKind::WINDOW; }
+			),
+			"VexRenderer: only one window target is supported");
 
 	_targets[target] = TargetData { desc, _create_depth_texture(desc.width, desc.height) };
 }
