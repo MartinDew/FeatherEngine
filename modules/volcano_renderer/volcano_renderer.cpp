@@ -137,7 +137,18 @@ void VolcanoRenderer::_upload_gpu_scene(RenderContext& rc, const RenderScene& re
 {
 	_update_scene_environment(rc, render_scene.get_environment());
 
-	buffer_helpers::cache_upload_buffer(rc, *scene_buffer, vex::BufferDesc::CreateGenericBufferDesc("GPU Scene", byte_utils::size_of(scene)), byte_utils::as_bytes(scene));
+	RenderGPUScene::GPU gpu_scene{
+		//.lightBufferHandle = rc.gfx.GetBindlessHandle(lightsBuffer.GetSRV()),
+		//.lightCount = lights.Count(),
+		//.materialsBufferHandle = rc.gfx.GetBindlessHandle(materialsBuffer.GetSRV()),
+		//.meshBufferHandle = rc.gfx.GetBindlessHandle(meshesBuffer.GetSRV()),
+		//.objectBufferHandle = rc.gfx.GetBindlessHandle(objectsBuffer.GetSRV()),
+
+		//.raytracingSceneHandle = vex_helpers::GetBindlessHandleChecked(rc, raytracingSceneBuffer.GetCBVChecked()),
+		.environmentBufferHandle = vex_helpers::get_bindless_handle_checked(rc, environment_buffer.get_cbv_checked()),
+		//.viewBufferHandle = rc.gfx.GetBindlessHandle(viewBuffer.GetCBV()),
+	};
+	buffer_helpers::cache_upload_buffer(rc, *scene_buffer, vex::BufferDesc::CreateGenericBufferDesc("GPU Scene", byte_utils::size_of(gpu_scene)), byte_utils::as_bytes(gpu_scene));
 }
 
 void VolcanoRenderer::_resize_frame_buffers(RenderContext& rc)
