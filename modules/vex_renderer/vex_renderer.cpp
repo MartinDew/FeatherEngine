@@ -202,16 +202,57 @@ vex::Texture VexRenderer::_create_depth_texture(uint32_t width, uint32_t height)
 	);
 }
 
+vex::Texture VexRenderer::_create_color_texture(RenderTargetFormat format, uint32_t width, uint32_t height) {
+	vex::TextureFormat vex_format = vex::TextureFormat::RGBA8_UNORM;
+	switch (format) {
+	case RenderTargetFormat::DEFAULT:
+		vex_format = graphics.GetCurrentPresentTexture().desc.format;
+		break;
+	case RenderTargetFormat::RGBA8_UNORM:
+		break;
+	case RenderTargetFormat::RGBA16_FLOAT:
+		vex_format = vex::TextureFormat::RGBA16_FLOAT;
+		break;
+	}
+
+	return graphics.CreateTexture(
+			{
+					.name = "Target Color",
+					.type = vex::TextureType::Texture2D,
+					.format = vex_format,
+					.width = width,
+					.height = height,
+					.usage = vex::TextureUsage::RenderTarget | TextureUsage::ShaderRead,
+			}
+	);
+}
+
+vex::Texture VexRenderer::_get_color_texture(const TargetData& target) {
+	return target.desc.kind == RenderTargetKind::WINDOW ? graphics.GetCurrentPresentTexture() : target.color;
+}
+
+void VexRenderer::_destroy_textures(const TargetData& target) {
+	graphics.FlushGPU();
+	graphics.DestroyTexture(target.depth);
+	if (target.desc.kind == RenderTargetKind::TEXTURE)
+		graphics.DestroyTexture(target.color);
+}
+
 void VexRenderer::_create_target(RID target, const RenderTargetDesc& desc) {
-	fassert(desc.kind == RenderTargetKind::WINDOW, "VexRenderer: only window targets are supported");
 	fassert(desc.depth, "VexRenderer: targets without depth are not supported");
 	// Graphics owns a single swapchain, so a second window target has nothing to present through.
-	fassert(std::ranges::none_of(
-					_targets, [](const auto& entry) { return entry.second.desc.kind == RenderTargetKind::WINDOW; }
-			),
+	fassert(desc.kind != RenderTargetKind::WINDOW ||
+					std::ranges::none_of(
+							_targets,
+							[](const auto& entry) { return entry.second.desc.kind == RenderTargetKind::WINDOW; }
+					),
 			"VexRenderer: only one window target is supported");
 
-	_targets[target] = TargetData { desc, _create_depth_texture(desc.width, desc.height) };
+	TargetData data { .desc = desc };
+	if (desc.kind == RenderTargetKind::TEXTURE)
+		data.color = _create_color_texture(desc.color_format, desc.width, desc.height);
+	data.depth = _create_depth_texture(desc.width, desc.height);
+	_targets[target] = data;
 }
 
 void VexRenderer::_resize_target(RID target, uint32_t width, uint32_t height) {
@@ -219,8 +260,11 @@ void VexRenderer::_resize_target(RID target, uint32_t width, uint32_t height) {
 	fassert(it != _targets.end(), "VexRenderer: resize of an unknown render target");
 
 	TargetData& data = it->second;
+	_destroy_textures(data);
 	data.desc.width = width;
 	data.desc.height = height;
+	if (data.desc.kind == RenderTargetKind::TEXTURE)
+		data.color = _create_color_texture(data.desc.color_format, width, height);
 	data.depth = _create_depth_texture(width, height);
 
 	if (data.desc.kind == RenderTargetKind::WINDOW)
@@ -228,7 +272,36 @@ void VexRenderer::_resize_target(RID target, uint32_t width, uint32_t height) {
 }
 
 void VexRenderer::_destroy_target(RID target) {
-	_targets.erase(target);
+	const auto it = _targets.find(target);
+	if (it == _targets.end())
+		return;
+
+	_destroy_textures(it->second);
+	_targets.erase(it);
+}
+
+void VexRenderer::_read_back(RID target, const ReadbackRequest& request) {
+	const auto it = _targets.find(target);
+	if (it == _targets.end() || it->second.desc.kind != RenderTargetKind::TEXTURE) {
+		request.complete({});
+		return;
+	}
+
+	auto ctx = graphics.CreateCommandContext(vex::QueueType::Graphics);
+	const auto readback = ctx.EnqueueDataReadback(it->second.color, vex::TextureRegion::SingleMip(0));
+	graphics.WaitForTokenOnCPU(graphics.Submit(ctx));
+
+	ReadbackResult result {
+		.width = it->second.desc.width,
+		.height = it->second.desc.height,
+	};
+	result.data.resize(readback.GetDataByteSize());
+	readback.ReadData(std::span<std::byte>(result.data));
+
+	const uint32_t pixel_size = it->second.color.desc.format == vex::TextureFormat::RGBA16_FLOAT ? 8 : 4;
+	const uint32_t alignment = vex::TextureUtil::RowPitchAlignment;
+	result.row_pitch = (result.width * pixel_size + alignment - 1) / alignment * alignment;
+	request.complete(std::move(result));
 }
 
 void VexRenderer::_reload_shaders() {
@@ -256,13 +329,23 @@ void VexRenderer::_render_scene(const RenderScene capture) {
 	}
 	_upload_lights_buffer(capture, ctx);
 
+	// Texture targets are drawn first so window views and blits can consume them. A view whose target
+	// was destroyed after its frame was committed is dropped.
+	std::vector<const RenderView*> views;
+	for (const RenderView& view : capture.get_views()) {
+		if (_targets.contains(view.target))
+			views.push_back(&view);
+	}
+	std::ranges::stable_sort(views, {}, [this](const RenderView* view) {
+		return _targets.at(view->target).desc.kind != RenderTargetKind::TEXTURE;
+	});
+
 	// A target's color and depth are cleared by the first view that draws into it.
 	std::unordered_set<RID> cleared;
 	bool presents = false;
-	for (const RenderView& view : capture.get_views()) {
-		const auto it = _targets.find(view.target);
-		fassert(it != _targets.end(), "VexRenderer: view refers to an unknown render target");
-		const TargetData& target = it->second;
+	for (const RenderView* view_ptr : views) {
+		const RenderView& view = *view_ptr;
+		const TargetData& target = _targets.at(view.target);
 		const bool clear = cleared.insert(view.target).second;
 
 		_upload_camera_uniforms(view, ctx);
@@ -277,6 +360,31 @@ void VexRenderer::_render_scene(const RenderScene capture) {
 		}
 
 		presents |= target.desc.kind == RenderTargetKind::WINDOW;
+	}
+
+	for (const RenderBlit& blit : capture.get_blits()) {
+		const auto source = _targets.find(blit.source);
+		const auto destination = _targets.find(blit.destination);
+		if (source == _targets.end() || destination == _targets.end())
+			continue;
+		fassert(source->second.desc.kind == RenderTargetKind::TEXTURE, "VexRenderer: only textures can be blitted");
+
+		const RenderTargetDesc& from = source->second.desc;
+		const RenderTargetDesc& to = destination->second.desc;
+		// A window shrunk below the blit leaves nowhere to copy to.
+		if (blit.x + from.width > to.width || blit.y + from.height > to.height)
+			continue;
+
+		vex::TextureRegion source_region = vex::TextureRegion::SingleMip(0);
+		source_region.extent = { from.width, from.height, 1 };
+		vex::TextureRegion destination_region = source_region;
+		destination_region.offset = { blit.x, blit.y, 0 };
+
+		ctx.Copy(
+				source->second.color,
+				_get_color_texture(destination->second),
+				{ .srcRegion = source_region, .dstRegion = destination_region }
+		);
 	}
 
 	graphics.Submit(ctx);
@@ -571,7 +679,7 @@ void VexRenderer::_render_forward_pass(
 		vex::CommandContext& ctx,
 		bool clear
 ) {
-	auto backBuffer = graphics.GetCurrentPresentTexture();
+	auto backBuffer = _get_color_texture(target);
 	if (clear)
 		ctx.ClearTexture(backBuffer);
 

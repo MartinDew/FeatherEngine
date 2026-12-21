@@ -21,6 +21,14 @@ void RenderingServer::_render_frame(const RenderScene& scene) {
 		command(*_renderer);
 
 	_renderer->_render_scene(scene);
+
+	std::vector<std::pair<RID, ReadbackRequest>> readbacks;
+	{
+		std::lock_guard lock(_commands_lock);
+		readbacks.swap(_pending_readbacks);
+	}
+	for (const auto& [target, request] : readbacks)
+		_renderer->_read_back(target, request);
 }
 
 void RenderingServer::_queue_command(std::function<void(Renderer&)> command) {
@@ -41,6 +49,59 @@ void RenderingServer::_on_main_window_resized() {
 	_queue_command([target = _main_target, w = desc.width, h = desc.height](Renderer& renderer) {
 		renderer._resize_target(target, w, h);
 	});
+}
+
+RID RenderingServer::create_texture_target(uint32_t width, uint32_t height, RenderTargetFormat format) {
+	fassert(width > 0 && height > 0, "create_texture_target: size must not be zero");
+	const RID target { _next_target_id++ };
+	const RenderTargetDesc desc {
+		.kind = RenderTargetKind::TEXTURE,
+		.width = width,
+		.height = height,
+		.color_format = format,
+	};
+	_targets[target] = desc;
+	_queue_command([target, desc](Renderer& renderer) { renderer._create_target(target, desc); });
+	return target;
+}
+
+void RenderingServer::resize_target(RID target, uint32_t width, uint32_t height) {
+	const auto it = _targets.find(target);
+	fassert(it != _targets.end() && it->second.kind == RenderTargetKind::TEXTURE,
+			"resize_target: not a texture target");
+	if (width == 0 || height == 0)
+		return;
+
+	it->second.width = width;
+	it->second.height = height;
+	_queue_command([target, width, height](Renderer& renderer) { renderer._resize_target(target, width, height); });
+}
+
+void RenderingServer::destroy_target(RID target) {
+	fassert(target != _main_target, "destroy_target: the main target lives as long as the server");
+	if (_targets.erase(target) == 0)
+		return;
+
+	std::erase_if(_persistent_views, [target](const RenderView& view) { return view.target == target; });
+	std::erase_if(_persistent_blits, [target](const RenderBlit& blit) {
+		return blit.source == target || blit.destination == target;
+	});
+	_queue_command([target](Renderer& renderer) { renderer._destroy_target(target); });
+}
+
+ReadbackRequest RenderingServer::request_readback(RID target) {
+	ReadbackRequest request;
+	std::lock_guard lock(_commands_lock);
+	_pending_readbacks.emplace_back(target, request);
+	return request;
+}
+
+void RenderingServer::add_persistent_view(const RenderView& view) {
+	_persistent_views.push_back(view);
+}
+
+void RenderingServer::add_persistent_blit(const RenderBlit& blit) {
+	_persistent_blits.push_back(blit);
 }
 
 // The renderer starts with no targets, so a replacement has to be told about every live one.
@@ -114,6 +175,16 @@ void RenderingServer::_register_settings() {
 					.cli_long = "single-thread",
 			}
 	);
+#if BETA
+	settings.register_setting(
+			{
+					.name = String(readback_test_setting.get_name()),
+					.default_value = Variant(false),
+					.description = "With --demo, read back the demo texture target, report and exit",
+					.cli_long = "readback-test",
+			}
+	);
+#endif
 }
 
 void RenderingServer::init() {
@@ -142,10 +213,8 @@ void RenderingServer::init() {
 		_on_main_window_resized();
 	});
 
-	_single_thread = single_thread_setting.get();
-
 	// A render thread whose only job is to call a no-op isn't worth spawning.
-	if (!DisplayServer::is_headless() && !_single_thread)
+	if (!DisplayServer::is_headless() && !single_thread_setting.get())
 		_run();
 }
 
@@ -189,7 +258,12 @@ void RenderingServer::stop() {
 
 void RenderingServer::begin_scene_frame() {
 	std::lock_guard lock(_write_lock);
-	_buffers[_write_idx.load(std::memory_order_relaxed)].clear();
+	RenderScene& scene = _buffers[_write_idx.load(std::memory_order_relaxed)];
+	scene.clear();
+	for (const RenderView& view : _persistent_views)
+		scene.add_view(view);
+	for (const RenderBlit& blit : _persistent_blits)
+		scene.add_blit(blit);
 }
 
 void RenderingServer::add_view(const RenderView& view) {
@@ -220,7 +294,8 @@ void RenderingServer::commit_scene_frame() {
 		_dirty.store(true, std::memory_order_release);
 	}
 
-	if (_single_thread) {
+	// Without a render thread (headless or single-thread) the frame and its commands run here.
+	if (!_render_thread.joinable()) {
 		int read_idx = 1 - _write_idx.load(std::memory_order_acquire);
 		_render_frame(_buffers[read_idx]);
 		_dirty.store(false, std::memory_order_relaxed);

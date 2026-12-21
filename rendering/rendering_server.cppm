@@ -54,19 +54,25 @@ class FEATHER_RENDERING_API RenderingServer {
 
 	// Applied at the start of the next frame, on whichever thread renders.
 	std::vector<std::function<void(Renderer&)>> _pending_commands;
+	// Served after the frame is drawn, so the first rendered frame already has content to read.
+	std::vector<std::pair<RID, ReadbackRequest>> _pending_readbacks;
 	spinlock _commands_lock;
+
+	// Main thread only; copied into every frame, for views no world system resubmits.
+	std::vector<RenderView> _persistent_views;
+	std::vector<RenderBlit> _persistent_blits;
 
 	void _queue_command(std::function<void(Renderer&)> command);
 	void _on_main_window_resized();
 	void _adopt_renderer(std::unique_ptr<Renderer> renderer);
-	// Cached from single_thread_setting in init(); commit_scene_frame reads it every frame.
-	bool _single_thread = false;
 	// The render thread owns a hardware thread the scheduler would otherwise run a worker on.
 	bool _holds_reserved_thread = false;
 
 public:
 	static constexpr Setting<String> renderer_setting { "rendering/renderer" };
 	static constexpr Setting<bool> single_thread_setting { "rendering/single_thread" };
+	// Registered only in non-production builds.
+	static constexpr Setting<bool> readback_test_setting { "rendering/readback_test" };
 
 	RenderingServer();
 	~RenderingServer();
@@ -87,6 +93,12 @@ public:
 	// Main thread only.
 	RID get_main_target() const { return _main_target; }
 	RenderTargetDesc get_target_desc(RID target) const;
+	RID create_texture_target(uint32_t width, uint32_t height, RenderTargetFormat format = RenderTargetFormat::DEFAULT);
+	void resize_target(RID target, uint32_t width, uint32_t height);
+	void destroy_target(RID target);
+	ReadbackRequest request_readback(RID target);
+	void add_persistent_view(const RenderView& view);
+	void add_persistent_blit(const RenderBlit& blit);
 
 	template <class T> void use_renderer() { _adopt_renderer(std::make_unique<T>()); }
 	void use_renderer(std::string_view name);

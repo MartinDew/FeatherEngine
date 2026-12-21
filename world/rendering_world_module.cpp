@@ -10,11 +10,13 @@ namespace feather {
 inline void _begin_render_scene(const flecs::iter& it) {
 	auto* rs = RenderingServer::get();
 	rs->begin_scene_frame();
+	const RenderTargetDesc main = rs->get_target_desc(rs->get_main_target());
+	const float aspect = static_cast<float>(main.width) / static_cast<float>(main.height);
 	rs->add_view(
 			{
 					.target = rs->get_main_target(),
 					.camera_transform = {},
-					.projection = Projection::create_perspective_fov(90.0f, 16.0f / 9.0f, 0.1f, 1000.0f),
+					.projection = Projection::create_perspective_fov(90.0f, aspect, 0.1f, 1000.0f),
 			}
 	);
 }

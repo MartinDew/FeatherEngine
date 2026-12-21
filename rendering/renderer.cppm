@@ -30,6 +30,7 @@ protected:
 	virtual void _resize_target(RID target, uint32_t width, uint32_t height) = 0;
 	virtual void _destroy_target(RID target) = 0;
 	inline virtual void _reload_shaders() {}
+	inline virtual void _read_back(RID target, const ReadbackRequest& request) { request.complete({}); }
 	inline virtual void _compile_shader(Shader& shader) {}
 
 public:

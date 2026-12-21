@@ -23,6 +23,8 @@ class FEATHER_VEX_RENDERER_API VexRenderer : public Renderer {
 	// Render targets. Graphics presents through one swapchain, so at most one is a window.
 	struct TargetData {
 		RenderTargetDesc desc;
+		// Texture targets only; a window target draws into the swapchain's present texture.
+		vex::Texture color;
 		vex::Texture depth;
 	};
 	std::unordered_map<RID, TargetData> _targets;
@@ -82,6 +84,9 @@ class FEATHER_VEX_RENDERER_API VexRenderer : public Renderer {
 
 	// Helper methods
 	vex::Texture _create_depth_texture(uint32_t width, uint32_t height);
+	vex::Texture _create_color_texture(RenderTargetFormat format, uint32_t width, uint32_t height);
+	vex::Texture _get_color_texture(const TargetData& target);
+	void _destroy_textures(const TargetData& target);
 	void _set_view_rect(const TargetData& target, const RenderView& view, vex::CommandContext& ctx) const;
 	void _render_depth_pre_pass(
 			const RenderScene& capture,
@@ -120,6 +125,7 @@ protected:
 	void _resize_target(RID target, uint32_t width, uint32_t height) override;
 	void _destroy_target(RID target) override;
 	void _reload_shaders() override;
+	void _read_back(RID target, const ReadbackRequest& request) override;
 
 public:
 	VexRenderer();

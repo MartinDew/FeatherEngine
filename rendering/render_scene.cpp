@@ -19,6 +19,14 @@ const CowVector<RenderView>& RenderScene::get_views() const noexcept {
 	return _views;
 }
 
+void RenderScene::add_blit(const RenderBlit& blit) {
+	_blits.push_back(blit);
+}
+
+const CowVector<RenderBlit>& RenderScene::get_blits() const noexcept {
+	return _blits;
+}
+
 void RenderScene::add_entity(const EntityRender& entity) {
 	_entities.push_back(entity);
 }
@@ -70,6 +78,7 @@ size_t RenderScene::get_light_count() const noexcept {
 
 void RenderScene::clear() {
 	_views.clear();
+	_blits.clear();
 	_entities.clear();
 	_lights.clear();
 }

@@ -128,6 +128,33 @@ bool DefaultEngine::run() {
 	}
 #endif
 
+#if BETA
+	// A second camera drawn into a texture and copied into the window's corner.
+	RID demo_target;
+	if (is_demo()) {
+		demo_target = _rendering_server.create_texture_target(480, 270);
+		_rendering_server.add_persistent_view(
+				{
+						.target = demo_target,
+						.camera_transform = { { 0, 3, 0 }, Quaternion::from_euler(-0.7f, 0, 0), Vector3::one },
+						.projection = Projection::create_perspective_fov(90.0f, 16.0f / 9.0f, 0.1f, 1000.0f),
+				}
+		);
+		_rendering_server.add_persistent_blit(
+				{ .source = demo_target, .destination = _rendering_server.get_main_target(), .x = 16, .y = 16 }
+		);
+	}
+
+	const bool readback_test = RenderingServer::readback_test_setting.get();
+	if (readback_test && !demo_target.is_valid()) {
+		std::println(std::cerr, "readback test: needs --demo");
+		return false;
+	}
+	std::optional<ReadbackRequest> readback;
+	int frame_count = 0;
+#endif
+	bool passed = true;
+
 	// Installed in every mode: Ctrl+C on a windowed session should also shut
 	// down through normal teardown, not just headless.
 	std::signal(SIGINT, &_on_terminate_signal);
@@ -155,11 +182,26 @@ bool DefaultEngine::run() {
 
 		// Tell the renderer to render here
 		_rendering_server.update(frame_time);
+
+#if BETA
+		if (readback_test) {
+			if (++frame_count == 30) {
+				readback = _rendering_server.request_readback(demo_target);
+			}
+			else if (readback && readback->is_done()) {
+				// Texture targets clear to zero, so any other byte was drawn.
+				const ReadbackResult& result = readback->get_result();
+				passed = std::ranges::any_of(result.data, [](std::byte b) { return b != std::byte { 0 }; });
+				std::println("readback test: {}", passed ? "passed" : "failed");
+				keep_running = false;
+			}
+		}
+#endif
 	}
 
 	_rendering_server.stop();
 
-	return true;
+	return passed;
 }
 
 } //namespace feather

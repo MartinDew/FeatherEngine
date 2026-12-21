@@ -42,6 +42,8 @@ public:
 	// Views
 	void add_view(const RenderView& view);
 	const CowVector<RenderView>& get_views() const noexcept;
+	void add_blit(const RenderBlit& blit);
+	const CowVector<RenderBlit>& get_blits() const noexcept;
 
 	// Entity management
 	void add_entity(const EntityRender& entity);
@@ -76,6 +78,7 @@ public:
 
 private:
 	CowVector<RenderView> _views;
+	CowVector<RenderBlit> _blits;
 	CowVector<EntityRender> _entities;
 	CowVector<Light> _lights;
 	EnvironmentSettings _environment;
