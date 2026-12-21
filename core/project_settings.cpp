@@ -1,22 +1,14 @@
 module;
 
-#include <framework/singleton_helpers.h>
-
 module feather.core;
 
 import std.compat;
 
 namespace feather {
 
-FSINGLETON_INSTANCE(ProjectSettings);
+ProjectSettings::~ProjectSettings() {}
 
-ProjectSettings::~ProjectSettings() {
-	_instance = nullptr;
-}
-
-ProjectSettings::ProjectSettings() : _project_path(FileSystem::get_current_path()) {
-	FSINGLETON_CONSTRUCT_INSTANCE()
-}
+ProjectSettings::ProjectSettings() : _project_path(FileSystem::get_current_path()) {}
 
 bool ProjectSettings::init(const Path& project_path) {
 	auto& fs = *FileSystem::get();

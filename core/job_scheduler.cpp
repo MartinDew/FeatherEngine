@@ -1,5 +1,4 @@
 module;
-#include <framework/singleton_helpers.h>
 
 module feather.core;
 
@@ -55,11 +54,7 @@ Variant Job::get_result() const {
 	return _state->result;
 }
 
-FSINGLETON_INSTANCE(JobScheduler);
-
-JobScheduler::JobScheduler() {
-	FSINGLETON_CONSTRUCT_INSTANCE();
-}
+JobScheduler::JobScheduler() {}
 
 Job JobScheduler::schedule(const Callable& callable, JobPriority priority) {
 	return Job(flight::Scheduler::schedule(to_flight(priority), call_task(callable, {})));

@@ -20,10 +20,8 @@ export namespace feather {
 
 class Renderer;
 
-class FEATHER_RENDERING_API RenderingServer {
+class FEATHER_RENDERING_API RenderingServer : public Singleton<RenderingServer> {
 	FCLASS(novtable);
-
-	static RenderingServer* _instance;
 
 	[[method]]
 	static void _register_settings();
@@ -62,9 +60,13 @@ class FEATHER_RENDERING_API RenderingServer {
 	std::vector<RenderView> _persistent_views;
 	std::vector<RenderBlit> _persistent_blits;
 
+	void _run_commands();
+	void _serve_readbacks();
 	void _queue_command(std::function<void(Renderer&)> command);
 	void _on_main_window_resized();
 	void _adopt_renderer(std::unique_ptr<Renderer> renderer);
+	// Cached from single_thread_setting in init(); commit_scene_frame reads it every frame.
+	bool _single_thread = false;
 	// The render thread owns a hardware thread the scheduler would otherwise run a worker on.
 	bool _holds_reserved_thread = false;
 
@@ -76,8 +78,6 @@ public:
 
 	RenderingServer();
 	~RenderingServer();
-
-	static RenderingServer* get();
 
 	void init();
 	void update(double dt) const;
@@ -103,7 +103,7 @@ public:
 	template <class T> void use_renderer() { _adopt_renderer(std::make_unique<T>()); }
 	void use_renderer(std::string_view name);
 
-	void compile_shader(const std::shared_ptr<Shader>& shader);
+	void compile_shader(const Ref<Shader>& shader);
 };
 
 } //namespace feather

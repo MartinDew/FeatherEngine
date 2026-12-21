@@ -14,10 +14,8 @@ import :engine_settings;
 export namespace feather {
 
 // Engine-wide state every module can read. A concrete engine owns the servers and runs the loop.
-class FEATHER_CORE_API Engine {
+class FEATHER_CORE_API Engine : public Singleton<Engine> {
 	FCLASS(novtable);
-
-	static Engine* _instance;
 
 	[[method]]
 	static void _register_settings();
@@ -36,8 +34,6 @@ public:
 	virtual ~Engine();
 
 	virtual bool run() = 0;
-
-	static Engine& get();
 
 	static bool is_editor();
 	static bool is_demo();

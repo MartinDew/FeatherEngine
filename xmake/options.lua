@@ -4,8 +4,13 @@ option("use_lto")
 option_end()
 
 option("static_cpp")
-    set_default(not is_plat("macosx"))
-    set_description("Link the C++ standard library statically")
+    if is_plat("macosx") then
+        set_default(false)
+    else
+        add_deps("link_mode")
+        after_check("feather_link_option")
+    end
+    set_description("Link the C++ standard library statically (follows link_mode unless given, off on macOS)")
 option_end()
 
 option("link_mode")
@@ -58,3 +63,7 @@ option("double_precision")
     set_description("Use double precision for real_t and the default vector/quaternion types (FEATHER_DOUBLE_PRECISION)")
 option_end()
 
+option("tests")
+    set_default(false)
+    set_description("Build the test runner (tests/) and its dependencies")
+option_end()

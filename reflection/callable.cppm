@@ -5,7 +5,7 @@ import feather.framework;
 
 export namespace feather {
 
-class Variant;
+class FEATHER_REFLECTION_API Variant;
 
 class FEATHER_REFLECTION_API Callable {
 	using Function = std::function<Variant(std::span<Variant>)>;

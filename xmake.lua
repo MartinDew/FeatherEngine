@@ -66,3 +66,8 @@ includes("main")
 -- Optional modules, linked into the executable when enabled. After the executable,
 -- so their xmake.lua can add packages and rules to it.
 includes("modules/*/xmake.lua")
+
+-- Test runner and test-only modules, after everything they link against.
+if has_config("tests") then
+    includes("tests")
+end

@@ -60,3 +60,7 @@ if has_config("enable_vex_renderer") and not is_plat("macosx") then
         add_requires("vulkan-loader 1.4.335+0", {system = false, alias = "vulkan-loader"})
     end
 end
+
+if has_config("tests") then
+    add_requires("gtest", {system = false, alias = "gtest", configs = {main = false, gmock = false}})
+end

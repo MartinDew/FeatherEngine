@@ -14,6 +14,16 @@ SharedLibrary::~SharedLibrary() {
 	unload();
 }
 
+SharedLibrary::SharedLibrary(SharedLibrary&& other) noexcept : _handle(std::exchange(other._handle, nullptr)) {}
+
+SharedLibrary& SharedLibrary::operator=(SharedLibrary&& other) noexcept {
+	if (this != &other) {
+		unload();
+		_handle = std::exchange(other._handle, nullptr);
+	}
+	return *this;
+}
+
 bool SharedLibrary::load(const String& path) {
 	unload();
 

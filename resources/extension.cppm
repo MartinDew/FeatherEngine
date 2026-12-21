@@ -24,15 +24,15 @@ class FEATHER_RESOURCES_API Extension final : public Resource {
 
 	String _extension_name;
 	String _entry_point;
-	std::shared_ptr<SharedLibrary> _library_handle;
+	std::optional<SharedLibrary> _library_handle;
 
 public:
 	Extension() = default;
-	~Extension() override = default;
+	~Extension() override;
 
 	Extension(const std::string_view& name, const std::string_view& entry_point);
 
-	inline bool is_loaded() override { return _library_handle != nullptr; }
+	inline bool is_loaded() override { return _library_handle.has_value() && _library_handle.value().is_loaded(); }
 
 	inline const String& get_name() const { return _extension_name; }
 	inline const String& get_entry_point() const { return _entry_point; }

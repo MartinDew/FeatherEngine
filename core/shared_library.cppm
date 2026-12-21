@@ -15,6 +15,10 @@ class FEATHER_CORE_API SharedLibrary {
 public:
 	SharedLibrary();
 	~SharedLibrary();
+	SharedLibrary(const SharedLibrary&) = delete;
+	SharedLibrary& operator=(const SharedLibrary&) = delete;
+	SharedLibrary(SharedLibrary&& other) noexcept;
+	SharedLibrary& operator=(SharedLibrary&& other) noexcept;
 
 	bool load(const String& path);
 	void unload();

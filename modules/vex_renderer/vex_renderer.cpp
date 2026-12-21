@@ -57,13 +57,13 @@ VexRenderer::VexRenderer()
 		: graphics(
 				  vex::GraphicsCreateDesc {
 						  .platformWindow = { .windowHandle = _create_vex_window(
-													  DisplayServer::get().get_main_window().get_native_handle()
+													  DisplayServer::get()->get_main_window().get_native_handle()
 											  ),
 											  .width = static_cast<uint32_t>(
-													  DisplayServer::get().get_main_window().get_size().width
+													  DisplayServer::get()->get_main_window().get_size().width
 											  ),
 											  .height = static_cast<uint32_t>(
-													  DisplayServer::get().get_main_window().get_size().height
+													  DisplayServer::get()->get_main_window().get_size().height
 											  ) },
 						  .enableGPUDebugLayer = !VEX_SHIPPING,
 						  .enableGPUBasedValidation = !VEX_SHIPPING,

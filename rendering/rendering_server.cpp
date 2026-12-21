@@ -4,14 +4,18 @@ import std;
 
 namespace feather {
 
-RenderingServer* RenderingServer::_instance = nullptr;
-
 void RenderingServer::_run() {
 	_holds_reserved_thread = JobScheduler::get()->reserve_thread();
 	_render_thread = std::jthread(bind_method(&RenderingServer::_render_function, this));
 }
 
 void RenderingServer::_render_frame(const RenderScene& scene) {
+	_run_commands();
+	_renderer->_render_scene(scene);
+	_serve_readbacks();
+}
+
+void RenderingServer::_run_commands() {
 	std::vector<std::function<void(Renderer&)>> commands;
 	{
 		std::lock_guard lock(_commands_lock);
@@ -19,9 +23,9 @@ void RenderingServer::_render_frame(const RenderScene& scene) {
 	}
 	for (auto& command : commands)
 		command(*_renderer);
+}
 
-	_renderer->_render_scene(scene);
-
+void RenderingServer::_serve_readbacks() {
 	std::vector<std::pair<RID, ReadbackRequest>> readbacks;
 	{
 		std::lock_guard lock(_commands_lock);
@@ -39,7 +43,7 @@ void RenderingServer::_queue_command(std::function<void(Renderer&)> command) {
 void RenderingServer::_on_main_window_resized() {
 	_queue_command([](Renderer& renderer) { renderer._reload_shaders(); });
 
-	const auto [width, height] = DisplayServer::get().get_main_window().get_size();
+	const auto [width, height] = DisplayServer::get()->get_main_window().get_size();
 	if (width <= 0 || height <= 0)
 		return;
 
@@ -145,14 +149,10 @@ void RenderingServer::_render_function() {
 	}
 }
 
-RenderingServer::RenderingServer() {
-	fassert(!_instance);
-	_instance = this;
-}
+RenderingServer::RenderingServer() = default;
 
 RenderingServer::~RenderingServer() {
 	stop();
-	_instance = nullptr;
 }
 
 void RenderingServer::_register_settings() {
@@ -197,7 +197,7 @@ void RenderingServer::init() {
 		renderer_name = _get_default_renderer_name();
 
 	// No render thread yet, so the main target can be created directly.
-	const auto [width, height] = DisplayServer::get().get_main_window().get_size();
+	const auto [width, height] = DisplayServer::get()->get_main_window().get_size();
 	_main_target = RID { _next_target_id++ };
 	_targets[_main_target] = RenderTargetDesc {
 		.kind = RenderTargetKind::WINDOW,
@@ -209,12 +209,13 @@ void RenderingServer::init() {
 	fassert(renderer.get(), std::format("Failed to create renderer of type {}", renderer_name));
 	_adopt_renderer(std::move(renderer));
 
-	DisplayServer::get().get_main_window().register_notification(Notification::WINDOW_RESIZED, [this] {
+	DisplayServer::get()->get_main_window().register_notification(Notification::WINDOW_RESIZED, [this] {
 		_on_main_window_resized();
 	});
 
 	// A render thread whose only job is to call a no-op isn't worth spawning.
-	if (!DisplayServer::is_headless() && !single_thread_setting.get())
+	_single_thread = single_thread_setting.get();
+	if (!DisplayServer::is_headless() && !_single_thread)
 		_run();
 }
 
@@ -294,14 +295,18 @@ void RenderingServer::commit_scene_frame() {
 		_dirty.store(true, std::memory_order_release);
 	}
 
-	// Without a render thread (headless or single-thread) the frame and its commands run here.
-	if (!_render_thread.joinable()) {
+	if (_single_thread) {
 		int read_idx = 1 - _write_idx.load(std::memory_order_acquire);
 		_render_frame(_buffers[read_idx]);
 		_dirty.store(false, std::memory_order_relaxed);
 	}
-	else {
+	else if (_render_thread.joinable()) {
 		_wait_cv.notify_one();
+	}
+	else {
+		// Headless draws nothing, but its targets and readbacks still have to reach the renderer.
+		_run_commands();
+		_serve_readbacks();
 	}
 }
 
@@ -309,14 +314,9 @@ void RenderingServer::use_renderer(std::string_view name) {
 	_adopt_renderer(ClassDB::create_object<Renderer>(name));
 }
 
-void RenderingServer::compile_shader(const std::shared_ptr<Shader>& shader) {
+void RenderingServer::compile_shader(const Ref<Shader>& shader) {
 	fassert(_renderer.get(), "no renderer set");
 	_renderer->_compile_shader(*shader);
-}
-
-RenderingServer* RenderingServer::get() {
-	fassert(_instance, "instance not yet initialized for RenderingServer");
-	return _instance;
 }
 
 } //namespace feather

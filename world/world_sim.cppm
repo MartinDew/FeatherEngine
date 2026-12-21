@@ -5,7 +5,6 @@ module;
 #include <flecs.h>
 #include <flecs/addons/cpp/world.hpp>
 
-#include <framework/singleton_helpers.h>
 #ifndef FEATHER_REFLECTION_PARSER
 #include "world_sim.gen.h"
 #endif
@@ -22,8 +21,8 @@ import feather.reflection;
 
 export namespace feather {
 
-class FEATHER_WORLD_API WorldSim final : public Simulation {
-	FCLASS(singleton);
+class FEATHER_WORLD_API WorldSim final : public Simulation, public Singleton<WorldSim> {
+	FCLASS();
 
 	World _world;
 	Entity _current_scene;

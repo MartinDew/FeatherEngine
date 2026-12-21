@@ -1,0 +1,11 @@
+option("enable_test_types")
+    set_default(true)
+    set_category("feather_modules")
+    set_description("test_types: reflected classes used only by the tests")
+    add_deps("enable_world")
+    after_check("feather_module_option")
+option_end()
+
+target("test_types")
+    add_rules("feather.module")
+    add_deps("world")

@@ -1,37 +1,13 @@
 """
 core_modifiers.py — the FCLASS/FSTRUCT modifiers every reflected type can use,
-regardless of ECS or any other higher-level concern: singleton, abstract,
+regardless of ECS or any other higher-level concern: abstract,
 novtable, builtin. Always loaded (see build_registry in generate_reflection.py) — these
 define the base modifier vocabulary itself, not an opt-in extension a project
 chooses to pull in.
-
-singleton/abstract used to be hardcoded directly into build_class()/
-generate_gen_header()/generate_register_cpp(); porting them onto the Modifier
-API (rather than keeping them as a special case alongside it) is what proves
-the API is expressive enough for a project's own modifiers.
 """
 
 from modifier_api import Modifier
 
-
-class SingletonModifier(Modifier):
-    """FCLASS(singleton). Reflection contract with FDECLARE_SINGLETON/
-    FSINGLETON_INSTANCE (framework/singleton_helpers.h): adds the
-    get()/instance boilerplate to the class body. The name reaches
-    FType::modifiers, which ClassInfo::create_from_type reads to mark the
-    class as not creatable through reflection (the engine constructs the
-    single instance itself; reflection only ever resolves it via T::get()).
-    A class that writes FDECLARE_SINGLETON by hand is detected the same way
-    through is_singleton_v<T>."""
-    name = "singleton"
-    targets = frozenset({"class"})
-    value_type = False
-
-    def gen_header_includes(self, cls, ctx):
-        return ["framework/singleton_helpers.h"]
-
-    def gen_body_lines(self, cls, ctx):
-        return [("pre", f"FDECLARE_SINGLETON({cls.name});")]
 
 class AbstractModifier(Modifier):
     """FCLASS(abstract). Usually redundant -- ClassInfo::create_from_type
@@ -79,4 +55,4 @@ class BuiltinModifier(Modifier):
         return []
 
 
-MODIFIERS = [SingletonModifier(), AbstractModifier(), NovtableModifier(), BuiltinModifier()]
+MODIFIERS = [AbstractModifier(), NovtableModifier(), BuiltinModifier()]

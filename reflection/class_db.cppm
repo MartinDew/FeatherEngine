@@ -1,7 +1,5 @@
 module;
 
-#include <framework/singleton_helpers.h>
-
 export module feather.reflection:class_db;
 
 import std.compat;
@@ -15,9 +13,8 @@ import :variant;
 
 export namespace feather {
 
-class FEATHER_REFLECTION_API ClassDB {
+class FEATHER_REFLECTION_API ClassDB : public Singleton<ClassDB> {
 	friend Variant;
-	FDECLARE_SINGLETON(ClassDB);
 
 public:
 	ClassDB();

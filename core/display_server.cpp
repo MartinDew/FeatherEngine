@@ -4,20 +4,9 @@ import std;
 
 namespace feather {
 
-DisplayServer* DisplayServer::_instance = nullptr;
+DisplayServer::DisplayServer() = default;
 
-DisplayServer::DisplayServer() {
-	fassert(!_instance);
-	_instance = this;
-}
-
-DisplayServer::~DisplayServer() {
-	_instance = nullptr;
-}
-
-DisplayServer& DisplayServer::get() {
-	return *_instance;
-}
+DisplayServer::~DisplayServer() = default;
 
 void DisplayServer::_register_settings() {
 	EngineSettings::get()->register_setting(

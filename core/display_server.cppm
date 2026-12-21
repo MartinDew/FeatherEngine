@@ -15,10 +15,8 @@ import :window;
 export namespace feather {
 
 // Owns the main window. Created before anything that renders.
-class FEATHER_CORE_API DisplayServer {
+class FEATHER_CORE_API DisplayServer : public Singleton<DisplayServer> {
 	FCLASS(novtable);
-
-	static DisplayServer* _instance;
 
 	Window _main_window;
 
@@ -30,8 +28,6 @@ public:
 
 	DisplayServer();
 	~DisplayServer();
-
-	static DisplayServer& get();
 
 	// Headless has no window events; selected by display/window_mode.
 	static bool is_headless();
