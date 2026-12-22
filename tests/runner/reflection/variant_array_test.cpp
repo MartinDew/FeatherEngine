@@ -73,7 +73,7 @@ TEST(Reflection_VariantArray, PushBackAndAccess) {
 	EXPECT_EQ(array[2], Variant(int64_t(3)));
 	EXPECT_EQ(array.back(), Variant(int64_t(3)));
 
-	array[1] = Variant(std::string("changed"));
+	array.set(1, Variant(std::string("changed")));
 	EXPECT_EQ(array.at(1), Variant(std::string("changed")));
 }
 
@@ -117,7 +117,7 @@ TEST(Reflection_VariantArray, Iteration) {
 		sum += *v.as<int64_t>();
 	EXPECT_EQ(sum, 10);
 
-	for (Variant& v : array)
+	for (Variant& v : array.write())
 		v = Variant(*v.as<int64_t>() * 2);
 	EXPECT_EQ(array[4], Variant(int64_t(8)));
 
@@ -132,7 +132,7 @@ TEST(Reflection_VariantArray, EqualityComparesElements) {
 	EXPECT_EQ(make_ints(3), make_ints(3));
 	EXPECT_NE(make_ints(3), make_ints(4));
 	VariantArray changed = make_ints(3);
-	changed[0] = Variant(int64_t(99));
+	changed.set(0, Variant(int64_t(99)));
 	EXPECT_NE(changed, make_ints(3));
 }
 
@@ -141,7 +141,7 @@ TEST(Reflection_VariantArray, CopyIsIndependentAfterWrite) {
 	VariantArray copy = original;
 	EXPECT_EQ(copy, original);
 
-	copy[0] = Variant(int64_t(100));
+	copy.set(0, Variant(int64_t(100)));
 	copy.push_back(Variant(int64_t(4)));
 	EXPECT_EQ(original.size(), 3u);
 	EXPECT_EQ(original[0], Variant(int64_t(0)));
@@ -164,7 +164,7 @@ TEST(Reflection_VariantArray, CopyAssignment) {
 	VariantArray target = make_ints(5);
 	target = source;
 	EXPECT_EQ(target, source);
-	target[0] = Variant(int64_t(50));
+	target.set(0, Variant(int64_t(50)));
 	EXPECT_EQ(source[0], Variant(int64_t(0)));
 	target = target;
 	EXPECT_EQ(target.size(), 2u);
@@ -243,4 +243,20 @@ TEST(Reflection_VariantArray, HoldsNestedArrays) {
 	const auto stored = outer[0].as<VariantArray>();
 	ASSERT_TRUE(stored.has_value());
 	EXPECT_EQ(stored->size(), 2u);
+}
+
+TEST(Reflection_VariantArray, ReadingANonConstArrayNeverClones) {
+	VariantArray original = make_ints(3);
+	VariantArray copy = original;
+	static_assert(std::is_same_v<decltype(copy[0]), const Variant&>);
+	(void)copy[0];
+	(void)copy.at(1);
+	(void)copy.front();
+	(void)copy.back();
+	(void)copy.begin();
+	(void)copy.end();
+	EXPECT_TRUE(copy.is_shared());
+	copy.set(1, copy[2]);
+	EXPECT_EQ(copy[1], Variant(int64_t(2)));
+	EXPECT_EQ(original[1], Variant(int64_t(1)));
 }
