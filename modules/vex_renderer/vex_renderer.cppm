@@ -95,7 +95,7 @@ class FEATHER_VEX_RENDERER_API VexRenderer : public Renderer {
 	static vex::PlatformWindowHandle _create_vex_window(Window& window);
 
 protected:
-	void _render_scene(RenderScene capture) override;
+	void render_scene(RenderScene capture) override;
 	void _on_resize() override;
 
 public:

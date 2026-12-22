@@ -42,28 +42,23 @@ struct FEATHER_MATH_API Vertex {
 
 	// Single precision whatever real_t is, as the GPU reads it; reflection goes through real_t accessors.
 	[[get(get_position), set(set_position)]] Vector3f position;
-	[[get(get_normal), set(set_normal)]] Vector3f normal;
 	[[get(get_uv), set(set_uv)]] Vector2f uv;
-
-	Vertex() = default;
-	constexpr Vertex(Vector3 pos, Vector3 normal, Vector2 uv = Vector2::zero) : position(pos), normal(normal), uv(uv) {}
-	constexpr Vertex(real_t px, real_t py, real_t pz, real_t nx, real_t ny, real_t nz, real_t u = 0, real_t v = 0)
-			: position(px, py, pz)
-			, normal(nx, ny, nz)
-			, uv(u, v) {}
-	Vertex(const Vertex&) = default;
-	Vertex& operator=(const Vertex&) = default;
-	Vertex(Vertex&&) = default;
-	Vertex& operator=(Vertex&&) = default;
+	[[get(get_normal), set(set_normal)]] Vector3f normal;
+	[[get(get_tangent), set(set_tangent)]] Vector3f tangent;
+	[[get(get_bitangent), set(set_bitangent)]] Vector3f bitangent;
 
 	bool operator==(const Vertex&) const;
 
 	const Vector3& get_position() const { return position; }
 	void set_position(const Vector3& value) { position = value; }
-	const Vector3& get_normal() const { return normal; }
-	void set_normal(const Vector3& value) { normal = value; }
 	const Vector2& get_uv() const { return uv; }
 	void set_uv(const Vector2& value) { uv = value; }
+	const Vector3& get_normal() const { return normal; }
+	void set_normal(const Vector3& value) { normal = value; }
+	const Vector3& get_tangent() const { return tangent; }
+	void set_tangent(const Vector3& value) { tangent = value; }
+	const Vector3& get_bitangent() const { return bitangent; }
+	void set_bitangent(const Vector3& value) { bitangent = value; }
 };
 
 struct FEATHER_MATH_API AABB {

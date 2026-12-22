@@ -22,7 +22,7 @@ class FEATHER_RENDERING_API NullRenderer final : public Renderer {
 	FCLASS();
 
 protected:
-	inline void _render_scene(RenderScene capture) override {}
+	inline void render_scene(RenderScene capture) override {}
 	inline void _on_resize() override {}
 };
 

@@ -11,6 +11,8 @@ import feather.rendering;
 import Vex;
 import :render_context;
 import :scene_definitions;
+import :environment;
+import :dirty_free_list;
 
 export namespace feather {
 
@@ -19,13 +21,29 @@ class FEATHER_VOLCANO_RENDERER_API VolcanoRenderer : public Renderer {
 
 public:
 	VolcanoRenderer();
-	void _render_scene(RenderScene capture) override;
+
+	void defer_delete_resource(std::vector<std::variant<vex::Buffer, vex::Texture>> deletions);
+	void render_scene(RenderScene capture) override;
+
+	const RenderMaterial& get_registered_material(const Material* material);
+	const RenderMesh& get_registered_mesh(const MeshData* mesh_data);
+
+	void modify_shader_defines(std::vector<vex::ShaderDefine>& out_defines);
 
 	[[method]]
 	static void _register_settings();
 
 	BufferView<RenderGPUScene::GPU> scene_buffer;
-	BufferView<RenderEnvironment::GPU> environment_buffer;
+	BufferView<RenderView::GPU> view_buffer;
+	BufferView<RenderMesh::GPU> mesh_buffer;
+	BufferView<RenderMaterial::GPU> material_buffer;
+	BufferView<RenderEntity::GPU> entities_buffer;
+
+	TextureView scene_color;
+	TextureView scene_depth;
+
+	PBRMaterial default_material;
+	Texture default_texture;
 
 protected:
 	void _on_resize() override;
@@ -33,34 +51,41 @@ protected:
 
 private:
 	RenderGPUScene::GPU scene;
+	RenderView::GPU view;
+
+	DirtyFreeList<RenderMesh> meshes;
+	DirtyFreeList<RenderMaterial> materials;
 
 	RenderContext _create_render_context(vex::QueueType queue_type = vex::QueueType::Graphics);
 	vex::SyncToken _submit_context(RenderContext&& rc);
 
 	void _upload_gpu_scene(RenderContext& rc, const RenderScene& render_scene);
+	void _render_frame(RenderContext& rc, const RenderScene& render_scene);
+
 	void _resize_frame_buffers(RenderContext& rc);
 
-	// TODO: move environment stuff to separate file
-	RenderEnvironment _environment;
-	RenderScene::EnvironmentSettings _cached_environment_settings;
+	vex::BindlessHandle _update_view(RenderContext& rc, const Transform& view_transform, const Projection& view_projection);
+	vex::BindlessHandle _update_entities(RenderContext& rc, const RenderScene& render_scene);
 
-	void _update_scene_environment(RenderContext& rc, const RenderScene::EnvironmentSettings& env);
+	vex::BindlessHandle _update_meshes(RenderContext& rc, const RenderScene& render_scene);
+	u32 _register_mesh(RenderContext& rc, MeshData* mesh_data);
 
-	void _cleanup_old_environment(RenderContext& rc, const RenderScene::EnvironmentSettings& env);
-	void _set_no_environment(RenderContext& rc, const RenderScene::EnvironmentSettings& env);
-	void _set_atmosphere_environment(RenderContext& rc, const RenderScene::EnvironmentSettings& env);
-	void _set_skybox_environment(RenderContext& rc, const RenderScene::EnvironmentSettings& env);
-	void _build_environment(RenderContext& rc);
-	// ----
+	vex::BindlessHandle _update_materials(RenderContext& rc, const RenderScene& render_scene);
+	u32 _register_material(RenderContext& rc, const Material* material);
+
+	vex::Texture _register_texture(RenderContext& rc, const Texture* texture, std::string_view name, bool generate_mips);
+	vex::Texture _get_texture(const Texture* texture);
 
 	vex::Graphics _gfx;
 	vex::ShaderCompiler _shader_compiler;
 
-	vex::Texture _sceneColor;
+	Environment _environment;
 
-	void _defer_delete_resource(std::vector<std::variant<vex::Buffer, vex::Texture>> deletions);
+	std::unordered_map<const Material*, u32> _registered_materials;
+	std::unordered_map<const MeshData*, u32> _registered_meshes;
+	std::unordered_map<const Texture*, vex::Texture> _registered_textures;
+
 	std::vector<std::variant<vex::Buffer, vex::Texture>> _defered_deletions;
-
 };
 
 

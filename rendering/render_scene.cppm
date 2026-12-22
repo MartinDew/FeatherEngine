@@ -66,22 +66,23 @@ public:
 	// Todo will probably move
 	// Environment/Scene settings
 	struct EnvironmentSettings {
-		enum class EnvironmentType
+		enum class Type
 		{
 			None = 0, // Uses ambient_color
 			CubeMapSkybox = 1, // uses skybox_texture
 			EquirectangularSkybox = 2, // uses skybox_texture
 			Atmosphere = 3 // uses atmosphere_params
-		} type = EnvironmentType::None;
+		} type = Type::None;
 
 		Color ambient_color = Color(0.1f, 0.1f, 0.1f, 1.0f);
 
 		struct AtmosphereParameters
 		{
-			Vector3 sun_direction = Vector3{ -1, -1, 1 }.normalized();
-			Color sun_color_and_intensity = Color::white;
+			Vector3 sun_direction = Vector3{ 1, 1, 1 }.normalized();
+			Color sun_color_and_intensity = Color{ 1, 1, 1, 10 };
 
-			Vector3 atmosphere_center = Vector3::down * 6360;
+			// y = 0 -> 1 meter of the ground of the planet
+			Vector3 atmosphere_center = Vector3::down * (6360 + 0.001);
 			float top_atmosphere_height = 6460;
 			float ground_height = 6360;
 			float mie_scatt_scale = 1;

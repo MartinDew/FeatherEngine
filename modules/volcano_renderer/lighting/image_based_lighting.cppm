@@ -11,7 +11,8 @@ export namespace feather {
 
 struct RenderContext;
 
-namespace image_based_lighting {
+namespace image_based_lighting
+{
     vex::Texture build_environment_map_from_sky(RenderContext& rc, const RenderEnvironment& environment, u32 size);
     vex::Texture build_prefiltered_env_map(RenderContext& rc, const vex::Texture& environmentMap);
     vex::Texture build_brdf_lut(RenderContext& rc);

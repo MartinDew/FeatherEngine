@@ -114,12 +114,14 @@ public:
 	using pointer = T*;
 	using const_pointer = const T*;
 
+
 	// Iterator classes
 	class iterator {
 		T* ptr_;
 
 	public:
-		using iterator_category = std::random_access_iterator_tag;
+		using iterator_category = std::contiguous_iterator_tag;
+		using iterator_concept = std::contiguous_iterator_tag;
 		using value_type = T;
 		using difference_type = ptrdiff_t;
 		using pointer = T*;
@@ -173,7 +175,8 @@ public:
 		const T* ptr_;
 
 	public:
-		using iterator_category = std::random_access_iterator_tag;
+		using iterator_category = std::contiguous_iterator_tag;
+		using iterator_concept = std::contiguous_iterator_tag;
 		using value_type = T;
 		using difference_type = ptrdiff_t;
 		using pointer = const T*;

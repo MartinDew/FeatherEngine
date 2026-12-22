@@ -8,6 +8,8 @@ import :image_based_lighting;
 import :resource_helpers;
 import :atmosphere;
 import :vex_helpers;
+import :environment;
+import :primitive_draw_iterface;
 
 namespace feather {
 
@@ -46,6 +48,54 @@ std::string _get_shader_virtual_path(const MaterialShader& shader) {
 								 : std::string("user://shaders/") + resource_path.string();
 }
 
+template<class T>
+vex::BindlessHandle _upload_dirty_list_content(RenderContext& rc, DirtyFreeList<T>& dirty_list, BufferView<typename T::GPU>& dest_buffer, const char* name, const std::function<typename T::GPU(const T&)>& to_gpu_func)
+{
+	using GPU = T::GPU;
+
+	buffer_helpers::cache_buffer(rc.gfx, *dest_buffer, vex::BufferDesc::CreateGenericBufferDesc(name, sizeof(GPU) * std::max(dirty_list.MaxAllocatedValue(), 1u)));
+
+	auto dirty_indices = dirty_list.GetDirtyIndices();
+	if (dirty_indices.empty())
+		return rc.gfx.GetBindlessHandle(dest_buffer.get_srv());
+
+	std::vector<GPU> gpu_list;
+
+	u32 base_index = *dirty_indices.begin();
+	u32 next_index = base_index + 1;
+
+	gpu_list.push_back(to_gpu_func(dirty_list[base_index]));
+	for (auto it = std::next(dirty_indices.begin()); it != dirty_indices.end(); ++it)
+	{
+		if (next_index != *it)
+		{
+			rc.ctx.EnqueueDataUpload(dest_buffer, byte_utils::as_bytes(gpu_list), vex::BufferRegion{
+				.byteOffset = sizeof(GPU) * base_index,
+				.byteSize = byte_utils::size_of(gpu_list),
+			});
+
+			base_index = *it;
+			next_index = base_index;
+			gpu_list.clear();
+		}
+
+		gpu_list.push_back(to_gpu_func(dirty_list[*it]));
+		++next_index;
+	}
+
+	if (!gpu_list.empty())
+	{
+		rc.ctx.EnqueueDataUpload(dest_buffer, byte_utils::as_bytes(gpu_list), vex::BufferRegion{
+			.byteOffset = sizeof(GPU) * base_index,
+			.byteSize = byte_utils::size_of(gpu_list),
+		});
+	}
+
+	dirty_list.ClearDirtyList();
+
+	return rc.gfx.GetBindlessHandle(dest_buffer.get_srv());
+}
+
 }
 
 VolcanoRenderer::VolcanoRenderer()
@@ -70,12 +120,15 @@ VolcanoRenderer::VolcanoRenderer()
 
 	RenderContext rc = _create_render_context();
 
-	_environment.brdf_lut = image_based_lighting::build_brdf_lut(rc);
+	_environment.init(rc);
+
+	_register_material(rc, &default_material);
+	_register_texture(rc, &default_texture, "Default Texture", false);
 
 	_submit_context(std::move(rc));
 }
 
-void VolcanoRenderer::_render_scene(RenderScene capture)
+void VolcanoRenderer::render_scene(RenderScene capture)
 {
 	RenderContext rc = _create_render_context();
 
@@ -83,7 +136,9 @@ void VolcanoRenderer::_render_scene(RenderScene capture)
 
 	_resize_frame_buffers(rc);
 
-	rc.ctx.Copy(_sceneColor, _gfx.GetCurrentPresentTexture());
+	_render_frame(rc, capture);
+
+	rc.ctx.Copy(scene_color, _gfx.GetCurrentPresentTexture());
 
 	_submit_context(std::move(rc));
 
@@ -135,213 +190,294 @@ vex::SyncToken VolcanoRenderer::_submit_context(RenderContext&& rc)
 
 void VolcanoRenderer::_upload_gpu_scene(RenderContext& rc, const RenderScene& render_scene)
 {
-	_update_scene_environment(rc, render_scene.get_environment());
+	VEX_GPU_SCOPED_EVENT(rc.ctx, "upload_gpu_scene");
+
+	const vex::BindlessHandle view_buffer_handle = _update_view(rc, render_scene.get_camera_transform(), render_scene.get_camera_projection());
+	const vex::BindlessHandle environment_buffer_handle = _environment.update(rc, render_scene.get_environment());
+
+	const vex::BindlessHandle material_buffer_handle = _update_materials(rc, render_scene);
+	const vex::BindlessHandle mesh_buffer_handle = _update_meshes(rc, render_scene);
+	const vex::BindlessHandle entities_buffer_handle = _update_entities(rc, render_scene);
 
 	RenderGPUScene::GPU gpu_scene{
 		//.lightBufferHandle = rc.gfx.GetBindlessHandle(lightsBuffer.GetSRV()),
 		//.lightCount = lights.Count(),
-		//.materialsBufferHandle = rc.gfx.GetBindlessHandle(materialsBuffer.GetSRV()),
-		//.meshBufferHandle = rc.gfx.GetBindlessHandle(meshesBuffer.GetSRV()),
-		//.objectBufferHandle = rc.gfx.GetBindlessHandle(objectsBuffer.GetSRV()),
+		.materials_buffer_handle = material_buffer_handle,
+		.mesh_buffer_handle = mesh_buffer_handle,
+		.entity_buffer_handle = entities_buffer_handle,
 
 		//.raytracingSceneHandle = vex_helpers::GetBindlessHandleChecked(rc, raytracingSceneBuffer.GetCBVChecked()),
-		.environmentBufferHandle = vex_helpers::get_bindless_handle_checked(rc, environment_buffer.get_cbv_checked()),
-		//.viewBufferHandle = rc.gfx.GetBindlessHandle(viewBuffer.GetCBV()),
+		.environment_buffer_handle = environment_buffer_handle,
+		.view_buffer_handle = view_buffer_handle,
 	};
-	buffer_helpers::cache_upload_buffer(rc, *scene_buffer, vex::BufferDesc::CreateGenericBufferDesc("GPU Scene", byte_utils::size_of(gpu_scene)), byte_utils::as_bytes(gpu_scene));
+	buffer_helpers::cache_upload_buffer(rc, *scene_buffer, vex::BufferDesc::CreateUniformBufferDesc("GPU Scene", byte_utils::size_of(gpu_scene)), byte_utils::as_bytes(gpu_scene));
+}
+
+void VolcanoRenderer::_render_frame(RenderContext& rc, const RenderScene& render_scene)
+{
+	VEX_GPU_SCOPED_EVENT(rc.ctx, "render_frame");
+
+	rc.ctx.SetScissor(0, 0, rc.r.scene_color->desc.width, rc.r.scene_color->desc.height);
+	rc.ctx.SetViewport(0, 0, rc.r.scene_color->desc.width, rc.r.scene_color->desc.height);
+
+	const auto& entities = render_scene.get_entities();
+	for (u32 object_id = 0; object_id < entities.size(); ++object_id)
+	{
+		const RenderScene::EntityRender& entity = entities[object_id];
+		const u32 mesh_id = _registered_meshes.at(entity.triangle_mesh.get());
+
+		struct PassUniforms
+		{
+			vex::BindlessHandle sceneBufferHandle;
+			u32 mesh_id;
+			u32 object_id;
+		};
+
+		primitive_draw_interface::draw_mesh(
+			rc,
+			{ { scene_color.get_rtv() } },
+			scene_depth.get_dsv(),
+			meshes[mesh_id],
+			vex::ConstantBinding{PassUniforms{
+				.sceneBufferHandle = rc.gfx.GetBindlessHandle(scene_buffer.get_cbv()),
+				.mesh_id = mesh_id,
+				.object_id = object_id
+			}},
+			{}
+		);
+	}
+
+	_environment.render(rc);
 }
 
 void VolcanoRenderer::_resize_frame_buffers(RenderContext& rc)
 {
-	texture_helpers::cache_texture(_gfx, _sceneColor, vex::TextureDesc::CreateTexture2DDesc(
+	texture_helpers::cache_texture(_gfx, *scene_color, vex::TextureDesc::CreateTexture2DDesc(
 		"Scene Color",
 		vex::TextureFormat::BGRA8_UNORM,
 		_window->properties.width,
 		_window->properties.height,
 		1,
-		vex::TextureUsage::ShaderRead | vex::TextureUsage::RenderTarget
+		vex::TextureUsage::ShaderRead | vex::TextureUsage::RenderTarget,
+		vex::TextureClearValue{ .color{ 0, 0, 0, 1 } }
 	));
 
-	rc.ctx.ClearTexture(_sceneColor, vex::TextureClearValue{
-		.color = { 0.7f, 0.7f, 0.9f, 1.0f }
-	});
+	texture_helpers::cache_texture(_gfx, *scene_depth, vex::TextureDesc::CreateTexture2DDesc(
+		"Scene Depth",
+		vex::TextureFormat::D32_FLOAT,
+		_window->properties.width,
+		_window->properties.height,
+		1,
+		vex::TextureUsage::ShaderRead | vex::TextureUsage::DepthStencil,
+		vex::TextureClearValue{ .depth = 1 }
+	));
+
+	rc.ctx.ClearTexture(scene_color);
+	rc.ctx.ClearTexture(scene_depth);
 }
 
-void VolcanoRenderer::_update_scene_environment(RenderContext& rc, const RenderScene::EnvironmentSettings& env)
+vex::BindlessHandle VolcanoRenderer::_update_view(RenderContext& rc, const Transform& view_transform, const Projection& view_projection)
 {
-	if (_cached_environment_settings == env)
-	{
-		return;
-	}
+	Matrix view_matrix = view_transform.to_matrix_no_scale();
+	Matrix projection_matrix = view_projection.get_matrix();
+	Matrix view_projection_matrix = view_matrix * projection_matrix;
 
-	_cached_environment_settings = env;
-
-	_cleanup_old_environment(rc, env);
-
-	_environment.type = env.type;
-
-	using enum RenderScene::EnvironmentSettings::EnvironmentType;
-	switch (env.type) {
-		case EquirectangularSkybox:
-		case CubeMapSkybox:
-			_set_skybox_environment(rc, env);
-			break;
-		case Atmosphere:
-			_set_atmosphere_environment(rc, env);
-			break;
-		default:
-			_set_no_environment(rc, env);
-			break;
-	}
-
-	_build_environment(rc);
-
-	scene.environmentBufferHandle = rc.gfx.GetBindlessHandle(environment_buffer.get_cbv());
-}
-
-void VolcanoRenderer::_cleanup_old_environment(RenderContext& rc, const RenderScene::EnvironmentSettings& env)
-{
-	if (_environment.type == env.type)
-	{
-		return;
-	}
-
-	using enum RenderScene::EnvironmentSettings::EnvironmentType;
-	switch (env.type) {
-	case EquirectangularSkybox:
-	case CubeMapSkybox:
-		_defer_delete_resource({
-			_environment.skybox_texture,
-		});
-		_environment.skybox_texture = {};
-		break;
-	case Atmosphere:
-		_defer_delete_resource({
-			_environment.atmosphere_params_buffer,
-			_environment.atmosphere.sky_view_lut,
-			_environment.atmosphere.aerial_perspective_lut,
-		});
-		_environment.atmosphere = {};
-		break;
-	default:
-		break;
-	}
-}
-
-void VolcanoRenderer::_set_no_environment(RenderContext& rc, const RenderScene::EnvironmentSettings& env)
-{
-}
-
-void VolcanoRenderer::_set_atmosphere_environment(RenderContext& rc, const RenderScene::EnvironmentSettings& env)
-{
-	_defer_delete_resource({
-		_environment.atmosphere.transmittance_lut,
-		_environment.atmosphere.sky_view_lut,
-		_environment.atmosphere.aerial_perspective_lut,
-	});
-
-	_environment.atmosphere.atmosphere_center = env.atmosphere_parameters.atmosphere_center;
-	_environment.atmosphere.ground_height = env.atmosphere_parameters.ground_height;
-	_environment.atmosphere.sun_direction = env.atmosphere_parameters.sun_direction;
-	_environment.atmosphere.sun_color_and_intensity = env.atmosphere_parameters.sun_color_and_intensity;
-	_environment.atmosphere.top_atmosphere_height = env.atmosphere_parameters.top_atmosphere_height;
-	_environment.atmosphere.mie_scatt_scale = env.atmosphere_parameters.mie_scatt_scale;
-	_environment.atmosphere.mie_extinction_scale = env.atmosphere_parameters.mie_extinction_scale;
-	_environment.atmosphere.rayleigh_scale = env.atmosphere_parameters.rayleigh_scale;
-	_environment.atmosphere.ozone_scale = env.atmosphere_parameters.ozone_scale;
-	//_environment.atmosphere.sky_view_lut = atmosphere::build_sky_view_lut(rc);
-	//_environment.atmosphere.aerial_perspective_lut = atmosphere::build_aerial_perspective_lut(rc);
-	_environment.atmosphere.transmittance_lut = atmosphere::build_transmittance_lut(rc, _environment.atmosphere);
-
-	RenderAtmosphere::GPU gpu_atmosphere{
-		.sun_color_and_intensity = _environment.atmosphere.sun_color_and_intensity,
-		.sun_direction = _environment.atmosphere.sun_direction,
-		.ground_height = _environment.atmosphere.ground_height,
-		.atmosphere_center = _environment.atmosphere.atmosphere_center,
-		.top_atmosphere_height = _environment.atmosphere.top_atmosphere_height,
-		.mie_scatt_scale = _environment.atmosphere.mie_scatt_scale,
-		.mie_extinction_scale = _environment.atmosphere.mie_extinction_scale,
-		.rayleigh_scale = _environment.atmosphere.rayleigh_scale,
-		.ozone_scale = _environment.atmosphere.ozone_scale,
-		.transmittance_lut_handle = vex_helpers::get_bindless_handle_checked(rc, _environment.atmosphere.transmittance_lut.get_srv_checked()),
-		.sky_view_lut_handle = vex_helpers::get_bindless_handle_checked(rc, _environment.atmosphere.sky_view_lut.get_srv_checked()),
-		.aerial_perspective_lut_handle = vex_helpers::get_bindless_handle_checked(rc, _environment.atmosphere.aerial_perspective_lut.get_srv_checked())
+	view = RenderView::GPU{
+		.viewMatrix = view_matrix,
+		.invViewMatrix = view_matrix.inverse(),
+		.projMatrix = projection_matrix,
+		.invProjMatrix = projection_matrix.inverse(),
+		.viewProjMatrix = view_projection_matrix,
+		.invViewProjMatrix = view_projection_matrix.inverse(),
+		.cameraPosition = view_transform.position,
 	};
 
-	buffer_helpers::cache_upload_buffer(rc, *_environment.atmosphere_params_buffer, vex::BufferDesc::CreateUniformBufferDesc("Atmosphere", byte_utils::size_of(gpu_atmosphere)), byte_utils::as_bytes(gpu_atmosphere));
+	buffer_helpers::cache_upload_buffer(rc, *view_buffer, vex::BufferDesc::CreateUniformBufferDesc("Scene View", byte_utils::size_of(view)), byte_utils::as_bytes(view));
+
+	return _gfx.GetBindlessHandle(view_buffer.get_cbv());
 }
 
-void VolcanoRenderer::_set_skybox_environment(RenderContext& rc, const RenderScene::EnvironmentSettings& env)
+vex::BindlessHandle VolcanoRenderer::_update_meshes(RenderContext& rc, const RenderScene& render_scene)
 {
-	fassert(env.skybox_texture.is_valid());
-	switch (env.type)
+	for (const RenderScene::EntityRender& entity : render_scene.get_entities())
 	{
-	case RenderScene::EnvironmentSettings::EnvironmentType::CubeMapSkybox:
-		_environment.skybox_texture = texture_helpers::create_cubemap_from_texture(rc, "Skybox", *env.skybox_texture);
-		break;
-	case RenderScene::EnvironmentSettings::EnvironmentType::EquirectangularSkybox:
-		_environment.skybox_texture = texture_helpers::create_and_upload_texture(rc, "Skybox", *env.skybox_texture);
-		break;
-	default:
-		fassert(false);
+		_register_mesh(rc, entity.triangle_mesh.get());
 	}
-	rc.ctx.Barrier(_environment.skybox_texture, vex::RHIBarrierAccess::ShaderRead);
+
+	return _upload_dirty_list_content<RenderMesh>(rc, meshes, mesh_buffer, "Mesh Buffer", [&](const RenderMesh& mesh) {
+		return RenderMesh::GPU{
+			.materialId = _registered_materials[mesh.material.get()],
+			.vertexBufferHandle = _gfx.GetBindlessHandle(mesh.vertex_buffer.get_srv()),
+		};
+	});
 }
 
-void VolcanoRenderer::_build_environment(RenderContext& rc)
+u32 VolcanoRenderer::_register_mesh(RenderContext& rc, MeshData* mesh_data)
 {
-	VEX_GPU_SCOPED_EVENT(rc.ctx, "Build environment")
+	if (_registered_meshes.contains(mesh_data))
+		return _registered_meshes[mesh_data];
 
-    for (auto& probe : _environment.environment_probes)
-    {
-    	_defer_delete_resource({
-    		probe.irradiance_map,
-    		probe.prefiltererd_environment_map
-    	});
-    }
-    _environment.environment_probes.resize(1);
-    _environment.env_shs.resize(1);
+	u32 mesh_id = meshes.AllocateElement();
+	RenderMesh& mesh = meshes[mesh_id];
 
-    buffer_helpers::cache_buffer(rc.gfx, *_environment.env_sh_buffer, vex::BufferDesc::CreateGenericBufferDesc("SH Probes", byte_utils::size_of(_environment.env_shs), true));
+	const auto& vertices = mesh_data->get_vertices();
+	buffer_helpers::cache_upload_buffer(rc, *mesh.vertex_buffer, vex::BufferDesc::CreateVertexBufferDesc("Mesh VB", byte_utils::size_of(vertices)), byte_utils::as_bytes(vertices));
 
-    vex::Texture environment_map = image_based_lighting::build_environment_map_from_sky(rc, _environment, 512);
-    image_based_lighting::compute_radiance_sh(rc, environment_map, _environment.env_sh_buffer, 0);
+	const auto& indices = mesh_data->get_indices();
+	mesh.elementCount = indices.size();
+	buffer_helpers::cache_upload_buffer(rc, *mesh.index_buffer, vex::BufferDesc::CreateIndexBufferDesc("Mesh IB", byte_utils::size_of(indices)), byte_utils::as_bytes(indices));
 
-    RenderEnvironmentProbe probe;
-    probe.irradiance_map = image_based_lighting::build_irradiance_map(rc, environment_map);
-    probe.prefiltererd_environment_map = image_based_lighting::build_prefiltered_env_map(rc, environment_map);
-    probe.shIndex = 0;
-
-    _environment.environment_probes[probe.shIndex] = std::move(probe);
-
-    std::vector gpu_probes{
-        RenderEnvironmentProbe::GPU{
-            .irradiance_map = rc.gfx.GetBindlessHandle(probe.irradiance_map.get_srv()),
-            .prefiltererd_environment_map = rc.gfx.GetBindlessHandle(probe.prefiltererd_environment_map.get_srv()),
-            .prefiltered_env_map_mip_count = probe.prefiltererd_environment_map->desc.mips
-        }
-    };
-
-	_defer_delete_resource({ environment_map });
-
-    buffer_helpers::cache_upload_buffer(rc, *_environment.env_probe_buffer,
-        vex::BufferDesc::CreateGenericBufferDesc("Environment Probes", byte_utils::size_of(gpu_probes)),
-        byte_utils::as_bytes(gpu_probes));
-
-    RenderEnvironment::GPU gpu_render_env{
-        .skybox_handle = vex_helpers::get_bindless_handle_checked(rc, _environment.skybox_texture.get_srv_checked()),
-        .atmosphere_buffer_handle = vex_helpers::get_bindless_handle_checked(rc, _environment.atmosphere_params_buffer.get_cbv_checked()),
-        .brdf_lut_handle = rc.gfx.GetBindlessHandle(_environment.brdf_lut.get_srv()),
-        .env_probe_buffer_handle = vex_helpers::get_bindless_handle_checked(rc, _environment.env_probe_buffer.get_srv_checked()),
-        .num_env_probes = static_cast<u32>(_environment.environment_probes.size()),
-        .env_sh_buffer_handle = vex_helpers::get_bindless_handle_checked(rc, _environment.env_sh_buffer.get_srv_checked()),
-    };
-
-    buffer_helpers::cache_upload_buffer(rc, *environment_buffer, vex::BufferDesc::CreateUniformBufferDesc("Render Environment", byte_utils::size_of(gpu_render_env)), byte_utils::as_bytes(gpu_render_env));
+	_registered_meshes[mesh_data] = mesh_id;
+	return mesh_id;
 }
 
+vex::BindlessHandle VolcanoRenderer::_update_materials(RenderContext& rc, const RenderScene& render_scene)
+{
+	for (const RenderScene::EntityRender& entity : render_scene.get_entities())
+	{
+		_register_material(rc, entity.material.get());
+	}
 
-void VolcanoRenderer::_defer_delete_resource(std::vector<std::variant<vex::Buffer, vex::Texture>> deletions)
+	return _upload_dirty_list_content<RenderMaterial>(rc, materials, material_buffer, "Materials Buffer", [&](const RenderMaterial& material) {
+		return RenderMaterial::GPU{
+			.diffuse = material.diffuse,
+			.emissive = material.emissive,
+			.roughness = material.roughness,
+			.metallic = material.metallic,
+			.ARMTextureHandle = vex_helpers::get_bindless_handle_checked(rc, material.ARMTexture.get_srv_checked()),
+			.diffuseTextureHandle = vex_helpers::get_bindless_handle_checked(rc, material.diffuseTexture.get_srv_checked()),
+			.emissiveTextureHandle = vex_helpers::get_bindless_handle_checked(rc, material.emissiveTexture.get_srv_checked()),
+			.normalsTextureHandle = vex_helpers::get_bindless_handle_checked(rc, material.normalsTexture.get_srv_checked()),
+		};
+	});
+}
+
+u32 VolcanoRenderer::_register_material(RenderContext& rc, const Material* material)
+{
+	if (!material)
+		return _registered_materials[&default_material];
+
+	if (_registered_materials.contains(material))
+		return _registered_materials[material];
+
+	fassert(material->is_of_type(PBRMaterial::get_class_static()));
+	const PBRMaterial* pbr_material = object_cast<const PBRMaterial>(material);
+
+	u32 material_id = materials.AllocateElement();
+
+	RenderMaterial& render_material = materials[material_id];
+    render_material.diffuse = pbr_material->get_diffuse_factor();
+    render_material.metallic = pbr_material->get_metallic_factor();
+    render_material.roughness = pbr_material->get_roughness_factor();
+    render_material.emissive = pbr_material->get_emissive_factor();
+    render_material.domain = pbr_material->get_domain();
+
+    render_material.diffuseTexture = _register_texture(rc, pbr_material->get_diffuse_texture().get(), std::format("Material_{}_Diffuse", material_id), true);
+    render_material.emissiveTexture = _register_texture(rc, pbr_material->get_emissive_texture().get(), std::format("Material_{}_Emissive", material_id), false);
+    render_material.normalsTexture = _register_texture(rc, pbr_material->get_normal_texture().get(), std::format("Material_{}_Normals", material_id), false);
+
+	render_material.ARMTexture = _register_texture(rc, pbr_material->get_metallic_roughness_texture().get(), std::format("Material_{}_ARM", material_id), false);
+
+    // if (!material.ambientOcclusionTexture.empty() && material.ambientOcclusionTexture == material.roughnessTexture && material.roughnessTexture == material.metallicTexture)
+    // {
+    //     renderMaterial.ARMTexture = _register_texture(rc, pbr_material->get_metallic_roughness_texture().get(), std::format("Material_{}_ARM", material_id), false);
+    // }
+    // else if (!material.ambientOcclusionTexture.empty() || !material.roughnessTexture.empty() || !material.metallicTexture.empty())
+    // {
+    //     auto createChannelBinding = [&rc](const Texture* texture, std::string_view name, uint8_t channel, float defaultValue)
+    //     {
+    //         texture_helpers::TextureChannelBinding channelBinding;
+    //         if (texture)
+    //         {
+    //             Texture tex = TextureImport::ImportTexture(texture);
+    //             channelBinding.texture = texture_helpers::create_and_upload_texture(rc, std::string(name), tex, false);
+    //         }
+    //         channelBinding.channel = channel;
+    //         channelBinding.defaultValue = defaultValue;
+    //         return channelBinding;
+    //     };
+    //
+    //     texture_helpers::TextureChannelBinding AOChannelBinding = createChannelBinding(material.ambientOcclusionTexture, std::format("Material_{}_AmbientOcclusion", material_id), 0, 1);
+    //     texture_helpers::TextureChannelBinding roughnessChannelBinding = createChannelBinding(material.roughnessTexture, std::format("Material_{}_Roughness", material_id), 1, 1);
+    //     texture_helpers::TextureChannelBinding metallicChannelBinding = createChannelBinding(material.metallicTexture, std::format("Material_{}_Metallic", material_id), 2, 0);
+    //
+    //     rc.gfx.DestroyTexture(renderMaterial.ARMTexture);
+    //     renderMaterial.ARMTexture = texture_helpers::combine_texture_to_arm(rc, std::format("Material_{}_ARM", material_id), AOChannelBinding, roughnessChannelBinding, metallicChannelBinding, texture_helpers::TextureChannelBinding{});
+    //
+    //     defer_delete_resource({
+    //     	AOChannelBinding.texture,
+    //     	roughnessChannelBinding.texture,
+    //     	metallicChannelBinding.texture
+    //     });
+    // }
+
+	_registered_materials[material] = material_id;
+
+	return material_id;
+}
+
+vex::BindlessHandle VolcanoRenderer::_update_entities(RenderContext& rc, const RenderScene& render_scene)
+{
+	const auto& scene_entities = render_scene.get_entities();
+
+	std::vector<RenderEntity::GPU> entities;
+	entities.resize(scene_entities.size());
+	for (u32 object_id = 0; object_id < scene_entities.size(); ++object_id)
+	{
+		auto& scene_entity = scene_entities[object_id];
+		auto& entity = entities[object_id];
+
+		entity.model_matrix = scene_entity.transform.to_matrix_with_scale();
+		entity.inv_model_matrix = entity.model_matrix.inverse();
+	}
+
+	buffer_helpers::cache_upload_buffer_grow_only(rc, *entities_buffer, vex::BufferDesc::CreateGenericBufferDesc("Scene Entities", byte_utils::size_of(entities)), byte_utils::as_bytes(entities));
+
+	return _gfx.GetBindlessHandle(entities_buffer.get_srv());
+}
+
+const RenderMaterial& VolcanoRenderer::get_registered_material(const Material* material)
+{
+	const u32 material_id = _registered_materials.contains(material) ? _registered_materials[material] : _registered_materials[&default_material];
+	return materials[material_id];
+}
+
+const RenderMesh& VolcanoRenderer::get_registered_mesh(const MeshData* mesh_data)
+{
+	if (_registered_meshes.contains(mesh_data))
+		return meshes[_registered_meshes[mesh_data]];
+	fassert(false);
+}
+
+void VolcanoRenderer::modify_shader_defines(std::vector<vex::ShaderDefine>& out_defines)
+{
+	out_defines.emplace_back("ENVIRONMENT_TYPE", std::to_string(std::to_underlying(_environment.get_type())));
+	out_defines.emplace_back("HWRT_ENABLE", false ? "1" : "0");
+	out_defines.emplace_back("RAY_TRACED_SHADOWS", "1");
+}
+
+vex::Texture VolcanoRenderer::_register_texture(RenderContext& rc, const Texture* texture, std::string_view name, bool generate_mips)
+{
+	if (!texture)
+		return _registered_textures[&default_texture];
+
+	if (_registered_textures.contains(texture))
+		return _registered_textures[texture];
+
+	vex::Texture new_texture = texture_helpers::create_and_upload_texture(rc, name, *texture, generate_mips);
+	_registered_textures[texture] = new_texture;
+	return new_texture;
+}
+
+vex::Texture VolcanoRenderer::_get_texture(const Texture* texture)
+{
+	if (_registered_textures.contains(texture))
+		return _registered_textures[texture];
+
+	return _registered_textures[&default_texture];
+}
+
+void VolcanoRenderer::defer_delete_resource(std::vector<std::variant<vex::Buffer, vex::Texture>> deletions)
 {
 	_defered_deletions.append_range(deletions);
 }
@@ -354,7 +490,7 @@ void VolcanoRenderer::_compile_material_shader(MaterialShader& shader)
 
 	std::string filepath = _get_shader_virtual_path(shader);
 	auto compile = [&](std::string_view entry, vex::ShaderType type) {
-		vex::ShaderKey key {
+		const vex::ShaderKey key {
 			.filepath = filepath,
 			.entryPoint = std::string(entry),
 			.type = type,

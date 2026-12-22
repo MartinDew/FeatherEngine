@@ -16,7 +16,7 @@ struct RenderContext
 
 	vex::CommandContext ctx;
 
-	std::vector<std::variant<vex::Buffer, vex::Texture>> deleteAfterSubmit;
+	std::vector<std::variant<vex::Buffer, vex::Texture>> deleteAfterSubmit{};
 };
 
 }

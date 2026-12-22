@@ -16,8 +16,10 @@ import :vex_helpers;
 namespace feather {
 namespace image_based_lighting {
 
-vex::Texture GenerateMipsForTexture(RenderContext &rc, const vex::Texture& texture, std::optional<vex::u16> mips = {})
+vex::Texture generate_mips_for_texture(RenderContext &rc, const vex::Texture& texture, std::optional<vex::u16> mips = {})
 {
+	VEX_GPU_SCOPED_EVENT(rc.ctx, "generate_mips_for_texture");
+
 	vex::TextureDesc mippedDesc = texture.desc;
 	auto allMips = 1 + std::floor(std::log2(std::max(texture.desc.width, texture.desc.height)));
 	mippedDesc.name = std::format("{}_Mipped", mippedDesc.name);
@@ -38,7 +40,7 @@ vex::Texture GenerateMipsForTexture(RenderContext &rc, const vex::Texture& textu
 
 vex::Texture build_environment_map_from_sky(RenderContext& rc, const RenderEnvironment& environment, u32 size)
 {
-	VEX_GPU_SCOPED_EVENT(rc.ctx, "Environment Map");
+	VEX_GPU_SCOPED_EVENT(rc.ctx, "build_environment_map_from_sky");
 
 	auto allMips = 1 + std::floor(std::log2(size));
 
@@ -94,7 +96,7 @@ vex::Texture build_environment_map_from_sky(RenderContext& rc, const RenderEnvir
 
 vex::Texture build_prefiltered_env_map(RenderContext &rc, const vex::Texture& environmentMap)
 {
-	VEX_GPU_SCOPED_EVENT(rc.ctx, "Prefiltered Env Map")
+	VEX_GPU_SCOPED_EVENT(rc.ctx, "build_prefiltered_env_map")
 
 	auto allMips = 1 + std::floor(std::log2(environmentMap.desc.width));
 
@@ -155,11 +157,15 @@ vex::Texture build_prefiltered_env_map(RenderContext &rc, const vex::Texture& en
 		);
 	}
 
+	rc.ctx.Barrier(prefilteredEnvMap, vex::RHIBarrierAccess::ShaderRead);
+
 	return prefilteredEnvMap;
 }
 
 vex::Texture build_brdf_lut(RenderContext &rc)
 {
+	VEX_GPU_SCOPED_EVENT(rc.ctx, "build_brdf_lut")
+
 	vex::Texture BRDFLUTTexture = rc.gfx.CreateTexture(vex::TextureDesc::CreateTexture2DDesc(
 		"BRDF_LUT",
 		vex::TextureFormat::RG16_FLOAT,
@@ -196,12 +202,14 @@ vex::Texture build_brdf_lut(RenderContext &rc)
 		get_dispatch_from_texture_size({ BRDFLUTTexture.desc.width, BRDFLUTTexture.desc.height, 1 }, threadPerGroup)
 	);
 
+	rc.ctx.Barrier(BRDFLUTTexture, vex::RHIBarrierAccess::ShaderRead);
+
 	return BRDFLUTTexture;
 }
 
 vex::Texture build_irradiance_map(RenderContext& rc, const vex::Texture& environmentMap)
 {
-	VEX_GPU_SCOPED_EVENT(rc.ctx, "Irradiance Map")
+	VEX_GPU_SCOPED_EVENT(rc.ctx, "build_irradiance_map")
 
 	vex::Texture irradianceMap = rc.gfx.CreateTexture(vex::TextureDesc::CreateTextureCubeDesc(
 		"IrradianceMap",
@@ -244,12 +252,14 @@ vex::Texture build_irradiance_map(RenderContext& rc, const vex::Texture& environ
 		get_dispatch_from_texture_size({ uniforms.textureSize, uniforms.textureSize, 6 }, threadPerGroup)
 	);
 
+	rc.ctx.Barrier(irradianceMap, vex::RHIBarrierAccess::ShaderRead);
+
 	return irradianceMap;
 }
 
 void compute_radiance_sh(RenderContext& rc, const vex::Texture& environment_map, const BufferView<SHColor>& shBuffer, u32 shIndex)
 {
-	VEX_GPU_SCOPED_EVENT(rc.ctx, "Irradiance Map SH")
+	VEX_GPU_SCOPED_EVENT(rc.ctx, "compute_radiance_sh")
 
 	vex::TextureBinding source_binding{
 		.texture = environment_map,

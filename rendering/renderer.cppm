@@ -34,7 +34,7 @@ protected:
 
 public:
 	[[method]]
-	virtual void _render_scene(RenderScene capture) = 0;
+	virtual void render_scene(RenderScene capture) = 0;
 	~Renderer() override = default;
 };
 

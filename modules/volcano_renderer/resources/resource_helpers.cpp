@@ -35,14 +35,14 @@ void cache_buffer(vex::Graphics& gfx, vex::Buffer& outBuffer, const vex::BufferD
 void cache_upload_buffer(RenderContext& rc, vex::Buffer& outBuffer, const vex::BufferDesc& desc, std::span<const std::byte> bytes) {
 	cache_buffer(rc.gfx, outBuffer, desc);
 	rc.ctx.EnqueueDataUpload(outBuffer, bytes);
-	rc.ctx.Barrier(outBuffer, vex::RHIBarrierAccess::ShaderRead);
+	rc.ctx.Barrier(outBuffer, vex::RHIBarrierAccess::MemoryRead);
 }
 
 void cache_upload_buffer_grow_only(RenderContext& rc, vex::Buffer& outBuffer, vex::BufferDesc desc, std::span<const std::byte> bytes) {
 	desc.byteSize = std::max(desc.byteSize, outBuffer.desc.byteSize);
 	cache_buffer(rc.gfx, outBuffer, desc);
 	rc.ctx.EnqueueDataUpload(outBuffer, bytes, vex::BufferRegion{ 0, bytes.size() });
-	rc.ctx.Barrier(outBuffer, vex::RHIBarrierAccess::ShaderRead);
+	rc.ctx.Barrier(outBuffer, vex::RHIBarrierAccess::MemoryRead);
 }
 
 }

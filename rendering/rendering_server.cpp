@@ -36,7 +36,7 @@ void RenderingServer::_render_function() {
 			scene = _buffers[read_idx]; // O(1) COW copy
 		}
 
-		_renderer->_render_scene(scene);
+		_renderer->render_scene(scene);
 	}
 }
 
@@ -166,7 +166,7 @@ void RenderingServer::commit_scene_frame() {
 
 	if (_single_thread) {
 		int read_idx = 1 - _write_idx.load(std::memory_order_acquire);
-		_renderer->_render_scene(_buffers[read_idx]);
+		_renderer->render_scene(_buffers[read_idx]);
 		_dirty.store(false, std::memory_order_relaxed);
 	}
 	else {

@@ -1,17 +1,18 @@
-﻿module feather.volcano_renderer;
+﻿module;
 
-import Vex;
-import :scene_definitions;
-import :render_context;
+#include <VexMacros.h>
+
+module feather.volcano_renderer;
+
 import :compute_utils;
 
-namespace feather
-{
-namespace atmosphere
-{
+namespace feather {
+namespace atmosphere {
 
 vex::Texture build_transmittance_lut(RenderContext& rc, const RenderAtmosphere& atmosphere)
 {
+	VEX_GPU_SCOPED_EVENT(rc.ctx, "build_transmittance_lut");
+
 	vex::Texture transmittance_lut_texture = rc.gfx.CreateTexture(vex::TextureDesc::CreateTexture2DDesc(
 		"Transmittance_LUT",
 		vex::TextureFormat::RGBA16_FLOAT,
@@ -26,9 +27,9 @@ vex::Texture build_transmittance_lut(RenderContext& rc, const RenderAtmosphere& 
 
 	struct ShaderUniforms
 	{
-		vex::BindlessHandle transmittance_lut_handle = rc.gfx.GetBindlessHandle(transmittance_lut_binding);
 		Vector2 atmosphere_range = Vector2{ atmosphere.ground_height, atmosphere.top_atmosphere_height };
 		Vector2ui texture_size = { transmittance_lut_texture.desc.width, transmittance_lut_texture.desc.height };
+		vex::BindlessHandle transmittance_lut_handle = rc.gfx.GetBindlessHandle(transmittance_lut_binding);
 	} uniforms{};
 
 	std::array<u32, 3> thread_per_group{ 16, 16, 1 };
@@ -55,6 +56,8 @@ vex::Texture build_transmittance_lut(RenderContext& rc, const RenderAtmosphere& 
 
 vex::Texture build_sky_view_lut(RenderContext& rc)
 {
+	VEX_GPU_SCOPED_EVENT(rc.ctx, "build_sky_view_lut");
+
 	vex::Texture sky_view_lut_texture = rc.gfx.CreateTexture(vex::TextureDesc::CreateTexture2DDesc(
 			"SkyView_LUT",
 			vex::TextureFormat::RGBA16_FLOAT,
@@ -95,9 +98,9 @@ vex::Texture build_sky_view_lut(RenderContext& rc)
 
 vex::Texture build_aerial_perspective_lut(RenderContext& rc)
 {
+	VEX_GPU_SCOPED_EVENT(rc.ctx, "build_aerial_perspective_lut");
 	return {};
 }
 
 }
-
 }

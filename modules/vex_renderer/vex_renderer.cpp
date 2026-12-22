@@ -225,7 +225,7 @@ VexRenderer::VexRenderer()
 	graphics.Submit(ctx);
 }
 
-void VexRenderer::_render_scene(const RenderScene capture) {
+void VexRenderer::render_scene(const RenderScene capture) {
 	auto ctx = graphics.CreateCommandContext(vex::QueueType::Graphics);
 	// Upload camera uniforms
 	_upload_camera_uniforms(capture, ctx);
@@ -593,7 +593,7 @@ void VexRenderer::_render_forward_pass(const RenderScene& capture, vex::CommandC
 
 		// Get texture handles
 		vex::BindlessHandle baseColorHandle =
-				_get_texture_handle(pbrMat->get_base_color_texture().get(), ctx, _default_white_handle);
+				_get_texture_handle(pbrMat->get_diffuse_texture().get(), ctx, _default_white_handle);
 		vex::BindlessHandle metallicRoughnessHandle =
 				_get_texture_handle(pbrMat->get_metallic_roughness_texture().get(), ctx, _default_mr_handle);
 		vex::BindlessHandle normalHandle =
@@ -608,7 +608,7 @@ void VexRenderer::_render_forward_pass(const RenderScene& capture, vex::CommandC
 
 		PbrMaterialBufferData materialData;
 
-		materialData.baseColorFactor = pbrMat->get_base_color_factor();
+		materialData.baseColorFactor = pbrMat->get_diffuse_factor();
 		materialData.metallicFactor = pbrMat->get_metallic_factor();
 		materialData.roughnessFactor = pbrMat->get_roughness_factor();
 		materialData.emissiveFactor = pbrMat->get_emissive_factor();

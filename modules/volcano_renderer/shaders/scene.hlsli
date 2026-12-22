@@ -29,13 +29,6 @@ struct View
     float4x4 invViewProjMatrix;
     float3 cameraPosition;
     float _pad0;
-    float2 viewSizePixels;
-    float2 pixelSize;
-    float2 nearPlaneWorldSize;
-    float _pad1;
-    float _pad2;
-    float3 nearPlaneWorldCenter;
-    float _pad3;
 };
 
 // Per mesh data

@@ -59,36 +59,16 @@ struct RenderLight
 	bool operator==(const RenderLight&) const = default;
 };
 
-struct RenderRayTracingScene
-{
-	vex::AccelerationStructure sceneTLAS;
-
-	struct GPU
-	{
-		vex::BindlessHandle vertexBufferHandle;
-		vex::BindlessHandle indexBufferHandle;
-		vex::BindlessHandle perGeometryDataHandle;
-		vex::BindlessHandle sceneTLASHandle;
-	};
-};
-
-struct RayTracingPerGeometryData
-{
-	u32 materialId;
-	u32 primitiveIndexOffset;
-};
-
 struct RenderMesh
 {
 	u32 startElement = 0;
 	u32 elementCount = 0;
 
-	MaterialBank::Handle materialHandle;
-	ModelBank::Handle modelHandle;
-	u32 meshId;
+	Ref<Material> material;
+	Ref<Mesh> mesh;
 
-	BufferView<Vertex> vertexBuffer;
-	BufferView<Index> indexBuffer;
+	BufferView<Vertex> vertex_buffer;
+	BufferView<Index> index_buffer;
 
 	struct GPU
 	{
@@ -128,23 +108,12 @@ struct RenderMaterial
 	};
 };
 
-struct RenderModel
+struct RenderEntity
 {
-	std::vector<u32> meshIds;
-	vex::AccelerationStructure blas;
-	u32 raytracingGeometryId;
-};
-
-struct RenderObject
-{
-	Matrix modelMatrix;
-	Matrix invModelMatrix;
-	ModelBank::Handle modelHandle;
-
 	struct GPU
 	{
-		Matrix modelMatrix;
-		Matrix invModelMatrix;
+		Matrix model_matrix;
+		Matrix inv_model_matrix;
 	};
 };
 
@@ -210,7 +179,7 @@ struct RenderAtmosphere
 
 struct RenderEnvironment
 {
-	RenderScene::EnvironmentSettings::EnvironmentType type;
+	RenderScene::EnvironmentSettings::Type type;
 	TextureView skybox_texture;
 
 	RenderAtmosphere atmosphere;
@@ -243,16 +212,16 @@ struct RenderGPUScene
 	struct GPU
 	{
 		// SRVs
-		vex::BindlessHandle lightBufferHandle;
-		u32 lightCount;
-		vex::BindlessHandle materialsBufferHandle;
-		vex::BindlessHandle meshBufferHandle;
-		vex::BindlessHandle objectBufferHandle;
+		vex::BindlessHandle light_buffer_handle;
+		u32 light_count;
+		vex::BindlessHandle materials_buffer_handle;
+		vex::BindlessHandle mesh_buffer_handle;
+		vex::BindlessHandle entity_buffer_handle;
 
 		// CBVs
-		vex::BindlessHandle raytracingSceneHandle;
-		vex::BindlessHandle environmentBufferHandle;
-		vex::BindlessHandle viewBufferHandle;
+		vex::BindlessHandle raytracing_scene_handle;
+		vex::BindlessHandle environment_buffer_handle;
+		vex::BindlessHandle view_buffer_handle;
 	};
 };
 
@@ -284,13 +253,6 @@ struct RenderView
 		Matrix invViewProjMatrix;
 		Vector3 cameraPosition;
 		float _pad0;
-		Vector2 viewSizePixels;
-		Vector2 pixelSize;
-		Vector2 nearPlaneWorldSize;
-		float _pad1;
-		float _pad2;
-		Vector3 nearPlaneWorldCenter;
-		float _pad3;
 	};
 };
 

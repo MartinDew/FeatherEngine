@@ -13,7 +13,7 @@ inline void _begin_render_scene(const flecs::iter& it) {
 	rs->set_camera_projection(Projection::create_perspective_fov(90.0f, 16.0f / 9.0f, 0.1f, 1000.0f));
 	rs->set_camera_transform({});
 	rs->set_environment({
-		.type = RenderScene::EnvironmentSettings::EnvironmentType::Atmosphere,
+		.type = RenderScene::EnvironmentSettings::Type::Atmosphere,
 		.atmosphere_parameters = {}
 	});
 }

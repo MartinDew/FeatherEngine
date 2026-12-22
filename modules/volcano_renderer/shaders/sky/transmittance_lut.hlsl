@@ -4,14 +4,12 @@
 
 struct UniformStruct
 {
-    uint outputTexture;
     float2 atmosphereRange;
     int2 size;
+    uint outputTexture;
 };
 
 VEX_UNIFORMS(UniformStruct, Uniforms);
-
-static const RWTexture2D<float4> OutputLUT = GetBindlessResource(Uniforms.outputTexture);
 
 float3 IntegrateTransmittance(AtmosphereParameters atmosphere, float3 P, float3 V)
 {
@@ -67,6 +65,8 @@ void build_transmittance_lut(uint2 threadID : SV_DispatchThreadID)
 {
     if (threadID.x >= Uniforms.size.x || threadID.y >= Uniforms.size.y)
         return;
+
+    RWTexture2D<float4> OutputLUT = GetBindlessResource(Uniforms.outputTexture);
 
     float2 uv = (float2(threadID) + 0.5) / float2(Uniforms.size);
     AtmosphereParameters atmosphere = (AtmosphereParameters)0;

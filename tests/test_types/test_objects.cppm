@@ -157,7 +157,7 @@ public:
 	static RenderScene& last_scene();
 
 	TestRecordingRenderer() = default;
-	void _render_scene(RenderScene capture) override {
+	void render_scene(RenderScene capture) override {
 		std::lock_guard lock(last_scene_mutex());
 		last_scene() = std::move(capture);
 		++render_count();

@@ -38,7 +38,7 @@ inline void _setup_demo_scene(WorldSim& _world_sim) {
 	Transform t4 { { 0, 2, -3 }, Quaternion::from_euler(1.f, 0, 0), Vector3::one };
 
 	auto material = make_ref<PBRMaterial>();
-	material->set_base_color_factor({ .7f, .7f, .0f });
+	material->set_diffuse_factor({ .7f, .7f, .0f });
 
 	struct Move {};
 	auto s = _world_sim.create_scene("Default Scene");
