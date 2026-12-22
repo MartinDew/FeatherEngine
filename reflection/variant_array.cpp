@@ -31,53 +31,37 @@ VariantArray& VariantArray::operator=(std::initializer_list<Variant> ilist) {
 VariantArray::~VariantArray() = default;
 
 // Element access
-Variant& VariantArray::at(size_type pos) {
-	return _data.at(pos);
-}
-
 const Variant& VariantArray::at(size_type pos) const {
 	return _data.at(pos);
-}
-
-Variant& VariantArray::operator[](size_type pos) {
-	return _data[pos];
 }
 
 const Variant& VariantArray::operator[](size_type pos) const {
 	return _data[pos];
 }
 
-Variant& VariantArray::front() {
-	return _data.front();
-}
-
 const Variant& VariantArray::front() const {
 	return _data.front();
-}
-
-Variant& VariantArray::back() {
-	return _data.back();
 }
 
 const Variant& VariantArray::back() const {
 	return _data.back();
 }
 
-// Iterators
-VariantArray::iterator VariantArray::begin() {
-	return iterator(_data.data());
+std::span<Variant> VariantArray::write() {
+	return _data.write();
 }
 
+void VariantArray::set(size_type pos, Variant value) {
+	_data.set(pos, std::move(value));
+}
+
+// Iterators
 VariantArray::const_iterator VariantArray::begin() const noexcept {
 	return const_iterator(_data.data());
 }
 
 VariantArray::const_iterator VariantArray::cbegin() const noexcept {
 	return const_iterator(_data.data());
-}
-
-VariantArray::iterator VariantArray::end() {
-	return iterator(_data.data() + _data.size());
 }
 
 VariantArray::const_iterator VariantArray::end() const noexcept {
@@ -164,92 +148,8 @@ bool VariantArray::operator!=(const VariantArray& other) const {
 	return !(*this == other);
 }
 
-// Iterator implementations
-VariantArray::iterator::iterator(Variant* ptr) : ptr_(ptr) {}
-
-Variant& VariantArray::iterator::operator*() const {
-	return *ptr_;
-}
-Variant* VariantArray::iterator::operator->() const {
-	return ptr_;
-}
-
-VariantArray::iterator& VariantArray::iterator::operator++() {
-	++ptr_;
-	return *this;
-}
-
-VariantArray::iterator VariantArray::iterator::operator++(int) {
-	iterator tmp = *this;
-	++ptr_;
-	return tmp;
-}
-
-VariantArray::iterator& VariantArray::iterator::operator--() {
-	--ptr_;
-	return *this;
-}
-
-VariantArray::iterator VariantArray::iterator::operator--(int) {
-	iterator tmp = *this;
-	--ptr_;
-	return tmp;
-}
-
-VariantArray::iterator& VariantArray::iterator::operator+=(difference_type n) {
-	ptr_ += n;
-	return *this;
-}
-
-VariantArray::iterator& VariantArray::iterator::operator-=(difference_type n) {
-	ptr_ -= n;
-	return *this;
-}
-
-VariantArray::iterator VariantArray::iterator::operator+(difference_type n) const {
-	return iterator(ptr_ + n);
-}
-
-VariantArray::iterator VariantArray::iterator::operator-(difference_type n) const {
-	return iterator(ptr_ - n);
-}
-
-ptrdiff_t VariantArray::iterator::operator-(const iterator& other) const {
-	return ptr_ - other.ptr_;
-}
-
-Variant& VariantArray::iterator::operator[](difference_type n) const {
-	return ptr_[n];
-}
-
-bool VariantArray::iterator::operator==(const iterator& other) const {
-	return ptr_ == other.ptr_;
-}
-
-bool VariantArray::iterator::operator!=(const iterator& other) const {
-	return ptr_ != other.ptr_;
-}
-
-bool VariantArray::iterator::operator<(const iterator& other) const {
-	return ptr_ < other.ptr_;
-}
-
-bool VariantArray::iterator::operator<=(const iterator& other) const {
-	return ptr_ <= other.ptr_;
-}
-
-bool VariantArray::iterator::operator>(const iterator& other) const {
-	return ptr_ > other.ptr_;
-}
-
-bool VariantArray::iterator::operator>=(const iterator& other) const {
-	return ptr_ >= other.ptr_;
-}
-
 // const_iterator implementations
 VariantArray::const_iterator::const_iterator(const Variant* ptr) : ptr_(ptr) {}
-
-VariantArray::const_iterator::const_iterator(const iterator& it) : ptr_(&(*it)) {}
 
 const Variant& VariantArray::const_iterator::operator*() const {
 	return *ptr_;

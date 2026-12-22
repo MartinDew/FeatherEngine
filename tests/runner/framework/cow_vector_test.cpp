@@ -116,7 +116,7 @@ TEST(Framework_CowVector, ConstAccessNeverClones) {
 	EXPECT_TRUE(a.is_shared());
 }
 
-// Every mutating accessor must detach from the sharer so the other copy keeps its values.
+// Every mutation must detach from the sharer so the other copy keeps its values.
 template <class Mutate>
 static void expect_detaches(Mutate mutate) {
 	CowVector<int> original { 1, 2, 3 };
@@ -129,20 +129,45 @@ static void expect_detaches(Mutate mutate) {
 	EXPECT_EQ(original, (CowVector<int> { 1, 2, 3 }));
 }
 
-TEST(Framework_CowVector, EveryNonConstAccessorClonesWhenShared) {
-	expect_detaches([](CowVector<int>& v) { v[0] = 9; });
-	expect_detaches([](CowVector<int>& v) { v.at(0) = 9; });
-	expect_detaches([](CowVector<int>& v) { v.front() = 9; });
-	expect_detaches([](CowVector<int>& v) { v.back() = 9; });
-	expect_detaches([](CowVector<int>& v) { *v.data() = 9; });
-	expect_detaches([](CowVector<int>& v) { *v.begin() = 9; });
-	expect_detaches([](CowVector<int>& v) { *(v.end() - 1) = 9; });
+TEST(Framework_CowVector, EveryMutationClonesWhenShared) {
+	expect_detaches([](CowVector<int>& v) { v.set(0, 9); });
+	expect_detaches([](CowVector<int>& v) { v.write()[0] = 9; });
 	expect_detaches([](CowVector<int>& v) { v.push_back(4); });
 	expect_detaches([](CowVector<int>& v) { v.emplace_back(4); });
 	expect_detaches([](CowVector<int>& v) { v.pop_back(); });
 	expect_detaches([](CowVector<int>& v) { v.resize(1); });
 	expect_detaches([](CowVector<int>& v) { v.resize(10, 4); });
 	expect_detaches([](CowVector<int>& v) { v.reserve(100); });
+}
+
+TEST(Framework_CowVector, ReadingANonConstVectorNeverClones) {
+	CowVector<int> a { 1, 2, 3 };
+	CowVector<int> b = a;
+	const int* original = std::as_const(a).data();
+	static_assert(std::is_same_v<decltype(b[0]), const int&>);
+	static_assert(std::is_same_v<decltype(b.data()), const int*>);
+	(void)b[0];
+	(void)b.at(1);
+	(void)b.front();
+	(void)b.back();
+	(void)b.begin();
+	(void)b.end();
+	(void)b.cbegin();
+	(void)b.cend();
+	(void)b.rbegin();
+	(void)b.rend();
+	std::span<const int> direct(b);
+	EXPECT_EQ(direct.data(), original);
+	EXPECT_EQ(b.data(), original);
+	EXPECT_TRUE(b.is_shared());
+}
+
+TEST(Framework_CowVector, SetFromAnElementOfItself) {
+	CowVector<std::string> a { "first, too long for the small buffer", "second" };
+	CowVector<std::string> b = a;
+	b.set(1, b[0]);
+	EXPECT_EQ(b[1], b[0]);
+	EXPECT_EQ(a[1], "second");
 }
 
 TEST(Framework_CowVector, ShrinkToFitDetachesWhenShared) {
@@ -318,6 +343,187 @@ TEST(Framework_CowVector, AssignInitializerList) {
 	EXPECT_EQ(other.size(), 4u);
 }
 
+namespace {
+
+struct Node {
+	CowVector<Node> children;
+	int value = 0;
+};
+
+} // namespace
+
+TEST(Framework_CowVector, AssignFromItsOwnElement) {
+	CowVector<Node> copied { Node { { Node { {}, 2 } }, 1 } };
+	copied = std::as_const(copied)[0].children;
+	ASSERT_EQ(copied.size(), 1u);
+	EXPECT_EQ(std::as_const(copied)[0].value, 2);
+
+	CowVector<Node> moved { Node { { Node { {}, 3 } }, 1 } };
+	moved = std::move(moved.write()[0].children);
+	ASSERT_EQ(moved.size(), 1u);
+	EXPECT_EQ(std::as_const(moved)[0].value, 3);
+}
+
+TEST_F(Framework_CowVectorLifetime, ShrinkingASharedBufferCopiesOnlyTheSurvivors) {
+	CowVector<Counted> a { Counted(1), Counted(2), Counted(3) };
+	CowVector<Counted> popped = a;
+	CowVector<Counted> resized = a;
+	Counted::copies = 0;
+	popped.pop_back();
+	EXPECT_EQ(Counted::copies, 2);
+	resized.resize(1, Counted());
+	EXPECT_EQ(Counted::copies, 3);
+	EXPECT_EQ(a.size(), 3u);
+}
+
+// The call that produces the iterator finishes before begin() is read.
+static ptrdiff_t offset_in(auto& v, auto it) {
+	return it - v.begin();
+}
+
+// Runs an edit on a std::vector and on a CowVector that is unique, unique with spare room, and shared.
+template <class Edit>
+static void expect_matches_vector(Edit edit) {
+	const std::vector<std::string> initial {
+		"first element, too long for the small buffer", "b", "c", "b", "last element, also a long one"
+	};
+	std::vector<std::string> expected = initial;
+	const auto expected_index = edit(expected);
+	for (int state = 0; state < 3; ++state) {
+		CowVector<std::string> actual(initial.begin(), initial.end());
+		if (state == 1) {
+			actual.reserve(64);
+		}
+		CowVector<std::string> other;
+		if (state == 2) {
+			other = actual;
+		}
+		EXPECT_EQ(edit(actual), expected_index) << "state " << state;
+		EXPECT_TRUE(std::ranges::equal(std::as_const(actual), expected)) << "state " << state;
+		if (state == 2) {
+			EXPECT_TRUE(std::ranges::equal(std::as_const(other), initial));
+		}
+	}
+}
+
+TEST(Framework_CowVector, InsertMatchesVector) {
+	expect_matches_vector([](auto& v) { return offset_in(v, v.insert(v.cbegin() + 2, "x")); });
+	expect_matches_vector([](auto& v) { return offset_in(v, v.insert(v.cend(), "x")); });
+	expect_matches_vector([](auto& v) { return offset_in(v, v.insert(v.cbegin() + 1, 3, "y")); });
+	expect_matches_vector([](auto& v) { return offset_in(v, v.insert(v.cbegin() + 1, 0, "y")); });
+	expect_matches_vector([](auto& v) { return offset_in(v, v.insert(v.cbegin() + 1, { "p", "q" })); });
+	expect_matches_vector([](auto& v) { return offset_in(v, v.emplace(v.cbegin() + 3, 40, 'z')); });
+}
+
+TEST(Framework_CowVector, InsertOfItsOwnElements) {
+	expect_matches_vector([](auto& v) { return offset_in(v, v.insert(v.cbegin(), std::as_const(v)[0])); });
+	expect_matches_vector([](auto& v) { return offset_in(v, v.insert(v.cbegin(), 4, std::as_const(v)[4])); });
+
+	CowVector<std::string> v { "a string that is too long for the small buffer", "b" };
+	v.reserve(16);
+	v.insert_range(v.cbegin() + 1, std::as_const(v));
+	v.append_range(std::as_const(v));
+	const CowVector<std::string> once { std::as_const(v)[0], std::as_const(v)[0], "b", "b" };
+	ASSERT_EQ(v.size(), 8u);
+	EXPECT_TRUE(std::equal(once.begin(), once.end(), std::as_const(v).begin()));
+}
+
+TEST(Framework_CowVector, InsertFromASinglePassRange) {
+	std::istringstream words("one two three");
+	CowVector<std::string> v { "a", "b" };
+	v.insert(v.cbegin() + 1, std::istream_iterator<std::string>(words), std::istream_iterator<std::string>());
+	EXPECT_EQ(v, (CowVector<std::string> { "a", "one", "two", "three", "b" }));
+}
+
+TEST(Framework_CowVector, EraseMatchesVector) {
+	expect_matches_vector([](auto& v) { return offset_in(v, v.erase(v.cbegin())); });
+	expect_matches_vector([](auto& v) { return offset_in(v, v.erase(v.cbegin() + 1, v.cbegin() + 3)); });
+	expect_matches_vector([](auto& v) { return offset_in(v, v.erase(v.cbegin() + 2, v.cbegin() + 2)); });
+	expect_matches_vector([](auto& v) { return offset_in(v, v.erase(v.cbegin(), v.cend())); });
+	expect_matches_vector([](auto& v) { return erase(v, std::string("b")); });
+	expect_matches_vector([](auto& v) { return erase_if(v, [](const std::string& s) { return s.size() > 1; }); });
+}
+
+TEST(Framework_CowVector, EraseWithNoMatchStaysShared) {
+	CowVector<int> a { 1, 2, 3 };
+	CowVector<int> b = a;
+	EXPECT_EQ(erase(b, 9), 0u);
+	EXPECT_TRUE(b.is_shared());
+}
+
+TEST(Framework_CowVector, AssignReplacesTheContents) {
+	CowVector<int> v { 1, 2, 3 };
+	v.reserve(32);
+	CowVector<int> other = v;
+	v.assign(2, 7);
+	EXPECT_EQ(v, (CowVector<int> { 7, 7 }));
+	EXPECT_EQ(v.capacity(), 32u);
+	v.assign({ 4, 5 });
+	EXPECT_EQ(v, (CowVector<int> { 4, 5 }));
+	const std::vector<int> source { 8, 9, 10 };
+	v.assign(source.begin(), source.end());
+	EXPECT_EQ(v, (CowVector<int> { 8, 9, 10 }));
+	v.assign_range(std::views::iota(0, 3));
+	EXPECT_EQ(v, (CowVector<int> { 0, 1, 2 }));
+	v.assign(3, std::as_const(v)[2]);
+	EXPECT_EQ(v, (CowVector<int> { 2, 2, 2 }));
+	EXPECT_EQ(other, (CowVector<int> { 1, 2, 3 }));
+}
+
+TEST(Framework_CowVector, ReverseContiguousAndThreeWay) {
+	static_assert(std::contiguous_iterator<CowVector<int>::iterator>);
+	static_assert(std::contiguous_iterator<CowVector<int>::const_iterator>);
+	static_assert(std::ranges::contiguous_range<CowVector<int>>);
+	CowVector<int> v { 1, 2, 3 };
+	EXPECT_TRUE(std::ranges::equal(std::views::reverse(std::as_const(v)), std::array { 3, 2, 1 }));
+	EXPECT_EQ(*v.rbegin(), 3);
+	EXPECT_EQ(v.crend() - v.crbegin(), 3);
+	EXPECT_EQ(v.end() - v.cbegin(), 3);
+	EXPECT_TRUE(v.cbegin() == v.begin());
+	EXPECT_TRUE((v <=> CowVector<int> { 1, 2, 4 }) == std::strong_ordering::less);
+	EXPECT_GT(v, (CowVector<int> { 1, 2 }));
+	const CowVector<int> constant = v;
+	std::span<const int> view = constant;
+	EXPECT_EQ(view.size(), 3u);
+}
+
+TEST(Framework_CowVector, DetachingCallsBesideCbeginOnASharedBuffer) {
+	const CowVector<int> original { 1, 2, 3, 4 };
+	CowVector<int> erased = original;
+	erased.erase(erased.cbegin() + 1, erased.end());
+	EXPECT_EQ(erased, (CowVector<int> { 1 }));
+	CowVector<int> inserted = original;
+	inserted.insert(inserted.cbegin() + 1, inserted[2]);
+	EXPECT_EQ(inserted, (CowVector<int> { 1, 3, 2, 3, 4 }));
+	EXPECT_EQ(original, (CowVector<int> { 1, 2, 3, 4 }));
+}
+
+TEST(Framework_CowVector, PassingAsAReadOnlySpanStaysShared) {
+	CowVector<int> a { 1, 2, 3 };
+	CowVector<int> b = a;
+	auto size_of = [](std::span<const int> view) { return view.size(); };
+	EXPECT_EQ(size_of(b), 3u);
+	std::span<const int> view = b;
+	EXPECT_EQ(view.data(), std::as_const(a).data());
+	EXPECT_TRUE(b.is_shared());
+}
+
+TEST(Framework_CowVector, EraseIfTestsEachElementOnce) {
+	CowVector<int> v { 1, 2, 3, 4, 5, 6 };
+	int calls = 0;
+	EXPECT_EQ(erase_if(v, [&](int) { return ++calls % 2 == 0; }), 3u);
+	EXPECT_EQ(calls, 6);
+	EXPECT_EQ(v, (CowVector<int> { 1, 3, 5 }));
+}
+
+TEST(Framework_CowVector, ConstructsFromSinglePassAndRanges) {
+	std::istringstream words("one two");
+	const CowVector<std::string> v { std::istream_iterator<std::string>(words), std::istream_iterator<std::string>() };
+	EXPECT_EQ(v, (CowVector<std::string> { "one", "two" }));
+	const CowVector<int> ranged(std::from_range, std::views::iota(0, 3));
+	EXPECT_EQ(ranged, (CowVector<int> { 0, 1, 2 }));
+}
+
 TEST(Framework_CowVectorDeathTest, AtOutOfRangeAsserts) {
 	CowVector<int> v { 1, 2, 3 };
 	EXPECT_DEATH((void)v.at(3), "");
@@ -357,7 +563,7 @@ TEST(Framework_CowVector, IteratorsAreRandomAccess) {
 	CowVector<int> v { 5, 3, 1, 4 };
 	static_assert(std::random_access_iterator<CowVector<int>::iterator>);
 	static_assert(std::random_access_iterator<CowVector<int>::const_iterator>);
-	std::sort(v.begin(), v.end());
+	std::ranges::sort(v.write());
 	EXPECT_EQ(v, (CowVector<int> { 1, 3, 4, 5 }));
 	EXPECT_EQ(v.end() - v.begin(), 4);
 	EXPECT_EQ(*(v.begin() + 2), 4);
@@ -391,7 +597,7 @@ TEST(Framework_CowVector, OverAlignedElements) {
 		ASSERT_EQ(reinterpret_cast<uintptr_t>(std::as_const(v).data()) % 64, 0u);
 	}
 	CowVector<OverAligned> copy = v;
-	copy[0].value = 99;
+	copy.write()[0].value = 99;
 	EXPECT_EQ(reinterpret_cast<uintptr_t>(std::as_const(copy).data()) % 64, 0u);
 	EXPECT_EQ(v[0].value, 0);
 	v.shrink_to_fit();
@@ -426,10 +632,10 @@ TEST_F(Framework_CowVectorLifetime, CopyOnWriteCopiesExactlyOnce) {
 	CowVector<Counted> b = a;
 	EXPECT_EQ(Counted::copies, 0);
 	EXPECT_EQ(Counted::live, 5);
-	b[0].value = 100;
+	b.write()[0].value = 100;
 	EXPECT_EQ(Counted::copies, 5);
 	EXPECT_EQ(Counted::live, 10);
-	b[1].value = 100;
+	b.write()[1].value = 100;
 	EXPECT_EQ(Counted::copies, 5);
 	EXPECT_EQ(a[0].value, 0);
 }

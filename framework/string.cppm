@@ -69,7 +69,7 @@ public:
 	char operator[](size_t index) const noexcept { return c_str()[index]; }
 	void set(size_t index, char c) {
 		fassert(index < size(), "String::set index out of range");
-		_chars[index] = c;
+		_chars.set(index, c);
 	}
 
 	const_iterator begin() const noexcept { return c_str(); }
@@ -86,7 +86,7 @@ public:
 		const size_t old_size = size();
 		_chars.resize(old_size);
 		_chars.resize(old_size + str.size() + 1);
-		char* chars = _chars.data();
+		char* chars = _chars.write().data();
 		std::memcpy(chars + old_size, str.data(), str.size());
 		chars[old_size + str.size()] = '\0';
 		return *this;
@@ -285,8 +285,8 @@ private:
 	String _map_ascii(char (*map)(char) noexcept) const {
 		String result;
 		result._chars = CowVector<char>(_chars.begin(), _chars.end());
-		for (size_t i = 0; i < result.size(); ++i) {
-			result._chars[i] = map(result._chars[i]);
+		for (char& c : result._chars.write()) {
+			c = map(c);
 		}
 		return result;
 	}
