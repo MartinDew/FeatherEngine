@@ -25,6 +25,9 @@ class FEATHER_RESOURCES_API ResourceLoader final : public Reflected, public Sing
 	std::unordered_map<String, Ref<Resource>> _path_cache;
 	std::vector<std::shared_ptr<ResourceFormatLoader>> _format_loaders;
 
+	static std::optional<RID> _read_rid(const Path& path);
+	static void _reserve_rid(RID rid);
+	static void _assign_rid(const Path& path, const Ref<Resource>& res);
 	static void _write_rid(Path path, const Ref<Resource>& res);
 
 public:
