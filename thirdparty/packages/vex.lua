@@ -361,15 +361,21 @@ __CRT_UUID_DECL(IDxcCompiler3, 0x228B4687,0x5A6A,0x4730,0x90,0x0C,0x97,0x02,0xB2
             end
         end
 
+        -- DX12Headers.h includes d3dx12, which Vex takes from the Agility SDK and does not install.
+        local agility_inc = path.join(deps, "d3d12_agility_sdk-src", "build", "native", "include")
+        if package:config("backend") == "dx12" and os.isdir(agility_inc) then
+            os.cp(path.join(agility_inc, "*"), package:installdir("include", "directx"))
+        end
+
         if package:is_plat("windows") then
-            local pix_bin = path.join(deps, "PixEvents", "bin", "x64")
+            local pix_bin = path.join(deps, "winpixevent-src", "bin", "x64")
             if os.isdir(pix_bin) then
                 os.cp(path.join(pix_bin, "WinPixEventRuntime.dll"), package:installdir("runtime"))
             end
             -- D3D12 Agility SDK DLLs come from the xrepo directx12-agility
             -- package, not Vex's internal _deps/ (see thirdparty/xmake.lua).
             local libdir = package:installdir("lib")
-            local pix_lib = path.join(deps, "PixEvents", "bin", "x64", "WinPixEventRuntime.lib")
+            local pix_lib = path.join(pix_bin, "WinPixEventRuntime.lib")
             if os.isfile(pix_lib) then os.cp(pix_lib, libdir) end
         elseif package:is_plat("mingw") then
         else
