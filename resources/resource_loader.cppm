@@ -16,7 +16,7 @@ import feather.reflection;
 
 export namespace feather {
 
-class FEATHER_RESOURCES_API ResourceLoader : public Reflected, public Singleton<ResourceLoader> {
+class FEATHER_RESOURCES_API ResourceLoader final : public Reflected, public Singleton<ResourceLoader> {
 	FCLASS();
 
 	std::atomic<size_t> m_counter { 1 };
@@ -24,6 +24,8 @@ class FEATHER_RESOURCES_API ResourceLoader : public Reflected, public Singleton<
 	std::unordered_map<RID, Ref<Resource>> _cache;
 	std::unordered_map<String, Ref<Resource>> _path_cache;
 	std::vector<std::shared_ptr<ResourceFormatLoader>> _format_loaders;
+
+	static void _write_rid(Path path, const Ref<Resource>& res);
 
 public:
 	ResourceLoader();

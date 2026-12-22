@@ -6,6 +6,28 @@ import std.compat;
 
 namespace feather {
 
+void ResourceLoader::_write_rid(Path path, const Ref<Resource>& res) {
+#if BETA
+	if (Engine::get()->demo_setting.get()) {
+		return;
+	}
+#endif
+	auto& fs = *FileSystem::get();
+
+	fassert(res->_rid.is_valid(), "Resource must have a valid RID to write it to disk");
+	fassert(!path.empty(), "Path must not be empty");
+
+	// engine:// files and symlinks leading out of the project are never tagged.
+	if (!fs.is_within_project(path))
+		return;
+
+	TomlSerializer serializer;
+	TomlBuilder builder;
+	builder.add_entry("resource/rid", Variant { res->_rid.id });
+	String content = builder.build();
+	fs.write_text(path.replace_extension(".import"), content);
+}
+
 ResourceLoader::ResourceLoader() {
 	ClassDB::on_subclass_registered(ResourceFormatLoader::get_class_static(), [](std::string_view class_name) {
 		auto loader = ClassDB::create_object<ResourceFormatLoader>(class_name);
@@ -23,6 +45,11 @@ RID ResourceLoader::generate_rid() {
 void ResourceLoader::register_resource(Ref<Resource> res) {
 	res->_rid = generate_rid();
 	get()->_cache[res->_rid] = res;
+
+	// In-memory resources have no file to tag.
+	const Path& path = res->get_path();
+	if (!path.empty())
+		_write_rid(path, res);
 }
 
 static String strip_extension(const Path& path) {
@@ -62,6 +89,9 @@ Ref<Resource> ResourceLoader::load(const Path& path) {
 			res->_rid = generate_rid();
 			get()->_cache[res->_rid] = res;
 			get()->_path_cache[key] = res;
+			// load() also takes missing files, which get no .uid.
+			if (FileSystem::get()->is_file(disk_path))
+				_write_rid(disk_path, res);
 			loader->load(res, disk_path);
 			return res;
 		}
@@ -89,7 +119,6 @@ void ResourceLoader::index_project() {
 	if (!fs.is_directory(project_root))
 		return;
 
-	auto& self = *get();
 	size_t count = 0;
 
 	for (const Path& path : fs.list_directory(project_root, true)) {
@@ -97,12 +126,12 @@ void ResourceLoader::index_project() {
 			continue;
 
 		const String key = fs.to_engine_path(path).string();
-		if (self._path_cache.contains(key))
+		if (_path_cache.contains(key))
 			continue;
 
 		auto extension = strip_extension(path);
 
-		for (const auto& loader : self._format_loaders) {
+		for (const auto& loader : _format_loaders) {
 			if (!loader->recognize_extension(extension))
 				continue;
 
@@ -111,9 +140,10 @@ void ResourceLoader::index_project() {
 				break; // loader explicitly declined (e.g. DLL without _load_extension)
 
 			res->_rid = generate_rid();
-			self._cache[res->_rid] = res;
-			self._path_cache[key] = res;
+			_cache[res->_rid] = res;
+			_path_cache[key] = res;
 			++count;
+			_write_rid(path, res);
 
 			if (loader->requires_immediate_load()) {
 				loader->load(res, path);

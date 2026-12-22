@@ -1,5 +1,6 @@
 module;
-
+#include "framework/reflection_macros.h"
+#include "toml_serializer.gen.h"
 export module feather.core:toml_serializer;
 
 import std;
@@ -19,6 +20,19 @@ public:
 
 	// PATH is written as a string and Vector2/3/4, Color and Quaternion as float arrays; other types are an error.
 	static std::expected<String, String> serialize(std::span<const Entry> entries);
+};
+
+// Helper class  to let you build some TOML text from entries without having to create a vector of entries first. It
+// doesn't check for duplicate keys.
+class FEATHER_CORE_API TomlBuilder final {
+	FCLASS(novtable);
+	CowVector<TomlSerializer::Entry> _entries;
+
+public:
+	[[method]]
+	TomlBuilder& add_entry(const String& key, const Variant& value);
+	[[method]]
+	String build() const;
 };
 
 } // namespace feather
