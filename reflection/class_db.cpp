@@ -107,8 +107,9 @@ void ClassDB::unregister_subclass_delegate(std::string_view base_class_name, Del
 	}
 }
 
-Delegate<std::string_view>::id_t
-ClassDB::on_class_registered(const Delegate<std::string_view>::DelegateFuncType& callback) {
+Delegate<std::string_view>::id_t ClassDB::on_class_registered(
+		const Delegate<std::string_view>::DelegateFuncType& callback
+) {
 	return get()->_class_registered_delegate.subscribe(callback);
 }
 

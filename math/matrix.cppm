@@ -77,24 +77,43 @@ struct Matrix4x4f {
 	}
 	// Scale, then rotate, then translate.
 	[[method]]
-	static inline Matrix4x4f
-	from_transform(const Vector3f& translation, const Quaternionf& rotation, const Vector3f& scale) {
+	static inline Matrix4x4f from_transform(
+			const Vector3f& translation,
+			const Quaternionf& rotation,
+			const Vector3f& scale
+	) {
 		return from_rtm(rtm::matrix_from_qvv(rotation.to_rtm(), translation.to_rtm(), scale.to_rtm()));
 	}
 
 	// Right-handed, looking down -Z, depth mapped to [0, 1]. RTM's own camera helpers are
 	// left-handed, so these are written out here.
 	[[method]]
-	FEATHER_MATH_API static Matrix4x4f
-	perspective(float fov_y_radians, float aspect_ratio, float near_plane, float far_plane);
+	FEATHER_MATH_API static Matrix4x4f perspective(
+			float fov_y_radians,
+			float aspect_ratio,
+			float near_plane,
+			float far_plane
+	);
 	[[method]]
 	FEATHER_MATH_API static Matrix4x4f orthographic(float width, float height, float near_plane, float far_plane);
 	[[method]]
-	FEATHER_MATH_API static Matrix4x4f
-	perspective_off_center(float left, float right, float bottom, float top, float near_plane, float far_plane);
+	FEATHER_MATH_API static Matrix4x4f perspective_off_center(
+			float left,
+			float right,
+			float bottom,
+			float top,
+			float near_plane,
+			float far_plane
+	);
 	[[method]]
-	FEATHER_MATH_API static Matrix4x4f
-	orthographic_off_center(float left, float right, float bottom, float top, float near_plane, float far_plane);
+	FEATHER_MATH_API static Matrix4x4f orthographic_off_center(
+			float left,
+			float right,
+			float bottom,
+			float top,
+			float near_plane,
+			float far_plane
+	);
 
 	// The right-handed view matrix of a camera at `position` facing `target`: the inverse of its transform.
 	[[method]]
@@ -215,24 +234,43 @@ struct Matrix4x4d {
 	}
 	// Scale, then rotate, then translate.
 	[[method]]
-	static inline Matrix4x4d
-	from_transform(const Vector3d& translation, const Quaterniond& rotation, const Vector3d& scale) {
+	static inline Matrix4x4d from_transform(
+			const Vector3d& translation,
+			const Quaterniond& rotation,
+			const Vector3d& scale
+	) {
 		return from_rtm(rtm::matrix_from_qvv(rotation.to_rtm(), translation.to_rtm(), scale.to_rtm()));
 	}
 
 	// Right-handed, looking down -Z, depth mapped to [0, 1]. RTM's own camera helpers are
 	// left-handed, so these are written out here.
 	[[method]]
-	FEATHER_MATH_API static Matrix4x4d
-	perspective(double fov_y_radians, double aspect_ratio, double near_plane, double far_plane);
+	FEATHER_MATH_API static Matrix4x4d perspective(
+			double fov_y_radians,
+			double aspect_ratio,
+			double near_plane,
+			double far_plane
+	);
 	[[method]]
 	FEATHER_MATH_API static Matrix4x4d orthographic(double width, double height, double near_plane, double far_plane);
 	[[method]]
-	FEATHER_MATH_API static Matrix4x4d
-	perspective_off_center(double left, double right, double bottom, double top, double near_plane, double far_plane);
+	FEATHER_MATH_API static Matrix4x4d perspective_off_center(
+			double left,
+			double right,
+			double bottom,
+			double top,
+			double near_plane,
+			double far_plane
+	);
 	[[method]]
-	FEATHER_MATH_API static Matrix4x4d
-	orthographic_off_center(double left, double right, double bottom, double top, double near_plane, double far_plane);
+	FEATHER_MATH_API static Matrix4x4d orthographic_off_center(
+			double left,
+			double right,
+			double bottom,
+			double top,
+			double near_plane,
+			double far_plane
+	);
 
 	// The right-handed view matrix of a camera at `position` facing `target`: the inverse of its transform.
 	[[method]]

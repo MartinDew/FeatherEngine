@@ -17,8 +17,12 @@ Projection Projection::create_perspective(float fov_y_radians, float aspect_rati
 	return proj;
 }
 
-Projection
-Projection::create_perspective_fov(float fov_y_degrees, float aspect_ratio, float near_plane, float far_plane) {
+Projection Projection::create_perspective_fov(
+		float fov_y_degrees,
+		float aspect_ratio,
+		float near_plane,
+		float far_plane
+) {
 	return create_perspective(deg_to_rad(fov_y_degrees), aspect_ratio, near_plane, far_plane);
 }
 

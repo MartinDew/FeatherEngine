@@ -732,8 +732,10 @@ vex::BufferBinding VexRenderer::_vertex_buffer_binding(const MeshBuffers& mesh) 
 								.strideByteSize = static_cast<uint32_t>(sizeof(Vertex)) };
 }
 
-VexRenderer::MeshBuffers&
-VexRenderer::_get_or_create_mesh_buffers(const std::shared_ptr<MeshData>& mesh, vex::CommandContext& ctx) {
+VexRenderer::MeshBuffers& VexRenderer::_get_or_create_mesh_buffers(
+		const std::shared_ptr<MeshData>& mesh,
+		vex::CommandContext& ctx
+) {
 	auto it = _mesh_cache.find(mesh);
 	if (it != _mesh_cache.end()) {
 		return it->second;
@@ -772,8 +774,11 @@ VexRenderer::TextureGPUData& VexRenderer::_get_or_create_texture(const Texture* 
 	return _texture_cache[texture];
 }
 
-vex::BindlessHandle
-VexRenderer::_get_texture_handle(const Texture* texture, vex::CommandContext& ctx, vex::BindlessHandle default_handle) {
+vex::BindlessHandle VexRenderer::_get_texture_handle(
+		const Texture* texture,
+		vex::CommandContext& ctx,
+		vex::BindlessHandle default_handle
+) {
 	if (!texture) {
 		return default_handle;
 	}

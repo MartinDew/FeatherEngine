@@ -48,8 +48,11 @@ std::expected<Variant, String> to_variant(const toml::node& node) {
 	}
 }
 
-std::expected<void, String>
-flatten(const toml::table& table, const String& prefix, std::vector<TomlSerializer::Entry>& out) {
+std::expected<void, String> flatten(
+		const toml::table& table,
+		const String& prefix,
+		std::vector<TomlSerializer::Entry>& out
+) {
 	for (const auto& [key, node] : table) {
 		String name = prefix;
 		if (!name.empty())
@@ -150,8 +153,10 @@ std::expected<void, String> append_toml(const Variant& value, toml::array& out) 
 
 } // namespace
 
-std::expected<std::vector<TomlSerializer::Entry>, String>
-TomlSerializer::parse(std::string_view text, std::string_view source_name) {
+std::expected<std::vector<TomlSerializer::Entry>, String> TomlSerializer::parse(
+		std::string_view text,
+		std::string_view source_name
+) {
 	toml::parse_result result = toml::parse(text, source_name);
 	if (!result) {
 		const toml::parse_error& error = result.error();
