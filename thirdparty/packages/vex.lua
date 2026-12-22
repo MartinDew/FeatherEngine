@@ -8,108 +8,48 @@ package("vex")
     -- DX12 only exists on Windows, which can also use Vulkan (for example under Wine/Proton).
     add_configs("backend", {description = "Vex graphics backend.", default = is_plat("windows") and "dx12" or "vulkan",
                             values = {"dx12", "vulkan"}})
-    -- Must match VexDX12.cmake's DX_AGILITY_VERSION
-    local AGILITY_VERSION = "618"
     add_deps("cmake ~4.2.2")
 
+    -- Vex's CMake takes these packages in place of its own downloads; versions follow cmake/Vex*.cmake.
     on_load(function (package)
+        package:add("deps", "directx-dxc 1.9.2602", {system = false})
+        package:add("deps", "slang 2026.18", {system = false})
         if package:config("backend") == "dx12" then
             if not package:is_plat("windows") then
                 raise("vex: the dx12 backend is only available on windows")
             end
-            package:add("deps", "directx12-agility 1.618.1")
-        elseif package:is_plat("windows", "mingw") then
+            package:add("deps", "directx12-agility 1.619.2", {system = false})
+            package:add("deps", "winpixevent 1.0.240308001", {system = false})
+        else
             package:add("deps", "vulkan-headers 1.4.335+0", "vulkan-loader 1.4.335+0")
+            package:add("deps", "spirv-headers 1.4.335+0", "spirv-reflect 1.4.335+0", {system = false})
         end
     end)
 
-    -- Shared by on_fetch and the module build in on_install, so both see the same includes/defines.
+    -- Shared by on_fetch and the module build; the dependencies' own flags come from their packages.
     local function vex_platform_info(package)
         local libdir = package:installdir("lib")
         local inc    = package:installdir("include")
+        if not os.isfile(path.join(libdir, package:is_plat("windows") and "Vex.lib" or "libVex.a")) then
+            return nil
+        end
 
-        if package:config("backend") == "dx12" then
-            if not os.isfile(path.join(libdir, "Vex.lib")) then
-                return nil
-            end
-            return {
-                -- magic_enum headers are double-nested (include/magic_enum/magic_enum/*.hpp)
-                includedirs = {
-                    inc,
-                    path.join(inc, "magic_enum"),
-                    path.join(inc, "directx"),
-                    path.join(inc, "dxc"),
-                    path.join(inc, "slang"),
-                },
-                linkdirs = {libdir},
-                links    = {"Vex", "slang", "dxcompiler", "WinPixEventRuntime"},
-                syslinks = {"d3d12", "dxgi", "dxguid"},
-                defines  = {
-                    "VEX_AGILITY_SDK_VERSION=" .. AGILITY_VERSION,
-                    "VEX_DX12=1",
-                    "VEX_VULKAN=0",
-                    "VEX_SLANG=1",
-                    "VEX_SHADER_COMPILER=1",
-                    "VEX_DXC=1",
-                },
-            }
-        elseif package:is_plat("windows", "mingw") then
-            if not os.isfile(path.join(libdir, package:is_plat("windows") and "Vex.lib" or "libVex.a")) then
-                return nil
-            end
-            local vk_headers = package:dep("vulkan-headers"):fetch()
-            local vk_loader  = package:dep("vulkan-loader"):fetch()
-            return {
-                -- Fetched package include dirs may come back as sysincludedirs.
-                includedirs = table.join(
-                    {inc, path.join(inc, "magic_enum"), path.join(inc, "dxc"), path.join(inc, "slang")},
-                    (vk_headers and (vk_headers.includedirs or vk_headers.sysincludedirs)) or {}
-                ),
-                linkdirs = table.join({libdir}, (vk_loader and vk_loader.linkdirs) or {}),
-                links    = table.join(
-                    {"Vex", "slang", "dxcompiler"},
-                    (vk_loader and vk_loader.links) or {}
-                ),
-                defines  = {
-                    "VEX_DX12=0",
-                    "VEX_VULKAN=1",
-                    "VEX_SLANG=1",
-                    "VEX_SHADER_COMPILER=1",
-                    "VEX_DXC=1",
-                },
-            }
-        else
-            if not os.isfile(path.join(libdir, "libVex.a")) then
-                return nil
-            end
-            -- Only add an out-of-tree VULKAN_SDK include/lib dir; adding /usr/include
-            -- explicitly would reorder it ahead of libstdc++'s own headers.
-            local vulkan_includedirs = {}
-            local vulkan_linkdirs = {}
-            local vulkan_sdk = os.getenv("VULKAN_SDK")
-            if vulkan_sdk and os.isdir(path.join(vulkan_sdk, "include")) then
-                table.insert(vulkan_includedirs, path.join(vulkan_sdk, "include"))
-            end
-            if vulkan_sdk and os.isdir(path.join(vulkan_sdk, "lib")) then
-                table.insert(vulkan_linkdirs, path.join(vulkan_sdk, "lib"))
-            end
-            return {
-                includedirs = table.join(
-                    {inc, path.join(inc, "magic_enum"), path.join(inc, "dxc"), path.join(inc, "slang")},
-                    vulkan_includedirs
-                ),
-                linkdirs = table.join({libdir}, vulkan_linkdirs),
-                links    = {"Vex", "slang", "dxcompiler"},
-                syslinks = {"vulkan"},
-                defines  = {
-                    "VEX_DX12=0",
-                    "VEX_VULKAN=1",
-                    "VEX_SLANG=1",
-                    "VEX_SHADER_COMPILER=1",
-                    "VEX_DXC=1",
-                },
-            }
-    end
+        local dx12 = package:config("backend") == "dx12"
+        return {
+            -- magic_enum headers are double-nested (include/magic_enum/magic_enum/*.hpp)
+            includedirs = {inc, path.join(inc, "magic_enum")},
+            linkdirs = {libdir},
+            links    = {"Vex"},
+            syslinks = dx12 and {"d3d12", "dxgi", "dxguid"} or nil,
+            defines  = {
+                "VEX_DX12=" .. (dx12 and "1" or "0"),
+                "VEX_VULKAN=" .. (dx12 and "0" or "1"),
+                "VEX_MODULES=0",
+                "VEX_SLANG=1",
+                "VEX_SHADER_COMPILER=1",
+                "VEX_DXC=1",
+            },
+        }
     end
 
     local VEX_MODE_DEFINES = {
@@ -135,13 +75,6 @@ package("vex")
         local vkrhi = path.join("src", "Vulkan", "RHI", "VkRHI.cpp")
         if os.isfile(vkrhi) then
             local content = io.readfile(vkrhi)
-            local patched, n = content:gsub(
-                'layers%.push_back%("VK_LAYER_KHRONOS_synchronization2"%);[^\n]*\n?', "")
-            if n > 0 then
-                cprint("${cyan}[vex]${reset} Patched VkRHI.cpp: removed VK_LAYER_KHRONOS_synchronization2")
-                content = patched
-                io.writefile(vkrhi, content)
-            end
             -- Validation is skipped when its layer isn't installed (e.g. under Wine/Proton) instead of failing instance creation.
             local layer_old = [[
     if (enableGPUBasedValidation)
@@ -181,17 +114,6 @@ package("vex")
             end
         end
 
-        local vexdx12 = path.join("cmake", "VexDX12.cmake")
-        if os.isfile(vexdx12) then
-            local content = io.readfile(vexdx12)
-            local patched, n = content:gsub(
-                '%${PIX_EVENTS_DIR%}/include', "${PIX_EVENTS_DIR}/Include")
-            if n > 0 then
-                cprint("${cyan}[vex]${reset} Patched VexDX12.cmake: PIX_INCLUDE_DIR case (include -> Include)")
-                io.writefile(vexdx12, patched)
-            end
-        end
-
         local dxc_compiler_h = path.join("src", "ShaderCompiler", "Compiler", "DXC", "DXCCompiler.h")
         if os.isfile(dxc_compiler_h) then
             local content = io.readfile(dxc_compiler_h)
@@ -199,16 +121,6 @@ package("vex")
             if n > 0 then
                 cprint("${cyan}[vex]${reset} Patched DXCCompiler.h: Unknwn.h case (Unknwn.h -> unknwn.h)")
                 io.writefile(dxc_compiler_h, patched)
-            end
-        end
-
-        -- GCC rejects `inline constexpr Handle X;` (no initializer) for the debug-bitfield handle types
-        for _, header in ipairs(os.files(path.join("src", "**.h"))) do
-            local content = io.readfile(header)
-            local patched, n = content:gsub("(inline constexpr [%w_:]+ GInvalid[%w_]+);", "%1{};")
-            if n > 0 then
-                cprint("${cyan}[vex]${reset} Patched %s: value-initialized GInvalid* constants", path.filename(header))
-                io.writefile(header, patched)
             end
         end
 
@@ -253,16 +165,63 @@ package("vex")
         if package:is_plat("windows", "mingw") then
             table.insert(configs, "-DVEX_GRAPHICS_BACKEND=" .. package:config("backend"):upper())
         end
-        if package:config("backend") == "vulkan" and package:is_plat("windows", "mingw") then
+        -- find_package() is required to succeed, so a dependency that isn't picked up fails instead of downloading.
+        local function cmake_path(p)
+            return (p:gsub("\\", "/"))
+        end
+        local function use_package(name, cmakedir)
+            table.insert(configs, "-DCMAKE_REQUIRE_FIND_PACKAGE_" .. name .. "=ON")
+            table.insert(configs, "-D" .. name .. "_DIR=" .. cmake_path(cmakedir))
+        end
+        use_package("dxc", path.join(package:dep("directx-dxc"):installdir(), "lib", "cmake", "directx-dxc"))
+        local slangdir = package:dep("slang"):installdir()
+        use_package("slang", package:is_plat("windows", "mingw") and path.join(slangdir, "cmake")
+                                                                 or path.join(slangdir, "lib", "cmake", "slang"))
+
+        if package:config("backend") == "dx12" then
+            use_package("winpixevent", path.join(package:dep("winpixevent"):installdir(), "lib", "cmake", "winpixevent"))
+
+            -- Vex reads the Agility SDK from a NuGet package layout, staged here from the xrepo package.
+            local agility = package:dep("directx12-agility")
+            local nuget = path.absolute(path.join(builddir, "agility"))
+            os.mkdir(path.join(nuget, "build", "native", "bin"))
+            os.cp(path.join(agility:installdir(), "include"), path.join(nuget, "build", "native"))
+            os.cp(path.join(agility:installdir(), "bin"), path.join(nuget, "build", "native", "bin", "x64"))
+            io.writefile(path.join(nuget, "Microsoft.Direct3D.D3D12.nuspec"),
+                         "<version>" .. agility:version_str() .. "</version>\n")
+            table.insert(configs, "-DFETCHCONTENT_SOURCE_DIR_D3D12_AGILITY_SDK=" .. cmake_path(nuget))
+        else
+            -- Fetched include dirs may come back as sysincludedirs; system packages may report none.
             local vk_headers = package:dep("vulkan-headers"):fetch()
-            local vk_loader  = package:dep("vulkan-loader"):fetch()
-            if vk_headers and vk_headers.includedirs and vk_headers.includedirs[1] then
-                table.insert(configs, "-DVulkan_INCLUDE_DIR=" .. vk_headers.includedirs[1])
+            local vk_includes = vk_headers and (vk_headers.includedirs or vk_headers.sysincludedirs)
+            if vk_includes then
+                table.insert(configs, "-DVulkan_INCLUDE_DIR=" .. table.wrap(vk_includes)[1])
             end
-            if vk_loader and vk_loader.linkdirs and vk_loader.linkdirs[1] then
+            local vk_loader = package:dep("vulkan-loader"):fetch()
+            local vk_linkdir = vk_loader and table.wrap(vk_loader.linkdirs)[1]
+            if package:is_plat("windows", "mingw") and vk_linkdir then
                 local implib = package:is_plat("windows") and "vulkan-1.lib" or "libvulkan-1.dll.a"
-                table.insert(configs, "-DVulkan_LIBRARY=" .. path.join(vk_loader.linkdirs[1], implib))
+                table.insert(configs, "-DVulkan_LIBRARY=" .. path.join(vk_linkdir, implib))
             end
+
+            -- xrepo's spirv-reflect has no CMake package, Vex looks for vcpkg's `unofficial-spirv-reflect`.
+            local reflect = package:dep("spirv-reflect")
+            local reflect_cmake = path.absolute(path.join(builddir, "spirv-reflect-config"))
+            local libname = package:is_plat("windows") and "spirv-reflect-static.lib" or "libspirv-reflect-static.a"
+            io.writefile(path.join(reflect_cmake, "unofficial-spirv-reflect-config.cmake"), format([[
+if(NOT TARGET unofficial::spirv-reflect)
+    add_library(unofficial::spirv-reflect STATIC IMPORTED)
+    set_target_properties(unofficial::spirv-reflect PROPERTIES
+        IMPORTED_LOCATION "%s"
+        INTERFACE_INCLUDE_DIRECTORIES "%s;%s")
+endif()
+]], cmake_path(path.join(reflect:installdir("lib"), libname)), cmake_path(reflect:installdir("include")),
+    cmake_path(package:dep("spirv-headers"):installdir("include"))))
+            io.writefile(path.join(reflect_cmake, "unofficial-spirv-reflect-config-version.cmake"), [[
+set(PACKAGE_VERSION "1.4.335.0")
+set(PACKAGE_VERSION_COMPATIBLE TRUE)
+]])
+            use_package("spirv_reflect", reflect_cmake)
         end
         if package:is_plat("mingw") then
             local uuid_shim = path.join(builddir, "mingw_dxc_uuidof_shim.h")
@@ -289,116 +248,18 @@ __CRT_UUID_DECL(IDxcCompiler3, 0x228B4687,0x5A6A,0x4730,0x90,0x0C,0x97,0x02,0xB2
             cmake_generator = "Ninja",
         })
 
-        -- Collect runtime artifacts out of cmake's _deps for on_fetch()/deploy steps
-        local deps = path.join(builddir, "_deps")
-
-        -- A stale FetchContent dir from a prior build can sit next to the
-        -- current one; use the most recently built match, and warn if ambiguous.
-        local function pick_latest_dir(pattern)
-            local dirs = os.dirs(path.join(deps, pattern))
-            if #dirs == 0 then
-                return nil
-            end
-            if #dirs > 1 then
-                table.sort(dirs, function(a, b) return os.mtime(a) > os.mtime(b) end)
-                cprint("${yellow}[vex]${reset} multiple dirs matched '%s' (%s), using most recently built: %s",
-                    pattern, table.concat(dirs, ", "), dirs[1])
-            end
-            return dirs[1]
-        end
-
-        -- Vex's FetchContent-declared slang dir name has changed upstream
-        -- before (plain "slang" -> "slang_${SLANG_VERSION}"); glob instead of
-        -- hardcoding, so a future rename doesn't silently skip this block.
-        local slang_src = pick_latest_dir("slang*-src")
-        if slang_src and os.isdir(slang_src) then
-            for _, dll in ipairs(os.files(path.join(slang_src, "**.dll"))) do
-                os.cp(dll, package:installdir("runtime"))
-            end
-            local libdir = package:installdir("lib")
-            for _, lib in ipairs(os.files(path.join(slang_src, "**", "slang.lib"))) do
-                os.cp(lib, libdir)
-                break
-            end
-            -- Prebuilt archives put headers in include/, source builds in src/
-            for _, inc_dir in ipairs({
-                path.join(slang_src, "include"),
-                path.join(slang_src, "src"),
-            }) do
-                if os.isdir(inc_dir) then
-                    local dst = package:installdir("include", "slang")
-                    os.mkdir(dst)
-                    for _, hdr in ipairs(os.files(path.join(inc_dir, "*.h"))) do
-                        os.cp(hdr, dst)
-                    end
-                    for _, hdr in ipairs(os.files(path.join(inc_dir, "*.hpp"))) do
-                        os.cp(hdr, dst)
-                    end
-                    break
+        -- The deploy step copies these next to the executable.
+        local runtimedir = package:installdir("runtime")
+        os.mkdir(runtimedir)
+        for _, name in ipairs({"slang", "directx-dxc", "winpixevent"}) do
+            local dep = package:dep(name)
+            if dep then
+                if package:is_plat("windows", "mingw") then
+                    os.cp(path.join(dep:installdir("bin"), "*.dll"), runtimedir)
+                else
+                    os.cp(path.join(dep:installdir("lib"), "*.so*"), runtimedir, {symlink = true})
                 end
             end
-        end
-
-        -- Same FetchContent-name-includes-the-version pattern as slang above
-        -- (cmake/VexDXC.cmake's DXC_NAME is "dxc_${DXC_VERSION}"), so this is
-        -- glob-matched for the same reason.
-        local dxc_src = pick_latest_dir("dxc*-src")
-        if dxc_src and os.isdir(dxc_src) then
-            local arch_map = {x86_64 = "x64", i386 = "x86", aarch64 = "arm64"}
-            local arch = arch_map[package:arch()] or package:arch()
-            local dxc_lib_dir = path.join(dxc_src, "lib", arch)
-            local dxc_bin_dir = path.join(dxc_src, "bin", arch)
-            if not os.isdir(dxc_lib_dir) then dxc_lib_dir = dxc_src end
-            if not os.isdir(dxc_bin_dir) then dxc_bin_dir = dxc_src end
-
-            for _, dll in ipairs(os.files(path.join(dxc_bin_dir, "*.dll"))) do
-                os.cp(dll, package:installdir("runtime"))
-            end
-            local libdir = package:installdir("lib")
-            local dxc_lib = path.join(dxc_lib_dir, "dxcompiler.lib")
-            if os.isfile(dxc_lib) then
-                os.cp(dxc_lib, libdir)
-            end
-        end
-
-        if package:is_plat("windows") then
-            local pix_bin = path.join(deps, "PixEvents", "bin", "x64")
-            if os.isdir(pix_bin) then
-                os.cp(path.join(pix_bin, "WinPixEventRuntime.dll"), package:installdir("runtime"))
-            end
-            -- D3D12 Agility SDK DLLs come from the xrepo directx12-agility
-            -- package, not Vex's internal _deps/ (see thirdparty/xmake.lua).
-            local libdir = package:installdir("lib")
-            local pix_lib = path.join(deps, "PixEvents", "bin", "x64", "WinPixEventRuntime.lib")
-            if os.isfile(pix_lib) then os.cp(pix_lib, libdir) end
-        elseif package:is_plat("mingw") then
-        else
-            local libdir = package:installdir("lib")
-            local runtimedir = package:installdir("runtime")
-            os.mkdir(runtimedir)
-            if slang_src then
-                for _, so in ipairs(os.files(path.join(slang_src, "lib", "libslang*.so*"))) do
-                    os.cp(so, libdir)
-                    os.cp(so, runtimedir)
-                end
-            end
-            if dxc_src then
-                for _, so in ipairs(os.files(path.join(dxc_src, "lib", "libdxcompiler.so*"))) do
-                    os.cp(so, libdir)
-                    os.cp(so, runtimedir)
-                end
-                -- libdxil.so is a runtime dep of dxcompiler, not linked directly
-                for _, so in ipairs(os.files(path.join(dxc_src, "lib", "libdxil.so*"))) do
-                    os.cp(so, runtimedir)
-                end
-            end
-        end
-
-        -- Vex's install(DIRECTORY src/) only matches *.h, so InlineVector.h's .hpp dependency is left behind
-        for _, hpp in ipairs(os.files(path.join("src", "Vex", "Containers", "**.hpp"))) do
-            local dst = path.join(package:installdir("include"), path.directory(path.relative(hpp, "src")))
-            os.mkdir(dst)
-            os.cp(hpp, dst)
         end
 
         if os.isdir("shaders") then
@@ -416,6 +277,13 @@ __CRT_UUID_DECL(IDxcCompiler3, 0x228B4687,0x5A6A,0x4730,0x90,0x0C,0x97,0x02,0xB2
                 return table.concat(out, ", ")
             end
             -- Not named Vex: its static lib would overwrite cmake's libVex.a in the same lib dir.
+            local includedirs = table.join({}, info.includedirs)
+            for _, dep in ipairs(package:orderdeps()) do
+                local depinc = dep:installdir("include")
+                if os.isdir(depinc) then
+                    table.insert(includedirs, depinc)
+                end
+            end
             io.writefile("xmake.lua", string.format([[
                 target("vex_module")
                     set_kind("static")
@@ -427,7 +295,7 @@ __CRT_UUID_DECL(IDxcCompiler3, 0x228B4687,0x5A6A,0x4730,0x90,0x0C,0x97,0x02,0xB2
                         add_defines("NOMINMAX", "WIN32_LEAN_AND_MEAN")
                     end
                     add_files(%q, {public = true})
-            ]], quoted(info.includedirs), quoted(info.defines), module_src:gsub("\\", "/")))
+            ]], quoted(includedirs), quoted(info.defines), module_src:gsub("\\", "/")))
             import("package.tools.xmake").install(package)
         end
 
