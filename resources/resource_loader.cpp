@@ -16,10 +16,6 @@ ResourceLoader::ResourceLoader() {
 	});
 };
 
-Ref<Resource> ResourceLoader::get_by_uid(ResourceUID uid) {
-	return Resource::find_by_uid(uid);
-}
-
 static String strip_extension(const Path& path) {
 	const std::string ext = path.extension().string();
 	return String(std::string_view(ext).substr(ext.starts_with('.') ? 1 : 0));
@@ -30,18 +26,10 @@ Ref<Resource> ResourceLoader::load(const Path& path) {
 	auto disk_path = FileSystem::get()->to_disk_path(path);
 	const String key = FileSystem::get()->to_engine_path(disk_path).string();
 	auto& self = *get();
+	auto& registry = *ResourceRegistry::get();
 
-	if (Ref<Resource> cached = Resource::_find_by_path(key)) {
-		if (!cached->is_loaded()) {
-			for (const auto& loader : self._format_loaders) {
-				if (loader->recognize_extension(extension)) {
-					loader->load(cached, disk_path);
-					break;
-				}
-			}
-		}
+	if (Ref<Resource> cached = registry._get_by_path(key))
 		return cached;
-	}
 
 	if (extension.empty()) {
 		std::cerr << "ResourceLoader: Cannot load resource without extension: " << path << std::endl;
@@ -53,12 +41,15 @@ Ref<Resource> ResourceLoader::load(const Path& path) {
 			Ref<Resource> res = loader->instantiate(disk_path);
 			if (!res)
 				return nullptr;
+			registry.on_preload.execute(res);
 			loader->load(res, disk_path);
-			// Published once loaded, so a concurrent load never finds a half-filled resource.
-			if (Ref<Resource> existing = Resource::_claim_cache_key(*res, key))
-				return existing;
+			// Cached only once loaded, so a concurrent load never finds a half-filled resource.
+			Ref<Resource> cached = registry._claim_path(*res, key);
+			if (cached != res)
+				return cached;
 			if (loader->requires_immediate_load())
 				self._pinned.push_back(res);
+			registry.on_load.execute(res);
 			return res;
 		}
 	}

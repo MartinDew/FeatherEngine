@@ -4,11 +4,25 @@ A resource is an asset the engine loads and caches by path: meshes, textures, ma
 
 ## Lifetime
 
-Resources are `RefCounted` and held through `Ref<T>`; a resource is freed when its last `Ref` (or a `Variant` holding one) goes. The path cache and `Resource::find_by_uid` hold raw pointers and never keep a resource alive: a lookup takes a reference with `try_reference`, which fails for a resource already being destroyed, and `~Resource` removes its own entries. A resource nobody references is loaded again on the next request. The count starts at 0 and only a `Ref` raises it, so an object that is never wrapped in one, such as a stack instance, is never deleted.
+Resources are `RefCounted` and held through `Ref<T>`; a resource is freed when its last `Ref` (or a `Variant` holding one) goes. The count starts at 0 and only a `Ref` raises it, so an object that is never wrapped in one, such as a stack instance, is never deleted.
+
+## Registry
+
+`ResourceRegistry` knows every live resource by uid and the loaded ones by path. It holds plain pointers and never keeps a resource alive: a lookup takes a reference with `try_reference`, which fails for a resource already being destroyed, and `~Resource` removes its own entry. The registry is created on first use and never destroyed, because resources held by statics are freed after the engine's services are gone.
+
+It announces what happens to resources through three `ThreadSafeDelegate`s:
+
+| Delegate | Fires | Receives |
+|---|---|---|
+| `on_preload` | when `ResourceLoader` has created the resource, before it is filled | the resource, with its path and uid but no data |
+| `on_load` | when the format loader has run and the resource is cached by path | the resource |
+| `on_unload` | when any resource is freed, including one made in code | its uid; the resource is gone |
+
+A callback runs on the thread that caused the event. For `on_unload` that is whichever thread dropped the last `Ref`. A format loader can't report failure, so `on_load` means that it ran, not that the data is there. Subscribers remove themselves before they are destroyed, as `RenderingServer` does.
 
 ## Loading
 
-`ResourceLoader` finds the loader for a file by its extension. A resource is loaded the first time it is requested. When the project starts, `index_project()` walks `res://` and loads the files whose loader asks for immediate loading, which is how extensions get in before anything else runs; the loader keeps those alive for the whole run. The cache key is the path from `FileSystem::to_engine_path`, so every spelling of a file finds the same resource.
+`ResourceLoader` finds the loader for a file by its extension. A resource is loaded the first time it is requested, and later requests return the same one without running the format loader again, for as long as something references it. Once nothing does, it is freed, and the next request reads it from disk again. When the project starts, `index_project()` walks `res://` and loads the files whose loader asks for immediate loading, which is how extensions get in before anything else runs; the loader keeps those alive for the whole run. The cache key is the path from `FileSystem::to_engine_path`, so every spelling of a file finds the same resource.
 
 Loaders are reflected classes derived from `ResourceFormatLoader`. The loader creates one of each as it is registered, so adding a loader, from the engine or from a project library, is just registering the class.
 

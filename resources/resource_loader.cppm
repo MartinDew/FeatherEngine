@@ -19,8 +19,8 @@ export namespace feather {
 class FEATHER_RESOURCES_API ResourceLoader : public Reflected, public Singleton<ResourceLoader> {
 	FCLASS();
 
-	// Loaded caches live in Resource and don't own what they hold. These keep alive the resources that must stay
-	// loaded for the whole run (extensions), and are released with the loader.
+	// ResourceRegistry doesn't keep resources alive, so the ones that must stay loaded for the whole run (extensions)
+	// are held here and released with the loader.
 	std::vector<Ref<Resource>> _pinned;
 	std::vector<std::shared_ptr<ResourceFormatLoader>> _format_loaders;
 
@@ -33,9 +33,6 @@ public:
 	Ref<T> load(const Path& path) {
 		return load(path).template ref_cast<T>();
 	}
-
-	// The live resource with this id, or null once its last reference is gone.
-	static Ref<Resource> get_by_uid(ResourceUID uid);
 
 	void add_resource_format_loader(std::shared_ptr<ResourceFormatLoader> loader);
 	void remove_resource_format_loader(std::shared_ptr<ResourceFormatLoader> loader);

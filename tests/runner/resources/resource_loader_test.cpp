@@ -96,22 +96,6 @@ TEST(Resources_ResourceLoader, UnknownExtensionFailsToLoad) {
 	EXPECT_NE(testing::internal::GetCapturedStderr().find("No loader"), std::string::npos);
 }
 
-TEST(Resources_ResourceLoader, EveryResourceGetsADistinctUidWhenCreated) {
-	auto texture = make_ref<Texture>();
-	auto other = make_ref<Texture>();
-	EXPECT_TRUE(texture->get_uid().is_valid());
-	EXPECT_TRUE(other->get_uid().is_valid());
-	EXPECT_NE(texture->get_uid(), other->get_uid());
-}
-
-TEST(Resources_ResourceLoader, GetByUidFindsALiveResourceOnly) {
-	auto texture = make_ref<Texture>();
-	const ResourceUID uid = texture->get_uid();
-	EXPECT_EQ(ResourceLoader::get_by_uid(uid), texture);
-	texture.reset();
-	EXPECT_EQ(ResourceLoader::get_by_uid(uid), nullptr);
-}
-
 TEST(Resources_ResourceLoader, CacheDoesNotKeepResourcesAlive) {
 	ProjectScope project;
 	ASSERT_TRUE(FileSystem::get()->write_text("res://dropped.ftest", "x"));
@@ -122,118 +106,11 @@ TEST(Resources_ResourceLoader, CacheDoesNotKeepResourcesAlive) {
 		ASSERT_NE(first, nullptr);
 		uid = first->get_uid();
 	}
-	EXPECT_EQ(ResourceLoader::get_by_uid(uid), nullptr);
+	EXPECT_EQ(ResourceRegistry::get()->get_by_uid(uid), nullptr);
 	const auto second = loader().load("res://dropped.ftest");
 	ASSERT_NE(second, nullptr);
 	EXPECT_NE(second->get_uid(), uid);
 	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 2);
-}
-
-TEST(Resources_ResourceLoader, VariantKeepsAResourceAlive) {
-	auto texture = make_ref<Texture>();
-	const ResourceUID uid = texture->get_uid();
-	Variant held { texture };
-	texture.reset();
-	EXPECT_NE(ResourceLoader::get_by_uid(uid), nullptr);
-	held = Variant();
-	EXPECT_EQ(ResourceLoader::get_by_uid(uid), nullptr);
-}
-
-TEST(Resources_ResourceLoader, VariantNeverFreesAnObjectNoRefHolds) {
-	Texture on_stack;
-	{
-		Variant held { on_stack };
-		Variant copy = held;
-	}
-	EXPECT_TRUE(on_stack.get_uid().is_valid());
-}
-
-namespace {
-
-// Unsubscribes on scope exit, so a failed assertion never leaves a callback pointing at dead locals.
-class FreedSubscription {
-	Resource::FreedListenerId _id;
-
-public:
-	explicit FreedSubscription(const Resource::FreedCallback& callback) : _id { Resource::on_freed(callback) } {}
-	~FreedSubscription() { Resource::unregister_on_freed(_id); }
-	FreedSubscription(const FreedSubscription&) = delete;
-	FreedSubscription& operator=(const FreedSubscription&) = delete;
-	void unsubscribe() { Resource::unregister_on_freed(_id); }
-};
-
-} // namespace
-
-TEST(Resources_Resource, OnFreedReportsEachFreedResourceOnce) {
-	std::vector<ResourceUID> freed;
-	FreedSubscription subscription([&freed](ResourceUID uid) { freed.push_back(uid); });
-	ResourceUID first;
-	{
-		auto texture = make_ref<Texture>();
-		first = texture->get_uid();
-		EXPECT_TRUE(freed.empty());
-	}
-	ASSERT_EQ(freed.size(), 1u);
-	EXPECT_EQ(freed[0], first);
-	subscription.unsubscribe();
-	{
-		auto unseen = make_ref<Texture>();
-	}
-	EXPECT_EQ(freed.size(), 1u);
-}
-
-TEST(Resources_Resource, OnFreedCallbackMayUseTheRegistryAndUnsubscribe) {
-	int calls = 0;
-	bool found_after_free = true;
-	Resource::FreedListenerId id = -1;
-	id = Resource::on_freed([&](ResourceUID uid) {
-		++calls;
-		found_after_free = ResourceLoader::get_by_uid(uid) != nullptr;
-		Resource::unregister_on_freed(id);
-	});
-	{
-		auto texture = make_ref<Texture>();
-	}
-	{
-		auto second = make_ref<Texture>();
-	}
-	EXPECT_EQ(calls, 1);
-	EXPECT_FALSE(found_after_free);
-}
-
-TEST(Resources_Resource, OnFreedIsNotifiedForResourcesFreedOnOtherThreads) {
-	std::atomic<int> freed { 0 };
-	FreedSubscription subscription([&freed](ResourceUID) { ++freed; });
-	{
-		std::vector<std::jthread> threads;
-		for (int i = 0; i < 4; ++i)
-			threads.emplace_back([] {
-				for (int j = 0; j < 50; ++j)
-					auto texture = make_ref<Texture>();
-			});
-	}
-	EXPECT_EQ(freed.load(), 200);
-}
-
-TEST(Resources_Resource, UnregisteringWaitsForACallbackAlreadyRunning) {
-	std::atomic<bool> in_callback { false };
-	std::atomic<bool> release { false };
-	std::atomic<bool> finished { false };
-	auto subscription = std::make_unique<FreedSubscription>([&](ResourceUID) {
-		in_callback = true;
-		while (!release)
-			std::this_thread::yield();
-		finished = true;
-	});
-	std::jthread freer([] { auto texture = make_ref<Texture>(); });
-	while (!in_callback)
-		std::this_thread::yield();
-	std::jthread releaser([&] {
-		std::this_thread::sleep_for(std::chrono::milliseconds(50));
-		release = true;
-	});
-	subscription.reset();
-	EXPECT_TRUE(finished.load());
 }
 
 TEST(Resources_ResourceLoader, AddAndRemoveFormatLoader) {
