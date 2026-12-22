@@ -85,7 +85,7 @@ TEST(Reflection_VariantHoldingArray, AsVariantArraySharesUntilWritten) {
 	EXPECT_EQ(copy, held(v));
 	EXPECT_EQ(copy.use_count(), 2u);
 
-	copy[0] = Variant(std::string("changed"));
+	copy.set(0, Variant(std::string("changed")));
 	EXPECT_EQ(copy.use_count(), 1u);
 	EXPECT_EQ(held(v).use_count(), 1u);
 	EXPECT_EQ(held(v)[0], Variant(int64_t(0)));
@@ -316,7 +316,7 @@ TEST(Reflection_VariantHoldingArray, NestedArraysCopyIndependently) {
 	const Variant original(outer);
 
 	VariantArray edited = original.as<VariantArray>().value();
-	edited[0] = Variant(make_ints(5));
+	edited.set(0, Variant(make_ints(5)));
 	EXPECT_EQ(held(held(original)[0]).size(), 2u);
 	EXPECT_EQ(held(edited[0]).size(), 5u);
 

@@ -17,9 +17,9 @@ public:
 	using size_type = size_t;
 	using difference_type = ptrdiff_t;
 
-	// Iterator forward declarations
-	class iterator;
+	// Elements are read-only through every accessor and iterator, so reading never clones shared elements.
 	class const_iterator;
+	using iterator = const_iterator;
 
 	// Constructors
 	VariantArray() noexcept;
@@ -46,20 +46,19 @@ public:
 	~VariantArray();
 
 	// Element access
-	Variant& at(size_type pos);
 	const Variant& at(size_type pos) const;
-	Variant& operator[](size_type pos);
 	const Variant& operator[](size_type pos) const;
-	Variant& front();
 	const Variant& front() const;
-	Variant& back();
 	const Variant& back() const;
 
+	// Writing is explicit, and clones shared elements first.
+	// The span stays valid until the size or capacity changes; take it again after copying the array.
+	[[nodiscard]] std::span<Variant> write();
+	void set(size_type pos, Variant value);
+
 	// Iterators
-	iterator begin();
 	const_iterator begin() const noexcept;
 	const_iterator cbegin() const noexcept;
-	iterator end();
 	const_iterator end() const noexcept;
 	const_iterator cend() const noexcept;
 
@@ -92,40 +91,6 @@ public:
 };
 
 // Iterator classes
-class FEATHER_REFLECTION_API VariantArray::iterator {
-	Variant* ptr_;
-	friend class VariantArray;
-
-public:
-	using iterator_category = std::random_access_iterator_tag;
-	using value_type = Variant;
-	using difference_type = ptrdiff_t;
-	using pointer = Variant*;
-	using reference = Variant&;
-
-	iterator(Variant* ptr = nullptr);
-
-	reference operator*() const;
-	pointer operator->() const;
-	iterator& operator++();
-	iterator operator++(int);
-	iterator& operator--();
-	iterator operator--(int);
-	iterator& operator+=(difference_type n);
-	iterator& operator-=(difference_type n);
-	iterator operator+(difference_type n) const;
-	iterator operator-(difference_type n) const;
-	difference_type operator-(const iterator& other) const;
-	reference operator[](difference_type n) const;
-
-	bool operator==(const iterator& other) const;
-	bool operator!=(const iterator& other) const;
-	bool operator<(const iterator& other) const;
-	bool operator<=(const iterator& other) const;
-	bool operator>(const iterator& other) const;
-	bool operator>=(const iterator& other) const;
-};
-
 class FEATHER_REFLECTION_API VariantArray::const_iterator {
 	const Variant* ptr_;
 	friend class VariantArray;
@@ -138,7 +103,6 @@ public:
 	using reference = const Variant&;
 
 	const_iterator(const Variant* ptr = nullptr);
-	const_iterator(const iterator& it);
 
 	reference operator*() const;
 	pointer operator->() const;
