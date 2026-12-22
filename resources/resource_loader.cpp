@@ -59,11 +59,9 @@ void ResourceLoader::_assign_rid(const Path& path, const Ref<Resource>& res) {
 }
 
 void ResourceLoader::_write_rid(Path path, const Ref<Resource>& res) {
-#if BETA
-	if (Engine::get()->demo_setting.get()) {
+	if (Engine::is_demo())
 		return;
-	}
-#endif
+
 	auto& fs = *FileSystem::get();
 
 	fassert(res->_rid.is_valid(), "Resource must have a valid RID to write it to disk");
@@ -73,7 +71,6 @@ void ResourceLoader::_write_rid(Path path, const Ref<Resource>& res) {
 	if (!fs.is_within_project(path))
 		return;
 
-	TomlSerializer serializer;
 	TomlBuilder builder;
 	builder.add_entry("resource/rid", Variant { res->_rid.id });
 	String content = builder.build();
