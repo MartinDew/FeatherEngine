@@ -41,9 +41,9 @@ void Environment::render(RenderContext& rc) const
 
 vex::BindlessHandle Environment::update(RenderContext& rc, const RenderScene::EnvironmentSettings& env)
 {
-	if (_cached_environment_settings == env)
+	if (_cached_environment_settings == env && _environment_buffer->handle.IsValid())
 	{
-		return _environment_buffer->handle.IsValid() ? rc.gfx.GetBindlessHandle(_environment_buffer.get_cbv()) : vex::GInvalidBindlessHandle;
+		return rc.gfx.GetBindlessHandle(_environment_buffer.get_cbv());
 	}
 
 	_cached_environment_settings = env;
