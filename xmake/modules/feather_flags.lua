@@ -41,7 +41,8 @@ function apply(target)
         if is_clang_cl() then
             -- clang-cl matches is_msvc() above but emits Clang diagnostics for
             -- the bare attributes, not MSVC's C5030, so /wd5030 alone misses it.
-            target:add("cxflags", "-Wno-attributes", "-Wno-unknown-attributes", {force = true})
+            target:add("cxflags", "-Wno-attributes", "-Wno-unknown-attributes",
+                "-Wno-missing-field-initializers", {force = true})
         end
         if is_mode("debug") then
             target:add("cxflags", "/Od", "/Zi", {force = true})
@@ -53,7 +54,7 @@ function apply(target)
     else
         target:add("cxflags",
             "-Wall", "-Wextra", "-pedantic", "-Wno-unused-parameter",
-            "-Wno-attributes",
+            "-Wno-attributes", "-Wno-missing-attributes", "-Wno-missing-field-initializers",
             {force = true})
         if is_clang() then
             -- GCC rejects -Wno-unknown-attributes as unrecognized; Clang needs it.
