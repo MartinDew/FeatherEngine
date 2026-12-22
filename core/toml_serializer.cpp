@@ -223,9 +223,9 @@ TomlBuilder& TomlBuilder::add_entry(const String& key, const Variant& value) {
 String TomlBuilder::build() const {
 	TomlSerializer serializer;
 	auto result = serializer.serialize(_entries);
-	if (result.has_value())
-		return result.value();
-	fassert(false, String::format("Failed to build TOML: {}", result.error()));
+	// fassert compiles out in release, so the failure path still returns.
+	fassert(result.has_value(), "Failed to build TOML from the added entries");
+	return result.value_or(String());
 }
 
 } // namespace feather
