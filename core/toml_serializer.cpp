@@ -215,4 +215,17 @@ std::expected<String, String> TomlSerializer::serialize(std::span<const Entry> e
 	return result;
 }
 
+TomlBuilder& TomlBuilder::add_entry(const String& key, const Variant& value) {
+	_entries.emplace_back(key, value);
+	return *this;
+}
+
+String TomlBuilder::build() const {
+	TomlSerializer serializer;
+	auto result = serializer.serialize(_entries);
+	if (result.has_value())
+		return result.value();
+	fassert(false, String::format("Failed to build TOML: {}", result.error()));
+}
+
 } // namespace feather
