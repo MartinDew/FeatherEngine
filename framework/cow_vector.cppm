@@ -164,64 +164,12 @@ public:
 	using value_type = T;
 	using size_type = size_t;
 	using difference_type = ptrdiff_t;
-	using reference = T&;
+	using reference = const T&;
 	using const_reference = const T&;
-	using pointer = T*;
+	using pointer = const T*;
 	using const_pointer = const T*;
 
-	// Iterator classes
-	class iterator {
-		T* ptr_;
-
-	public:
-		using iterator_concept = std::contiguous_iterator_tag;
-		using iterator_category = std::random_access_iterator_tag;
-		using element_type = T;
-		using value_type = T;
-		using difference_type = ptrdiff_t;
-		using pointer = T*;
-		using reference = T&;
-
-		iterator(T* ptr = nullptr) : ptr_(ptr) {}
-
-		reference operator*() const { return *ptr_; }
-		pointer operator->() const { return ptr_; }
-		iterator& operator++() {
-			++ptr_;
-			return *this;
-		}
-		iterator operator++(int) {
-			iterator tmp = *this;
-			++ptr_;
-			return tmp;
-		}
-		iterator& operator--() {
-			--ptr_;
-			return *this;
-		}
-		iterator operator--(int) {
-			iterator tmp = *this;
-			--ptr_;
-			return tmp;
-		}
-		iterator& operator+=(difference_type n) {
-			ptr_ += n;
-			return *this;
-		}
-		iterator& operator-=(difference_type n) {
-			ptr_ -= n;
-			return *this;
-		}
-		iterator operator+(difference_type n) const { return iterator(ptr_ + n); }
-		friend iterator operator+(difference_type n, const iterator& it) { return it + n; }
-		iterator operator-(difference_type n) const { return iterator(ptr_ - n); }
-		difference_type operator-(const iterator& other) const { return ptr_ - other.ptr_; }
-		reference operator[](difference_type n) const { return ptr_[n]; }
-
-		bool operator==(const iterator& other) const { return ptr_ == other.ptr_; }
-		auto operator<=>(const iterator& other) const { return ptr_ <=> other.ptr_; }
-	};
-
+	// Elements are read-only through every accessor and iterator, so reading never clones a shared buffer.
 	class const_iterator {
 		const T* ptr_;
 
@@ -235,7 +183,6 @@ public:
 		using reference = const T&;
 
 		const_iterator(const T* ptr = nullptr) : ptr_(ptr) {}
-		const_iterator(const iterator& it) : ptr_(it.operator->()) {}
 
 		reference operator*() const { return *ptr_; }
 		pointer operator->() const { return ptr_; }
@@ -268,13 +215,14 @@ public:
 		const_iterator operator+(difference_type n) const { return const_iterator(ptr_ + n); }
 		friend const_iterator operator+(difference_type n, const const_iterator& it) { return it + n; }
 		const_iterator operator-(difference_type n) const { return const_iterator(ptr_ - n); }
-		// Friends, so an iterator converts on either side.
 		friend difference_type operator-(const const_iterator& a, const const_iterator& b) { return a.ptr_ - b.ptr_; }
 		reference operator[](difference_type n) const { return ptr_[n]; }
 
 		friend bool operator==(const const_iterator& a, const const_iterator& b) { return a.ptr_ == b.ptr_; }
 		friend auto operator<=>(const const_iterator& a, const const_iterator& b) { return a.ptr_ <=> b.ptr_; }
 	};
+
+	using iterator = const_iterator;
 
 	// An empty CowVector holds no buffer, so it costs no allocation until the first insertion.
 	CowVector() noexcept = default;
@@ -337,80 +285,48 @@ public:
 	}
 
 	// Element access
-	// Mutable access checks ownership on every call; in hot loops take data() or iterate instead.
-	reference at(size_type pos) {
-		fassert(pos < size(), "cow_vector::at out of range");
-		_ensure_unique();
-		return _data[pos];
-	}
-
 	const_reference at(size_type pos) const {
 		fassert(pos < size(), "cow_vector::at out of range");
 		return _data[pos];
 	}
 
-	reference operator[](size_type pos) {
-		_ensure_unique();
-		return _data[pos];
-	}
-
 	const_reference operator[](size_type pos) const { return _data[pos]; }
-
-	reference front() {
-		_ensure_unique();
-		return _data[0];
-	}
 
 	const_reference front() const { return _data[0]; }
 
-	reference back() {
-		_ensure_unique();
-		return _data[_size - 1];
-	}
-
 	const_reference back() const { return _data[_size - 1]; }
-
-	T* data() {
-		_ensure_unique();
-		return _data;
-	}
 
 	const T* data() const noexcept { return _data; }
 
-	// Iterators
-	iterator begin() {
+	// Writing is explicit, and clones a shared buffer first.
+	// The span stays valid until the size or capacity changes; take it again after copying the vector.
+	[[nodiscard]] std::span<T> write() {
 		_ensure_unique();
-		return iterator(_data);
+		return std::span<T>(_data, _size);
 	}
 
-	const_iterator begin() const noexcept { return const_iterator(_data); }
+	// Taken by value, so it may be a copy of an element of this vector.
+	void set(size_type pos, T value) {
+		fassert(pos < size(), "cow_vector::set out of range");
+		_ensure_unique();
+		_data[pos] = std::move(value);
+	}
 
-	// On a mutable vector these detach, so they stay valid beside end() or operator[] in one expression.
-	const_iterator cbegin() { return begin(); }
+	// Iterators
+	const_iterator begin() const noexcept { return const_iterator(_data); }
 
 	const_iterator cbegin() const noexcept { return const_iterator(_data); }
 
-	iterator end() {
-		_ensure_unique();
-		return iterator(_data + _size);
-	}
-
 	const_iterator end() const noexcept { return const_iterator(_data + _size); }
-
-	const_iterator cend() { return end(); }
 
 	const_iterator cend() const noexcept { return const_iterator(_data + _size); }
 
-	using reverse_iterator = std::reverse_iterator<iterator>;
 	using const_reverse_iterator = std::reverse_iterator<const_iterator>;
-
-	reverse_iterator rbegin() { return reverse_iterator(end()); }
+	using reverse_iterator = const_reverse_iterator;
 
 	const_reverse_iterator rbegin() const noexcept { return const_reverse_iterator(end()); }
 
 	const_reverse_iterator crbegin() const noexcept { return rbegin(); }
-
-	reverse_iterator rend() { return reverse_iterator(begin()); }
 
 	const_reverse_iterator rend() const noexcept { return const_reverse_iterator(begin()); }
 
@@ -455,7 +371,7 @@ public:
 
 	// The unshared, non-full case stays small so it inlines into the caller.
 	template <typename... Args>
-	reference emplace_back(Args&&... args) {
+	T& emplace_back(Args&&... args) {
 		if (_size < capacity() && !_is_shared()) [[likely]] {
 			T* ptr = new (_data + _size) T(std::forward<Args>(args)...);
 			++_size;
@@ -544,9 +460,10 @@ public:
 				buffered.emplace_back(std::forward<decltype(item)>(item));
 			}
 			return insert_range(
-					std::as_const(*this).begin() + index,
+					begin() + index,
 					std::ranges::subrange(
-							std::make_move_iterator(buffered.begin()), std::make_move_iterator(buffered.end())
+							std::make_move_iterator(buffered.write().begin()),
+							std::make_move_iterator(buffered.write().end())
 					)
 			);
 		}
@@ -554,7 +471,7 @@ public:
 
 	template <std::ranges::input_range R>
 	void append_range(R&& range) {
-		insert_range(std::as_const(*this).end(), std::forward<R>(range));
+		insert_range(end(), std::forward<R>(range));
 	}
 
 	iterator erase(const_iterator pos) { return erase(pos, pos + 1); }
@@ -591,7 +508,7 @@ public:
 	void assign(size_type count, const T& value) {
 		CowVector result;
 		result.reserve(std::max(count, capacity()));
-		result.insert(std::as_const(result).end(), count, value);
+		result.insert(result.end(), count, value);
 		result.swap(*this);
 	}
 
@@ -613,9 +530,6 @@ public:
 	size_t use_count() const noexcept {
 		return _data ? cow_vector_header(_data).refs.load(std::memory_order_relaxed) : 0;
 	}
-
-	// The mutable overload outranks span's range constructor, which would call the detaching data().
-	operator std::span<const T>() noexcept { return std::span<const T>(_data, _size); }
 
 	operator std::span<const T>() const noexcept { return std::span<const T>(_data, _size); }
 };
@@ -649,21 +563,20 @@ auto operator<=>(const CowVector<T>& lhs, const CowVector<T>& rhs) {
 // Nothing is detached when no element matches.
 template <typename T, typename Predicate>
 size_t erase_if(CowVector<T>& vector, Predicate predicate) {
-	const auto& view = std::as_const(vector);
-	auto found = std::find_if(view.begin(), view.end(), predicate);
-	if (found == view.end()) {
+	auto found = std::find_if(vector.begin(), vector.end(), predicate);
+	if (found == vector.end()) {
 		return 0;
 	}
-	size_t index = found - view.begin();
-	T* data = vector.data();
+	size_t index = found - vector.begin();
+	std::span<T> data = vector.write();
 	size_t kept = index;
-	for (size_t i = index + 1; i < vector.size(); ++i) {
-		if (!predicate(data[i])) {
+	for (size_t i = index + 1; i < data.size(); ++i) {
+		if (!predicate(std::as_const(data[i]))) {
 			data[kept++] = std::move(data[i]);
 		}
 	}
-	size_t removed = vector.size() - kept;
-	vector.erase(view.begin() + kept, view.end());
+	size_t removed = data.size() - kept;
+	vector.erase(vector.begin() + kept, vector.end());
 	return removed;
 }
 
