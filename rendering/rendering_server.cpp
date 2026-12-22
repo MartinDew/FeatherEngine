@@ -41,15 +41,16 @@ void RenderingServer::_render_function() {
 }
 
 RenderingServer::RenderingServer() {
-	_freed_listener = Resource::on_freed([this](ResourceUID uid) {
-		const RID rid { uid.id };
+	_unload_listener = ResourceRegistry::get()->on_unload.subscribe([this](ResourceUID uid) {
+		// The handle this server gave the resource. It doesn't give any yet, so there is never one to free.
+		const RID rid;
 		if (rid.is_valid())
 			free(rid);
 	});
 }
 
 RenderingServer::~RenderingServer() {
-	Resource::unregister_on_freed(_freed_listener);
+	ResourceRegistry::get()->on_unload.remove(_unload_listener);
 	_render_thread.request_stop();
 	_wait_cv.notify_all();
 }
