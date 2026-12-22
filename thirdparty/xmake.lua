@@ -49,15 +49,9 @@ if has_config("enable_vex_renderer") and not is_plat("macosx") then
     end
     add_requires("vex", {system = false, alias = "vex", configs = {vex_mode = vex_mode, backend = vex_backend}})
 
-    -- Version must track Vex's vendored DIRECTX_AGILITY_SDK_VERSION (618); xrepo
-    -- doesn't carry the exact patch Vex vendors, so use the closest 1.618.x.
+    -- vex_renderer deploys the Agility SDK itself, so it needs the package Vex was built against.
     if vex_backend == "dx12" then
-        add_requires("directx12-agility 1.618.1", {system = false, alias = "directx12-agility"})
-    end
-
-    if is_plat("mingw") or (is_plat("windows") and vex_backend == "vulkan") then
-        add_requires("vulkan-headers 1.4.335+0", {system = false, alias = "vulkan-headers"})
-        add_requires("vulkan-loader 1.4.335+0", {system = false, alias = "vulkan-loader"})
+        add_requires("directx12-agility 1.619.2", {system = false, alias = "directx12-agility"})
     end
 end
 
