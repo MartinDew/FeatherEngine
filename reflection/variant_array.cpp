@@ -32,7 +32,8 @@ VariantArray::~VariantArray() = default;
 
 // Element access
 Variant& VariantArray::at(size_type pos) {
-	return _data.at(pos);
+	fassert(pos < size(), "VariantArray::at out of range");
+	return _data.write()[pos];
 }
 
 const Variant& VariantArray::at(size_type pos) const {
@@ -40,7 +41,7 @@ const Variant& VariantArray::at(size_type pos) const {
 }
 
 Variant& VariantArray::operator[](size_type pos) {
-	return _data[pos];
+	return _data.write()[pos];
 }
 
 const Variant& VariantArray::operator[](size_type pos) const {
@@ -48,7 +49,7 @@ const Variant& VariantArray::operator[](size_type pos) const {
 }
 
 Variant& VariantArray::front() {
-	return _data.front();
+	return _data.write().front();
 }
 
 const Variant& VariantArray::front() const {
@@ -56,7 +57,7 @@ const Variant& VariantArray::front() const {
 }
 
 Variant& VariantArray::back() {
-	return _data.back();
+	return _data.write().back();
 }
 
 const Variant& VariantArray::back() const {
@@ -65,7 +66,7 @@ const Variant& VariantArray::back() const {
 
 // Iterators
 VariantArray::iterator VariantArray::begin() {
-	return iterator(_data.data());
+	return iterator(_data.write().data());
 }
 
 VariantArray::const_iterator VariantArray::begin() const noexcept {
@@ -77,7 +78,7 @@ VariantArray::const_iterator VariantArray::cbegin() const noexcept {
 }
 
 VariantArray::iterator VariantArray::end() {
-	return iterator(_data.data() + _data.size());
+	return iterator(_data.write().data() + _data.size());
 }
 
 VariantArray::const_iterator VariantArray::end() const noexcept {

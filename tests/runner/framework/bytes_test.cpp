@@ -54,6 +54,6 @@ TEST(Framework_Bytes, ByteArrayIsACowVector) {
 	ByteArray bytes { std::byte { 1 }, std::byte { 2 } };
 	ByteArray copy = bytes;
 	EXPECT_TRUE(bytes.is_shared());
-	copy[0] = std::byte { 9 };
+	copy.set(0, std::byte { 9 });
 	EXPECT_EQ(bytes[0], std::byte { 1 });
 }

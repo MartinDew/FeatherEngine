@@ -116,7 +116,7 @@ TEST(Framework_CowVector, ConstAccessNeverClones) {
 	EXPECT_TRUE(a.is_shared());
 }
 
-// Every mutating accessor must detach from the sharer so the other copy keeps its values.
+// Every mutation must detach from the sharer so the other copy keeps its values.
 template <class Mutate>
 static void expect_detaches(Mutate mutate) {
 	CowVector<int> original { 1, 2, 3 };
@@ -129,20 +129,45 @@ static void expect_detaches(Mutate mutate) {
 	EXPECT_EQ(original, (CowVector<int> { 1, 2, 3 }));
 }
 
-TEST(Framework_CowVector, EveryNonConstAccessorClonesWhenShared) {
-	expect_detaches([](CowVector<int>& v) { v[0] = 9; });
-	expect_detaches([](CowVector<int>& v) { v.at(0) = 9; });
-	expect_detaches([](CowVector<int>& v) { v.front() = 9; });
-	expect_detaches([](CowVector<int>& v) { v.back() = 9; });
-	expect_detaches([](CowVector<int>& v) { *v.data() = 9; });
-	expect_detaches([](CowVector<int>& v) { *v.begin() = 9; });
-	expect_detaches([](CowVector<int>& v) { *(v.end() - 1) = 9; });
+TEST(Framework_CowVector, EveryMutationClonesWhenShared) {
+	expect_detaches([](CowVector<int>& v) { v.set(0, 9); });
+	expect_detaches([](CowVector<int>& v) { v.write()[0] = 9; });
 	expect_detaches([](CowVector<int>& v) { v.push_back(4); });
 	expect_detaches([](CowVector<int>& v) { v.emplace_back(4); });
 	expect_detaches([](CowVector<int>& v) { v.pop_back(); });
 	expect_detaches([](CowVector<int>& v) { v.resize(1); });
 	expect_detaches([](CowVector<int>& v) { v.resize(10, 4); });
 	expect_detaches([](CowVector<int>& v) { v.reserve(100); });
+}
+
+TEST(Framework_CowVector, ReadingANonConstVectorNeverClones) {
+	CowVector<int> a { 1, 2, 3 };
+	CowVector<int> b = a;
+	const int* original = std::as_const(a).data();
+	static_assert(std::is_same_v<decltype(b[0]), const int&>);
+	static_assert(std::is_same_v<decltype(b.data()), const int*>);
+	(void)b[0];
+	(void)b.at(1);
+	(void)b.front();
+	(void)b.back();
+	(void)b.begin();
+	(void)b.end();
+	(void)b.cbegin();
+	(void)b.cend();
+	(void)b.rbegin();
+	(void)b.rend();
+	std::span<const int> direct(b);
+	EXPECT_EQ(direct.data(), original);
+	EXPECT_EQ(b.data(), original);
+	EXPECT_TRUE(b.is_shared());
+}
+
+TEST(Framework_CowVector, SetFromAnElementOfItself) {
+	CowVector<std::string> a { "first, too long for the small buffer", "second" };
+	CowVector<std::string> b = a;
+	b.set(1, b[0]);
+	EXPECT_EQ(b[1], b[0]);
+	EXPECT_EQ(a[1], "second");
 }
 
 TEST(Framework_CowVector, ShrinkToFitDetachesWhenShared) {
@@ -334,7 +359,7 @@ TEST(Framework_CowVector, AssignFromItsOwnElement) {
 	EXPECT_EQ(std::as_const(copied)[0].value, 2);
 
 	CowVector<Node> moved { Node { { Node { {}, 3 } }, 1 } };
-	moved = std::move(moved[0].children);
+	moved = std::move(moved.write()[0].children);
 	ASSERT_EQ(moved.size(), 1u);
 	EXPECT_EQ(std::as_const(moved)[0].value, 3);
 }
@@ -538,7 +563,7 @@ TEST(Framework_CowVector, IteratorsAreRandomAccess) {
 	CowVector<int> v { 5, 3, 1, 4 };
 	static_assert(std::random_access_iterator<CowVector<int>::iterator>);
 	static_assert(std::random_access_iterator<CowVector<int>::const_iterator>);
-	std::sort(v.begin(), v.end());
+	std::ranges::sort(v.write());
 	EXPECT_EQ(v, (CowVector<int> { 1, 3, 4, 5 }));
 	EXPECT_EQ(v.end() - v.begin(), 4);
 	EXPECT_EQ(*(v.begin() + 2), 4);
@@ -572,7 +597,7 @@ TEST(Framework_CowVector, OverAlignedElements) {
 		ASSERT_EQ(reinterpret_cast<uintptr_t>(std::as_const(v).data()) % 64, 0u);
 	}
 	CowVector<OverAligned> copy = v;
-	copy[0].value = 99;
+	copy.write()[0].value = 99;
 	EXPECT_EQ(reinterpret_cast<uintptr_t>(std::as_const(copy).data()) % 64, 0u);
 	EXPECT_EQ(v[0].value, 0);
 	v.shrink_to_fit();
@@ -607,10 +632,10 @@ TEST_F(Framework_CowVectorLifetime, CopyOnWriteCopiesExactlyOnce) {
 	CowVector<Counted> b = a;
 	EXPECT_EQ(Counted::copies, 0);
 	EXPECT_EQ(Counted::live, 5);
-	b[0].value = 100;
+	b.write()[0].value = 100;
 	EXPECT_EQ(Counted::copies, 5);
 	EXPECT_EQ(Counted::live, 10);
-	b[1].value = 100;
+	b.write()[1].value = 100;
 	EXPECT_EQ(Counted::copies, 5);
 	EXPECT_EQ(a[0].value, 0);
 }
