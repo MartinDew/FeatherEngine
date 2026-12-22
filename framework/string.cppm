@@ -285,8 +285,8 @@ private:
 	String _map_ascii(char (*map)(char) noexcept) const {
 		String result;
 		result._chars = CowVector<char>(_chars.begin(), _chars.end());
-		for (size_t i = 0; i < result.size(); ++i) {
-			result._chars[i] = map(result._chars[i]);
+		for (char& c : result._chars) {
+			c = map(c);
 		}
 		return result;
 	}
