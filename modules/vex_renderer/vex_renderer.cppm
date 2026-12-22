@@ -83,8 +83,11 @@ class FEATHER_VEX_RENDERER_API VexRenderer : public Renderer {
 	static vex::BufferBinding _vertex_buffer_binding(const MeshBuffers& mesh);
 	MeshBuffers& _get_or_create_mesh_buffers(const std::shared_ptr<MeshData>& mesh, vex::CommandContext& ctx);
 	TextureGPUData& _get_or_create_texture(const Texture* texture, vex::CommandContext& ctx);
-	vex::BindlessHandle
-	_get_texture_handle(const Texture* texture, vex::CommandContext& ctx, vex::BindlessHandle default_handle);
+	vex::BindlessHandle _get_texture_handle(
+			const Texture* texture,
+			vex::CommandContext& ctx,
+			vex::BindlessHandle default_handle
+	);
 	Matrix _compute_light_view_proj(const Light& light, const RenderScene& capture) const;
 
 	// Utility methods

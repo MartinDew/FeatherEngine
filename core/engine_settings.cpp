@@ -174,8 +174,11 @@ std::expected<void, String> EngineSettings::_check_source(const SettingInfo& inf
 	return {};
 }
 
-std::expected<void, String>
-EngineSettings::_write_setting(std::string_view name, const std::optional<Variant>& input, SettingSource source) {
+std::expected<void, String> EngineSettings::_write_setting(
+		std::string_view name,
+		const std::optional<Variant>& input,
+		SettingSource source
+) {
 	std::vector<ChangedCallback> to_notify;
 	Variant new_value;
 	{
@@ -293,13 +296,19 @@ SettingSource EngineSettings::get_setting_source(std::string_view name) const {
 	return _get_current_source(it->second);
 }
 
-std::expected<void, String>
-EngineSettings::set_setting(std::string_view name, const Variant& value, SettingSource source) {
+std::expected<void, String> EngineSettings::set_setting(
+		std::string_view name,
+		const Variant& value,
+		SettingSource source
+) {
 	return _write_setting(name, value, source);
 }
 
-std::expected<void, String>
-EngineSettings::set_setting_from_string(std::string_view name, std::string_view text, SettingSource source) {
+std::expected<void, String> EngineSettings::set_setting_from_string(
+		std::string_view name,
+		std::string_view text,
+		SettingSource source
+) {
 	return _write_setting(name, Variant(String(text)), source);
 }
 
@@ -320,8 +329,10 @@ std::vector<std::pair<String, SettingSource>> EngineSettings::get_unconsumed_ove
 	return overrides;
 }
 
-std::vector<std::pair<String, Variant>>
-EngineSettings::get_layer_values(SettingSource source, std::optional<SettingScope> scope) const {
+std::vector<std::pair<String, Variant>> EngineSettings::get_layer_values(
+		SettingSource source,
+		std::optional<SettingScope> scope
+) const {
 	std::shared_lock lock(_mutex);
 	std::vector<std::pair<String, Variant>> values;
 	for (const auto& [name, entry] : _settings) {

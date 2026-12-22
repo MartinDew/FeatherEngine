@@ -72,8 +72,11 @@ private:
 	}
 	static std::expected<void, String> _check_source(const SettingInfo& info, SettingSource source);
 	// Sets or, given nullopt, clears a layer. Takes the lock itself and runs callbacks after releasing it.
-	std::expected<void, String>
-	_write_setting(std::string_view name, const std::optional<Variant>& value, SettingSource source);
+	std::expected<void, String> _write_setting(
+			std::string_view name,
+			const std::optional<Variant>& value,
+			SettingSource source
+	);
 	// Runs the class's own static _register_settings, if it declares one; inherited ones are skipped.
 	static void _register_class_settings(std::string_view class_name);
 
@@ -117,8 +120,11 @@ public:
 	// An unregistered name is kept and applied when a setting of that name registers.
 	std::expected<void, String> set_setting(std::string_view name, const Variant& value, SettingSource source);
 	// The same as set_setting with a STRING value.
-	std::expected<void, String>
-	set_setting_from_string(std::string_view name, std::string_view text, SettingSource source);
+	std::expected<void, String> set_setting_from_string(
+			std::string_view name,
+			std::string_view text,
+			SettingSource source
+	);
 
 	// Drops a layer so a lower one shows through. The Default layer can't be cleared.
 	std::expected<void, String> clear_setting(std::string_view name, SettingSource source);
@@ -127,8 +133,10 @@ public:
 	std::vector<std::pair<String, SettingSource>> get_unconsumed_overrides() const;
 
 	// The values one layer holds, optionally only for settings with that user scope.
-	std::vector<std::pair<String, Variant>>
-	get_layer_values(SettingSource source, std::optional<SettingScope> scope = {}) const;
+	std::vector<std::pair<String, Variant>> get_layer_values(
+			SettingSource source,
+			std::optional<SettingScope> scope = {}
+	) const;
 
 	std::size_t connect_changed(std::string_view name, ChangedCallback callback);
 	void disconnect_changed(std::string_view name, std::size_t id);
