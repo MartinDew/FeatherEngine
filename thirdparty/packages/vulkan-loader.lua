@@ -37,7 +37,8 @@ package("vulkan-loader")
         add_extsources("pacman::vulkan-loader")
     elseif is_plat("linux") then
         add_extsources("apt::libvulkan-dev", "pacman::vulkan-icd-loader")
-        add_deps("wayland", "libxrandr", "libxrender", "libxcb", "libxkbcommon")
+        -- Private: the loader is shared, so whoever links it needs none of these.
+        add_deps("wayland", "libxrandr", "libxrender", "libxcb", "libxkbcommon", {private = true})
     elseif is_plat("macosx") then
         add_extsources("brew::vulkan-loader")
     end
