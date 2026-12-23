@@ -9,6 +9,8 @@ package("vex")
     add_configs("backend", {description = "Vex graphics backend.", default = is_plat("windows") and "dx12" or "vulkan",
                             values = {"dx12", "vulkan"}})
     add_deps("cmake ~4.2.2")
+    -- Part of the install hash: bump it when the recipe changes, or an existing install is reused as is.
+    add_configs("recipe", {description = "Recipe revision.", default = "2", readonly = true})
 
     -- Vex's CMake takes these packages in place of its own downloads; versions follow cmake/Vex*.cmake.
     on_load(function (package)
@@ -22,7 +24,7 @@ package("vex")
             package:add("deps", "winpixevent 1.0.240308001", {system = false})
         else
             package:add("deps", "vulkan-headers 1.4.335+0", "vulkan-loader 1.4.335+0")
-            package:add("deps", "spirv-headers 1.4.335+0", "spirv-reflect 1.4.335+0", {system = false})
+            package:add("deps", "spirv-reflect 1.4.321+0", {system = false})
         end
     end)
 
@@ -204,24 +206,8 @@ package("vex")
                 table.insert(configs, "-DVulkan_LIBRARY=" .. path.join(vk_linkdir, implib))
             end
 
-            -- xrepo's spirv-reflect has no CMake package, Vex looks for vcpkg's `unofficial-spirv-reflect`.
-            local reflect = package:dep("spirv-reflect")
-            local reflect_cmake = path.absolute(path.join(builddir, "spirv-reflect-config"))
-            local libname = package:is_plat("windows") and "spirv-reflect-static.lib" or "libspirv-reflect-static.a"
-            io.writefile(path.join(reflect_cmake, "unofficial-spirv-reflect-config.cmake"), format([[
-if(NOT TARGET unofficial::spirv-reflect)
-    add_library(unofficial::spirv-reflect STATIC IMPORTED)
-    set_target_properties(unofficial::spirv-reflect PROPERTIES
-        IMPORTED_LOCATION "%s"
-        INTERFACE_INCLUDE_DIRECTORIES "%s;%s")
-endif()
-]], cmake_path(path.join(reflect:installdir("lib"), libname)), cmake_path(reflect:installdir("include")),
-    cmake_path(package:dep("spirv-headers"):installdir("include"))))
-            io.writefile(path.join(reflect_cmake, "unofficial-spirv-reflect-config-version.cmake"), [[
-set(PACKAGE_VERSION "1.4.335.0")
-set(PACKAGE_VERSION_COMPATIBLE TRUE)
-]])
-            use_package("spirv_reflect", reflect_cmake)
+            use_package("spirv_reflect", path.join(package:dep("spirv-reflect"):installdir(),
+                                                   "lib", "cmake", "unofficial-spirv-reflect"))
         end
         if package:is_plat("mingw") then
             local uuid_shim = path.join(builddir, "mingw_dxc_uuidof_shim.h")
