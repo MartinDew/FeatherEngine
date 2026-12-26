@@ -194,19 +194,17 @@ void VolcanoRenderer::_upload_gpu_scene(RenderContext& rc, const RenderScene& re
 
 	const vex::BindlessHandle view_buffer_handle = _update_view(rc, render_scene.get_camera_transform(), render_scene.get_camera_projection());
 	const vex::BindlessHandle environment_buffer_handle = _environment.update(rc, render_scene.get_environment());
-
 	const vex::BindlessHandle material_buffer_handle = _update_materials(rc, render_scene);
 	const vex::BindlessHandle mesh_buffer_handle = _update_meshes(rc, render_scene);
 	const vex::BindlessHandle entities_buffer_handle = _update_entities(rc, render_scene);
+	const vex::BindlessHandle lights_handle = _update_lights(rc, render_scene);
 
 	RenderGPUScene::GPU gpu_scene{
-		//.lightBufferHandle = rc.gfx.GetBindlessHandle(lightsBuffer.GetSRV()),
-		//.lightCount = lights.Count(),
+		.light_buffer_handle = lights_handle,
+		.light_count = lights_buffer.get_element_count(),
 		.materials_buffer_handle = material_buffer_handle,
 		.mesh_buffer_handle = mesh_buffer_handle,
 		.entity_buffer_handle = entities_buffer_handle,
-
-		//.raytracingSceneHandle = vex_helpers::GetBindlessHandleChecked(rc, raytracingSceneBuffer.GetCBVChecked()),
 		.environment_buffer_handle = environment_buffer_handle,
 		.view_buffer_handle = view_buffer_handle,
 	};
@@ -283,8 +281,8 @@ vex::BindlessHandle VolcanoRenderer::_update_view(RenderContext& rc, const Trans
 	Matrix view_projection_matrix = view_matrix * projection_matrix;
 
 	view = RenderView::GPU{
-		.viewMatrix = view_matrix,
-		.invViewMatrix = view_matrix.inverse(),
+		.viewMatrix = view_matrix.inverse(),
+		.invViewMatrix = view_matrix,
 		.projMatrix = projection_matrix,
 		.invProjMatrix = projection_matrix.inverse(),
 		.viewProjMatrix = view_projection_matrix,
@@ -434,6 +432,28 @@ vex::BindlessHandle VolcanoRenderer::_update_entities(RenderContext& rc, const R
 	buffer_helpers::cache_upload_buffer_grow_only(rc, *entities_buffer, vex::BufferDesc::CreateGenericBufferDesc("Scene Entities", byte_utils::size_of(entities)), byte_utils::as_bytes(entities));
 
 	return _gfx.GetBindlessHandle(entities_buffer.get_srv());
+}
+
+vex::BindlessHandle VolcanoRenderer::_update_lights(RenderContext& rc, const RenderScene& render_scene)
+{
+	const auto& scene_lights = render_scene.get_lights();
+
+	std::vector<RenderLight::GPU> lights;
+	lights.resize(render_scene.get_light_count());
+	for (u32 light_id = 0; light_id < lights.size(); ++light_id)
+	{
+		auto& scene_light = scene_lights[light_id];
+		auto& entity = lights[light_id];
+
+		entity.direction = scene_light.direction.normalized();
+		entity.color_and_intensity = Color{ scene_light.color.r, scene_light.color.g, scene_light.color.b, scene_light.intensity };
+		entity.position = scene_light.position;
+		entity.type = static_cast<u32>(scene_light.type);
+	}
+
+	buffer_helpers::cache_upload_buffer_grow_only(rc, *lights_buffer, vex::BufferDesc::CreateGenericBufferDesc("Scene Lights", byte_utils::size_of(lights)), byte_utils::as_bytes(lights));
+
+	return _gfx.GetBindlessHandle(lights_buffer.get_srv());
 }
 
 const RenderMaterial& VolcanoRenderer::get_registered_material(const Material* material)

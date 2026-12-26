@@ -38,6 +38,7 @@ public:
 	BufferView<RenderMesh::GPU> mesh_buffer;
 	BufferView<RenderMaterial::GPU> material_buffer;
 	BufferView<RenderEntity::GPU> entities_buffer;
+	BufferView<RenderLight::GPU> lights_buffer;
 
 	TextureView scene_color;
 	TextureView scene_depth;
@@ -66,6 +67,7 @@ private:
 
 	vex::BindlessHandle _update_view(RenderContext& rc, const Transform& view_transform, const Projection& view_projection);
 	vex::BindlessHandle _update_entities(RenderContext& rc, const RenderScene& render_scene);
+	vex::BindlessHandle _update_lights(RenderContext& rc, const RenderScene& render_scene);
 
 	vex::BindlessHandle _update_meshes(RenderContext& rc, const RenderScene& render_scene);
 	u32 _register_mesh(RenderContext& rc, MeshData* mesh_data);

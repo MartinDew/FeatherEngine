@@ -37,26 +37,14 @@ struct RenderVertex
 
 struct RenderLight
 {
-	enum class Type
-	{
-		DIRECTIONAL, POINT, SPOT
-	};
-
-	Type type;
-	Color colorAndIntensity;
-	Vector3 direction;
-	Vector3 position;
-
 	struct GPU
 	{
-		Color colorAndIntensity;
+		Color color_and_intensity;
 		Vector3 direction;
 		u32 type;
 		Vector3 position;
 		float _pad;
 	};
-
-	bool operator==(const RenderLight&) const = default;
 };
 
 struct RenderMesh

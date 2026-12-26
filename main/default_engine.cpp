@@ -71,7 +71,7 @@ inline void _setup_demo_scene(WorldSim& _world_sim) {
 			.emplace<Transform>(Vector3 { 0, -2, 0 }, Quaternion::identity, Vector3 { 200, 0.1f, 200 })
 			.emplace<MeshInstance>(make_ref<BoxMesh>());
 
-	auto dir = Vector3 { -0.5f, -1.0f, -1.f };
+	auto dir = Vector3 { -0.5f, 1.0f, 1.f };
 	Light l { .type = LightType::Directional,
 			  .position = Vector3::zero,
 			  .direction = dir,

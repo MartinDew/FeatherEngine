@@ -31,6 +31,8 @@ public:
     vex::BufferBinding get_srv_checked(u32 offset = 0, std::optional<u32> elementCount = {}) const;
     vex::BufferBinding get_uav(u32 offset = 0, std::optional<u32> elementCount = {}) const;
     vex::BufferBinding get_uav_checked(u32 offset = 0, std::optional<u32> elementCount = {}) const;
+
+	u32 get_element_count() const;
 };
 
 template<class T>
@@ -85,6 +87,12 @@ vex::BufferBinding BufferView<T>::get_uav_checked(u32 offset, std::optional<u32>
         return {};
     }
     return get_uav(offset, elementCount);
+}
+
+template <class T>
+u32 BufferView<T>::get_element_count() const
+{
+	return buffer.desc.byteSize / sizeof(T);
 }
 
 }

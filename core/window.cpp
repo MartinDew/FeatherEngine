@@ -29,7 +29,7 @@ constexpr Notification to_notification(const SDL_Event& event) {
 
 } //namespace
 
-Window::Window() : _internal_event(), _fullscreen_mode() {
+Window::Window() : _fullscreen_mode() {
 	if (DisplayServer::is_headless()) {
 		SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
 	}
@@ -54,6 +54,15 @@ Window::Window() : _internal_event(), _fullscreen_mode() {
 	SDL_GetWindowPosition(_internal_window, &_properties.x, &_properties.y);
 
 	SDL_AddEventWatch(&Window::_watch_event, this);
+
+	_key_notification_listener.subscribe([this](const SDL_KeyboardEvent& event) {
+		// Hard code alt + enter for fullscreen toggle
+		if (event.key == SDLK_F11) {
+			_fullscreen_mode = (_fullscreen_mode == FullscreenMode::WINDOWED) ? FullscreenMode::FULLSCREEN
+																			  : FullscreenMode::WINDOWED;
+			set_fullscreen_mode(_fullscreen_mode);
+		}
+	});
 }
 
 // The watch holds `this`, so it must be removed before the window dies.
@@ -121,21 +130,47 @@ void Window::register_notification(Notification notification, const std::functio
 	_notification_listeners[std::to_underlying(notification)].subscribe(delegate);
 }
 
+void Window::register_mouse_button_notification(const std::function<void(SDL_MouseButtonEvent)>& delegate)
+{
+	_mouse_button_notification_listener.subscribe(delegate);
+}
+
+void Window::register_mouse_motion_notification(const std::function<void(SDL_MouseMotionEvent)>& delegate)
+{
+	_mouse_motion_notification_listener.subscribe(delegate);
+}
+
+void Window::register_mouse_wheel_notification(const std::function<void(SDL_MouseWheelEvent)>& delegate)
+{
+	_mouse_wheel_notification_listener.subscribe(delegate);
+}
+
+void Window::register_key_notification(const std::function<void(SDL_KeyboardEvent)>& delegate)
+{
+	_key_notification_listener.subscribe(delegate);
+}
+
 bool Window::update() {
+	SDL_Event _internal_event;
 	while (SDL_PollEvent(&_internal_event)) {
 		switch (_internal_event.type) {
 		case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
 			SDL_LogDebug(0, "Close window requested");
 			return false;
-		case SDL_EVENT_KEY_DOWN: {
-			// Hard code alt + enter for fullscreen toggle
-			if (_internal_event.key.key == SDLK_F11) {
-				_fullscreen_mode = (_fullscreen_mode == FullscreenMode::WINDOWED) ? FullscreenMode::FULLSCREEN
-																				  : FullscreenMode::WINDOWED;
-				set_fullscreen_mode(_fullscreen_mode);
-			}
+		case SDL_EVENT_KEY_DOWN:
+		case SDL_EVENT_KEY_UP:
+			_key_notification_listener.execute(_internal_event.key);
 			break;
-		}
+		case SDL_EVENT_MOUSE_MOTION:
+			_mouse_motion_notification_listener.execute(_internal_event.motion);
+			break;
+		case SDL_EVENT_MOUSE_BUTTON_DOWN:
+		case SDL_EVENT_MOUSE_BUTTON_UP:
+			_mouse_button_notification_listener.execute(_internal_event.button);
+			break;
+		case SDL_EVENT_MOUSE_WHEEL:
+			_mouse_wheel_notification_listener.execute(_internal_event.wheel);
+			break;
 		}
 
 		auto notification = to_notification(_internal_event);

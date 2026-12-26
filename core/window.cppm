@@ -27,13 +27,18 @@ public:
 
 private:
 	SDL_Window* _internal_window = nullptr;
-	SDL_Event _internal_event;
 
 	WindowProperties _properties;
 	FullscreenMode _fullscreen_mode;
 
 	using NotificationDelegate = Delegate<>;
 	std::array<NotificationDelegate, std::to_underlying(Notification::COUNT)> _notification_listeners;
+
+	// TODO: cleanup into single event and use proper feather type for these
+	Delegate<SDL_MouseButtonEvent> _mouse_button_notification_listener;
+	Delegate<SDL_MouseMotionEvent> _mouse_motion_notification_listener;
+	Delegate<SDL_MouseWheelEvent> _mouse_wheel_notification_listener;
+	Delegate<SDL_KeyboardEvent> _key_notification_listener;
 
 	static bool _watch_event(void* userdata, SDL_Event* event);
 	void _on_resize();
@@ -55,6 +60,11 @@ public:
 
 	void set_fullscreen_mode(const FullscreenMode mode) const;
 	void register_notification(Notification notification, const std::function<void()>& delegate);
+
+	void register_mouse_button_notification(const std::function<void(SDL_MouseButtonEvent)>& delegate);
+	void register_mouse_motion_notification(const std::function<void(SDL_MouseMotionEvent)>& delegate);
+	void register_mouse_wheel_notification(const std::function<void(SDL_MouseWheelEvent)>& delegate);
+	void register_key_notification(const std::function<void(SDL_KeyboardEvent)>& delegate);
 };
 
 } //namespace feather
