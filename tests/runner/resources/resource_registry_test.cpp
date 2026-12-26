@@ -1,0 +1,221 @@
+#include <gtest/gtest.h>
+
+import std;
+import feather.test_types;
+
+#include "../support/test_support.h"
+
+using namespace feather;
+
+namespace {
+
+ResourceRegistry& registry() {
+	return *ResourceRegistry::get();
+}
+
+// Unsubscribes on scope exit, so a failed assertion never leaves a callback pointing at dead locals.
+template <class T>
+class Subscription {
+	ThreadSafeDelegate<T>& _delegate;
+	typename ThreadSafeDelegate<T>::id_t _id;
+
+public:
+	Subscription(ThreadSafeDelegate<T>& delegate, const std::function<void(T)>& callback)
+			: _delegate { delegate }
+			, _id { delegate.subscribe(callback) } {}
+	~Subscription() { unsubscribe(); }
+	Subscription(const Subscription&) = delete;
+	Subscription& operator=(const Subscription&) = delete;
+	void unsubscribe() { _delegate.remove(_id); }
+};
+template <class T, class TCallback>
+Subscription(ThreadSafeDelegate<T>&, TCallback) -> Subscription<T>;
+
+// Records every registry event as text, in order.
+struct EventLog {
+	std::vector<std::string> events;
+	std::vector<ResourceUID> uids;
+
+	Subscription<Ref<Resource>> preload { registry().on_preload, [this](const Ref<Resource>& resource) {
+											 events.push_back(resource->is_loaded() ? "preload loaded" : "preload");
+											 uids.push_back(resource->get_uid());
+										 } };
+	Subscription<Ref<Resource>> load { registry().on_load, [this](const Ref<Resource>& resource) {
+										  events.push_back(resource->is_loaded() ? "load" : "load without data");
+										  uids.push_back(resource->get_uid());
+									  } };
+	Subscription<ResourceUID> unload { registry().on_unload, [this](ResourceUID uid) {
+										  events.push_back("unload");
+										  uids.push_back(uid);
+									  } };
+};
+
+using Events = std::vector<std::string>;
+
+} // namespace
+
+TEST(Resources_ResourceRegistry, EveryResourceGetsADistinctUidWhenCreated) {
+	auto texture = make_ref<Texture>();
+	auto other = make_ref<Texture>();
+	EXPECT_TRUE(texture->get_uid().is_valid());
+	EXPECT_TRUE(other->get_uid().is_valid());
+	EXPECT_NE(texture->get_uid(), other->get_uid());
+}
+
+TEST(Resources_ResourceRegistry, GetByUidFindsALiveResourceOnly) {
+	auto texture = make_ref<Texture>();
+	const ResourceUID uid = texture->get_uid();
+	EXPECT_EQ(registry().get_by_uid(uid), texture);
+	texture.reset();
+	EXPECT_EQ(registry().get_by_uid(uid), nullptr);
+}
+
+TEST(Resources_ResourceRegistry, VariantKeepsAResourceAlive) {
+	auto texture = make_ref<Texture>();
+	const ResourceUID uid = texture->get_uid();
+	Variant held { texture };
+	texture.reset();
+	EXPECT_NE(registry().get_by_uid(uid), nullptr);
+	held = Variant();
+	EXPECT_EQ(registry().get_by_uid(uid), nullptr);
+}
+
+TEST(Resources_ResourceRegistry, VariantNeverFreesAnObjectNoRefHolds) {
+	Texture on_stack;
+	{
+		Variant held { on_stack };
+		Variant copy = held;
+	}
+	EXPECT_TRUE(on_stack.get_uid().is_valid());
+}
+
+TEST(Resources_ResourceRegistry, OnUnloadReportsEachFreedResourceOnce) {
+	std::vector<ResourceUID> freed;
+	Subscription subscription(registry().on_unload, [&freed](ResourceUID uid) { freed.push_back(uid); });
+	ResourceUID first;
+	{
+		auto texture = make_ref<Texture>();
+		first = texture->get_uid();
+		EXPECT_TRUE(freed.empty());
+	}
+	ASSERT_EQ(freed.size(), 1u);
+	EXPECT_EQ(freed[0], first);
+	subscription.unsubscribe();
+	{
+		auto unseen = make_ref<Texture>();
+	}
+	EXPECT_EQ(freed.size(), 1u);
+}
+
+TEST(Resources_ResourceRegistry, OnUnloadCallbackMayUseTheRegistryAndUnsubscribe) {
+	int calls = 0;
+	bool found_after_free = true;
+	ThreadSafeDelegate<ResourceUID>::id_t id = -1;
+	id = registry().on_unload.subscribe([&](ResourceUID uid) {
+		++calls;
+		found_after_free = registry().get_by_uid(uid) != nullptr;
+		registry().on_unload.remove(id);
+	});
+	{
+		auto texture = make_ref<Texture>();
+	}
+	{
+		auto second = make_ref<Texture>();
+	}
+	EXPECT_EQ(calls, 1);
+	EXPECT_FALSE(found_after_free);
+}
+
+TEST(Resources_ResourceRegistry, OnUnloadIsNotifiedForResourcesFreedOnOtherThreads) {
+	std::atomic<int> freed { 0 };
+	Subscription subscription(registry().on_unload, [&freed](ResourceUID) { ++freed; });
+	{
+		std::vector<std::jthread> threads;
+		for (int i = 0; i < 4; ++i)
+			threads.emplace_back([] {
+				for (int j = 0; j < 50; ++j)
+					auto texture = make_ref<Texture>();
+			});
+	}
+	EXPECT_EQ(freed.load(), 200);
+}
+
+TEST(Resources_ResourceRegistry, UnregisteringWaitsForACallbackAlreadyRunning) {
+	std::atomic<bool> in_callback { false };
+	std::atomic<bool> release { false };
+	std::atomic<bool> finished { false };
+	auto subscription = std::make_unique<Subscription<ResourceUID>>(registry().on_unload, [&](ResourceUID) {
+		in_callback = true;
+		while (!release)
+			std::this_thread::yield();
+		finished = true;
+	});
+	std::jthread freer([] { auto texture = make_ref<Texture>(); });
+	while (!in_callback)
+		std::this_thread::yield();
+	std::jthread releaser([&] {
+		std::this_thread::sleep_for(std::chrono::milliseconds(50));
+		release = true;
+	});
+	subscription.reset();
+	EXPECT_TRUE(finished.load());
+}
+
+TEST(Resources_ResourceRegistry, LoadingFiresPreloadThenLoadThenUnload) {
+	ProjectScope project;
+	ASSERT_TRUE(FileSystem::get()->write_text("res://events.ftest", "x"));
+	EventLog log;
+	auto resource = ResourceLoader::get()->load("res://events.ftest");
+	ASSERT_NE(resource, nullptr);
+	const ResourceUID uid = resource->get_uid();
+	EXPECT_EQ(log.events, (Events { "preload", "load" }));
+	resource.reset();
+	EXPECT_EQ(log.events, (Events { "preload", "load", "unload" }));
+	EXPECT_EQ(log.uids, (std::vector<ResourceUID> { uid, uid, uid }));
+}
+
+TEST(Resources_ResourceRegistry, ACachedResourceIsNeverLoadedAgain) {
+	ProjectScope project;
+	ASSERT_TRUE(FileSystem::get()->write_text("res://events.mat", "{}"));
+	EventLog log;
+	const auto first = ResourceLoader::get()->load("res://events.mat");
+	ASSERT_NE(first, nullptr);
+	// Materials never report themselves as loaded, which must not make the loader run again.
+	ASSERT_FALSE(first->is_loaded());
+	EXPECT_EQ(ResourceLoader::get()->load("res://events.mat"), first);
+	EXPECT_EQ(log.events, (Events { "preload", "load without data" }));
+}
+
+TEST(Resources_ResourceRegistry, AResourceMadeInCodeOnlyFiresUnload) {
+	EventLog log;
+	{
+		auto texture = make_ref<Texture>();
+	}
+	EXPECT_EQ(log.events, (Events { "unload" }));
+}
+
+TEST(Resources_ResourceRegistry, AFailedLoadFiresNothing) {
+	ProjectScope project;
+	ASSERT_TRUE(FileSystem::get()->write_text("res://broken_events.so", "not a library"));
+	EventLog log;
+	testing::internal::CaptureStderr();
+	EXPECT_EQ(ResourceLoader::get()->load("res://broken_events.so"), nullptr);
+	EXPECT_EQ(ResourceLoader::get()->load("res://nothing.zzz_unknown"), nullptr);
+	testing::internal::GetCapturedStderr();
+	EXPECT_TRUE(log.events.empty());
+}
+
+TEST(Resources_ResourceRegistry, ALoadListenerMayLoadAnotherResource) {
+	ProjectScope project;
+	ASSERT_TRUE(FileSystem::get()->write_text("res://outer.ftest", "outer"));
+	ASSERT_TRUE(FileSystem::get()->write_text("res://inner.ftest", "inner"));
+	Ref<TestResource> inner;
+	Subscription subscription(registry().on_load, [&inner](const Ref<Resource>& resource) {
+		if (resource->get_path().filename() == "outer.ftest")
+			inner = ResourceLoader::get()->load<TestResource>("res://inner.ftest");
+	});
+	const auto outer = ResourceLoader::get()->load("res://outer.ftest");
+	ASSERT_NE(outer, nullptr);
+	ASSERT_NE(inner, nullptr);
+	EXPECT_EQ(inner->get_text(), "inner");
+}

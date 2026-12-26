@@ -11,6 +11,7 @@ export import :mesh_format_loader;
 export import :resource;
 export import :resource_format_loader;
 export import :resource_loader;
+export import :resource_registry;
 export import :shader;
 export import :texture;
 export import :texture_format_loader;

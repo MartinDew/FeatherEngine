@@ -19,21 +19,15 @@ export namespace feather {
 class FEATHER_RESOURCES_API ResourceLoader : public Reflected, public Singleton<ResourceLoader> {
 	FCLASS();
 
-	std::atomic<size_t> m_counter { 1 };
-
-	std::unordered_map<RID, Ref<Resource>> _cache;
-	std::unordered_map<String, Ref<Resource>> _path_cache;
+	// ResourceRegistry doesn't keep resources alive, so the ones that must stay loaded for the whole run (extensions)
+	// are held here and released with the loader.
+	std::vector<Ref<Resource>> _pinned;
 	std::vector<std::shared_ptr<ResourceFormatLoader>> _format_loaders;
 
 public:
 	ResourceLoader();
 
-	static RID generate_rid();
-
-	// Allows manually registering a resource
-	// Useful for resources that are static and don't need to be loaded
-	static void register_resource(Ref<Resource> res);
-
+	// The loaded resource for `path`, loading it first when nothing holds it. Null when it can't be loaded.
 	Ref<Resource> load(const Path& path);
 	template <std::derived_from<Resource> T>
 	Ref<T> load(const Path& path) {

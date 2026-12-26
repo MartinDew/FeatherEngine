@@ -16,15 +16,6 @@ ResourceLoader::ResourceLoader() {
 	});
 };
 
-RID ResourceLoader::generate_rid() {
-	return RID { get()->m_counter.fetch_add(1, std::memory_order_relaxed) };
-}
-
-void ResourceLoader::register_resource(Ref<Resource> res) {
-	res->_rid = generate_rid();
-	get()->_cache[res->_rid] = res;
-}
-
 static String strip_extension(const Path& path) {
 	const std::string ext = path.extension().string();
 	return String(std::string_view(ext).substr(ext.starts_with('.') ? 1 : 0));
@@ -34,35 +25,31 @@ Ref<Resource> ResourceLoader::load(const Path& path) {
 	auto extension = strip_extension(path);
 	auto disk_path = FileSystem::get()->to_disk_path(path);
 	const String key = FileSystem::get()->to_engine_path(disk_path).string();
+	auto& self = *get();
+	auto& registry = *ResourceRegistry::get();
 
-	auto it = get()->_path_cache.find(key);
-	if (it != get()->_path_cache.end()) {
-		auto res = it->second;
-		if (!res->is_loaded()) {
-			for (const auto& loader : get()->_format_loaders) {
-				if (loader->recognize_extension(extension)) {
-					loader->load(res, disk_path);
-					break;
-				}
-			}
-		}
-		return res;
-	}
+	if (Ref<Resource> cached = registry._get_by_path(key))
+		return cached;
 
 	if (extension.empty()) {
 		std::cerr << "ResourceLoader: Cannot load resource without extension: " << path << std::endl;
 		return nullptr;
 	}
 
-	for (const auto& loader : get()->_format_loaders) {
+	for (const auto& loader : self._format_loaders) {
 		if (loader->recognize_extension(extension)) {
-			auto res = loader->instantiate(disk_path);
+			Ref<Resource> res = loader->instantiate(disk_path);
 			if (!res)
 				return nullptr;
-			res->_rid = generate_rid();
-			get()->_cache[res->_rid] = res;
-			get()->_path_cache[key] = res;
+			registry.on_preload.execute(res);
 			loader->load(res, disk_path);
+			// Cached only once loaded, so a concurrent load never finds a half-filled resource.
+			Ref<Resource> cached = registry._claim_path(*res, key);
+			if (cached != res)
+				return cached;
+			if (loader->requires_immediate_load())
+				self._pinned.push_back(res);
+			registry.on_load.execute(res);
 			return res;
 		}
 	}
@@ -96,33 +83,20 @@ void ResourceLoader::index_project() {
 		if (!fs.is_file(path))
 			continue;
 
-		const String key = fs.to_engine_path(path).string();
-		if (self._path_cache.contains(key))
-			continue;
-
-		auto extension = strip_extension(path);
-
+		const auto extension = strip_extension(path);
 		for (const auto& loader : self._format_loaders) {
 			if (!loader->recognize_extension(extension))
 				continue;
 
-			auto res = loader->instantiate(path);
-			if (!res)
-				break; // loader explicitly declined (e.g. DLL without _load_extension)
-
-			res->_rid = generate_rid();
-			self._cache[res->_rid] = res;
-			self._path_cache[key] = res;
-			++count;
-
-			if (loader->requires_immediate_load()) {
-				loader->load(res, path);
-			}
+			// Only loaders that must run before anything else (extensions) have work to do at startup; the rest
+			// load when first requested.
+			if (loader->requires_immediate_load() && load(path))
+				++count;
 			break;
 		}
 	}
 
-	std::println(std::cout, "ResourceLoader: Indexed {} project resources.", count);
+	std::println(std::cout, "ResourceLoader: Loaded {} startup resources.", count);
 }
 
 } // namespace feather
