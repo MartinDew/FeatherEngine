@@ -28,8 +28,10 @@ package("vex")
         end
     end)
 
+    local VEX_BUILD_TYPES = {debug = "Debug", development = "RelWithDebInfo", shipping = "Release"}
+
     -- Shared by on_fetch and the module build; the dependencies' own flags come from their packages.
-    local function vex_platform_info(package)
+    local function vex_fetch_info(package)
         local libdir = package:installdir("lib")
         local inc    = package:installdir("include")
         if not os.isfile(path.join(libdir, package:is_plat("windows") and "Vex.lib" or "libVex.a")) then
@@ -37,6 +39,7 @@ package("vex")
         end
 
         local dx12 = package:config("backend") == "dx12"
+        local mode = package:config("vex_mode")
         return {
             -- magic_enum headers are double-nested (include/magic_enum/magic_enum/*.hpp)
             includedirs = {inc, path.join(inc, "magic_enum")},
@@ -50,23 +53,11 @@ package("vex")
                 "VEX_SLANG=1",
                 "VEX_SHADER_COMPILER=1",
                 "VEX_DXC=1",
+                "VEX_DEBUG=" .. (mode == "debug" and "1" or "0"),
+                "VEX_DEVELOPMENT=" .. (mode == "development" and "1" or "0"),
+                "VEX_SHIPPING=" .. (mode == "shipping" and "1" or "0"),
             },
         }
-    end
-
-    local VEX_MODE_DEFINES = {
-        debug       = {"VEX_DEBUG=1", "VEX_DEVELOPMENT=0", "VEX_SHIPPING=0"},
-        development = {"VEX_DEBUG=0", "VEX_DEVELOPMENT=1", "VEX_SHIPPING=0"},
-        shipping    = {"VEX_DEBUG=0", "VEX_DEVELOPMENT=0", "VEX_SHIPPING=1"},
-    }
-    local VEX_BUILD_TYPES = {debug = "Debug", development = "RelWithDebInfo", shipping = "Release"}
-
-    local function vex_fetch_info(package)
-        local info = vex_platform_info(package)
-        if info then
-            info.defines = table.join(info.defines, VEX_MODE_DEFINES[package:config("vex_mode")])
-        end
-        return info
     end
 
     on_install(function(package)
@@ -154,9 +145,6 @@ package("vex")
             "-DCMAKE_CXX_STANDARD=23",
             "-DCMAKE_BUILD_TYPE=" .. VEX_BUILD_TYPES[package:config("vex_mode")],
         }
-        if package:is_plat("windows") then
-            -- table.insert(configs, "-DCMAKE_POLICY_DEFAULT_CMP0091=NEW") -- so MSVC_RUNTIME_LIBRARY below takes effect
-        end
         if package:is_plat("linux") then
             -- Match whatever compiler xmake resolved instead of cmake's autodetected /usr/bin/c++
             local cc  = package:tool("cc")
