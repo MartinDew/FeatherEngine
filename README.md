@@ -28,7 +28,7 @@ framework → math → reflection → core → resources → rendering → world
 | `rendering` | `Renderer`, `NullRenderer`, `RenderScene`, `RenderingServer` |
 | `world` | The Ecs implementation `World`, `WorldSim`, `EntityHandle`, ECS modules |
 | `main` | The `feather` executable and main loop |
-| `modules/*` | Optional modules, currently `vex_renderer` |
+| `modules/*` | Optional modules, currently `vex_renderer` and `compatibility_renderer` |
 
 How the layers work is described in the [documentation](docs/README.md).
 
@@ -104,6 +104,7 @@ Set them with `xmake f --<option>=<value>`.
 | `enable_exceptions` | off | Build with C++ exceptions (off by default) |
 | `enable_sanitizers` | off | AddressSanitizer and UBSan (debug, LLVM) |
 | `enable_vex_renderer` | on (off on macOS) | Build the Vex renderer module |
+| `enable_compatibility_renderer` | on (off on macOS) | Build the OpenGL renderer for older GPUs |
 | `vex_backend` | `auto` | `dx12` on Windows, `vulkan` elsewhere |
 
 Each module also has an `enable_<name>` switch. The full list is in [docs/build.md](docs/build.md).
@@ -128,6 +129,7 @@ Feather is an experiment in progress. Roughly:
 | Settings (registry, TOML project and user files, CLI) | Working |
 | Headless mode | Working |
 | Vex renderer (depth pre-pass, shadows, PBR forward) | Early, Vulkan on Linux is the most tested path |
+| Compatibility renderer (OpenGL 3.3 / ES 3.0, PBR forward, no shadows) | Early, tested on Linux |
 | Mesh loading | Working through assimp |
 | Texture and material loading | Stubs |
 | Project extensions on Windows | Partial, untested on a real Windows runtime |

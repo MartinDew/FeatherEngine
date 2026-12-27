@@ -11,7 +11,7 @@ The [README](../README.md#build-options) lists the common options. The rest:
 | `static_modules`, `static_deps` | Follow `link_mode`. `static_modules` off builds each module as a shared library, and `static_deps` is always off without it. |
 | `use_lto`, `static_cpp` | LTO and the static C++ runtime. `production` turns both on. `static_cpp` follows `link_mode` unless given, so shared modules use the dynamic runtime by default: a static one per DLL would give each its own heap, stderr and abort handling. |
 | `tests` | Includes `tests/` and requests `gtest`. |
-| `enable_<module>` | One per module. `enable_vex_renderer` defaults off on macOS. |
+| `enable_<module>` | One per module. `enable_vex_renderer` and `enable_compatibility_renderer` default off on macOS. |
 | `xwin_dir` | The xwin sysroot, `~/xwin` by default. |
 
 ## Toolchains
@@ -49,6 +49,10 @@ flecs and SDL3 keep process-global state, so a static build links them into the 
 - `register_<module>_types.gen.cppm` and `.cpp`, holding the descriptors and the registration function.
 
 Generated files are not committed. Two target values control binding across layers: `feather.external_bind` marks a module, such as framework or math, whose types are described but registered by a layer above it, and `feather.bind_dirs` lists the directories a layer registers on their behalf. See [Reflection](architecture/reflection.md) for the annotations.
+
+## Compatibility renderer shaders
+
+`modules/compatibility_renderer/convert_shaders.lua` runs during configure. It compiles the module's Slang shader to SPIR-V with `slangc`, converts that with SPIRV-Cross to GLSL 330 and GLSL ES 300, and embeds the text in a generated header. Slang's own GLSL output is always version 450, which OpenGL 3.3 rejects. Both come from the local `slang-to-glsl` binary package, so they are built for the build machine even when cross-compiling, and nothing links them.
 
 ## Global allocator
 

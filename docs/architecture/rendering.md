@@ -8,6 +8,20 @@ Rendering is split between a frame description, the `RenderScene`, and a `Render
 
 `RenderingServer::init()` picks the renderer: `NullRenderer` when headless, otherwise the `rendering/renderer` setting, otherwise the first concrete renderer it finds. Because the choice is made by name, adding a backend means adding a class.
 
+## Compatibility renderer
+
+`CompatibilityRenderer` draws on GPUs that Vex cannot use. It needs OpenGL 3.3, or OpenGL ES 3.0 when that is missing. Select it with `--renderer=CompatibilityRenderer` or the `rendering/renderer` setting, which can be stored per machine. There is no automatic fallback when Vex fails to start.
+
+An executable with Vex linked in needs the Vulkan loader, or DX12 on Windows, just to start. For machines without them, build with `--enable_vex_renderer=n`, which also makes this renderer the default.
+
+It lights meshes with the same model as `VexRenderer`, in one forward pass, with these limits:
+
+- no shadows, and at most 16 lights;
+- base color is the only texture it samples;
+- a `ShaderMaterial` is drawn as the standard material.
+
+The engine's window is not created for OpenGL, so the constructor lets SDL's own GL renderer convert it before creating a context. That context moves to the render thread, which macOS does not allow.
+
 ## RenderScene
 
 `RenderScene` is a snapshot of one frame: the camera, the entities to draw with their mesh and material, the lights and the environment. It is built from copy-on-write vectors, so copying it is free and only the first write after a copy pays.

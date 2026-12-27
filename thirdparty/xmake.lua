@@ -55,6 +55,11 @@ if has_config("enable_vex_renderer") and not is_plat("macosx") then
     end
 end
 
+-- compatibility_renderer converts its Slang shaders to GLSL while configuring.
+if has_config("enable_compatibility_renderer") and not is_plat("macosx") then
+    add_requires("slang-to-glsl", {system = false})
+end
+
 if has_config("tests") then
     add_requires("gtest", {system = false, alias = "gtest", configs = {main = false, gmock = false}})
 end
