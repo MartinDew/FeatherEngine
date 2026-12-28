@@ -10,6 +10,7 @@ import :atmosphere;
 import :vex_helpers;
 import :environment;
 import :primitive_draw_iterface;
+import rtm;
 
 namespace feather {
 
@@ -22,6 +23,13 @@ constexpr std::array samplers{
 	vex::StaticTextureSampler::CreateSampler(vex::FilterMode::Linear, vex::AddressMode::Wrap),
 	vex::StaticTextureSampler::CreateSampler(vex::FilterMode::Point, vex::AddressMode::Clamp),
 };
+
+Matrix _transform_to_view_matrix(const Transform& transform)
+{
+	const Quaternion inv_rot = transform.rotation.conjugate();
+	const Vector3 inv_pos = inv_rot * -transform.position;
+	return Matrix::from_transform(inv_pos, inv_rot, Vector3::one);
+}
 
 void _execute_defered_deletions(vex::Graphics& gfx, std::vector<std::variant<vex::Buffer, vex::Texture>>& resourcesToDelete)
 {
@@ -276,13 +284,13 @@ void VolcanoRenderer::_resize_frame_buffers(RenderContext& rc)
 
 vex::BindlessHandle VolcanoRenderer::_update_view(RenderContext& rc, const Transform& view_transform, const Projection& view_projection)
 {
-	Matrix view_matrix = view_transform.to_matrix_no_scale();
+	Matrix view_matrix = _transform_to_view_matrix(view_transform);
 	Matrix projection_matrix = view_projection.get_matrix();
 	Matrix view_projection_matrix = view_matrix * projection_matrix;
 
 	view = RenderView::GPU{
-		.viewMatrix = view_matrix.inverse(),
-		.invViewMatrix = view_matrix,
+		.viewMatrix = view_matrix,
+		.invViewMatrix = view_matrix.inverse(),
 		.projMatrix = projection_matrix,
 		.invProjMatrix = projection_matrix.inverse(),
 		.viewProjMatrix = view_projection_matrix,

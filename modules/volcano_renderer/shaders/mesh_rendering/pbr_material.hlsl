@@ -40,7 +40,7 @@ VSOutput VSMain(uint vertexId : SV_VertexID)
     VSOutput vs;
     vs.uv = vertex.uv;
     vs.worldPos = mul(object.modelMatrix, float4(vertex.position, 1)).xyz;
-    vs.position = mul(mul(viewDataBuffer.projMatrix, viewDataBuffer.viewMatrix), float4(vs.worldPos, 1));
+    vs.position = mul(viewDataBuffer.projMatrix, mul(viewDataBuffer.viewMatrix, float4(vs.worldPos, 1)));
 
 	vs.normal = mul(transpose(object.invModelMatrix), float4(vertex.normal, 0)).xyz;
 	vs.tangent = mul(transpose(object.invModelMatrix), float4(vertex.tangent, 0)).xyz;
