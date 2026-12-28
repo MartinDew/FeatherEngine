@@ -62,6 +62,8 @@ private:
 
 	void _upload_gpu_scene(RenderContext& rc, const RenderScene& render_scene);
 	void _render_frame(RenderContext& rc, const RenderScene& render_scene);
+	void _draw_entities(RenderContext& rc, const RenderScene& render_scene);
+	void _tonemap_pass(RenderContext& rc);
 
 	void _resize_frame_buffers(RenderContext& rc);
 

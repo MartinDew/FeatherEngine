@@ -10,6 +10,7 @@ import :atmosphere;
 import :vex_helpers;
 import :environment;
 import :primitive_draw_iterface;
+import :compute_utils;
 import rtm;
 
 namespace feather {
@@ -146,7 +147,7 @@ void VolcanoRenderer::render_scene(RenderScene capture)
 
 	_render_frame(rc, capture);
 
-	rc.ctx.Copy(scene_color, _gfx.GetCurrentPresentTexture());
+	texture_helpers::shader_texture_copy(rc, scene_color, _gfx.GetCurrentPresentTexture());
 
 	_submit_context(std::move(rc));
 
@@ -226,6 +227,15 @@ void VolcanoRenderer::_render_frame(RenderContext& rc, const RenderScene& render
 	rc.ctx.SetScissor(0, 0, rc.r.scene_color->desc.width, rc.r.scene_color->desc.height);
 	rc.ctx.SetViewport(0, 0, rc.r.scene_color->desc.width, rc.r.scene_color->desc.height);
 
+	_draw_entities(rc, render_scene);
+
+	_environment.render(rc);
+
+	_tonemap_pass(rc);
+}
+
+void VolcanoRenderer::_draw_entities(RenderContext& rc, const RenderScene& render_scene)
+{
 	const auto& entities = render_scene.get_entities();
 	for (u32 object_id = 0; object_id < entities.size(); ++object_id)
 	{
@@ -252,19 +262,38 @@ void VolcanoRenderer::_render_frame(RenderContext& rc, const RenderScene& render
 			{}
 		);
 	}
+}
 
-	_environment.render(rc);
+void VolcanoRenderer::_tonemap_pass(RenderContext& rc)
+{
+	VEX_GPU_SCOPED_EVENT(rc.ctx, "tonemap_pass");
+
+	vex::TextureBinding scene_color_binding = scene_color.get_uav();
+
+	rc.ctx.Dispatch(
+		rc.sc.GetShaderView({
+			.filepath = FileSystem::get()->to_disk_path("engine://shaders/post_process/tone_mapping.hlsl").string(),
+			.entryPoint = "CSMain",
+			.type = vex::ShaderType::ComputeShader,
+			.defines = {
+				{ "TONEMAPPING_TYPE", "TONEMAPPING_TYPE_ACES" }
+			}
+		}),
+		vex::ConstantBinding(rc.gfx.GetBindlessHandle(scene_color_binding)),
+		{ scene_color_binding },
+		get_dispatch_from_texture_size({ scene_color->desc.width, scene_color->desc.height, 1 }, { 8, 8, 1})
+	);
 }
 
 void VolcanoRenderer::_resize_frame_buffers(RenderContext& rc)
 {
 	texture_helpers::cache_texture(_gfx, *scene_color, vex::TextureDesc::CreateTexture2DDesc(
 		"Scene Color",
-		vex::TextureFormat::BGRA8_UNORM,
+		vex::TextureFormat::RG11B10_FLOAT,
 		_window->properties.width,
 		_window->properties.height,
 		1,
-		vex::TextureUsage::ShaderRead | vex::TextureUsage::RenderTarget,
+		vex::TextureUsage::ShaderRead | vex::TextureUsage::ShaderReadWrite | vex::TextureUsage::RenderTarget,
 		vex::TextureClearValue{ .color{ 0, 0, 0, 1 } }
 	));
 
