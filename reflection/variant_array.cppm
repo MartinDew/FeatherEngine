@@ -53,7 +53,7 @@ public:
 
 	// Writing is explicit, and clones shared elements first.
 	// The span stays valid until the size or capacity changes; take it again after copying the array.
-	[[nodiscard]] std::span<Variant> write();
+	[[nodiscard]] std::span<Variant> span_w();
 	void set(size_type pos, Variant value);
 
 	// Iterators
@@ -74,7 +74,7 @@ public:
 	void push_back(const Variant& value);
 	void push_back(Variant&& value);
 
-	template <typename... Args>
+	template <class... Args>
 	Variant& emplace_back(Args&&... args);
 
 	void pop_back();

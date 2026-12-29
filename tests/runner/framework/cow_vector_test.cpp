@@ -11,6 +11,7 @@ namespace {
 struct Counted {
 	static inline int live = 0;
 	static inline int copies = 0;
+	static inline int moves = 0;
 	int value = 0;
 
 	Counted(int v = 0) : value(v) { ++live; }
@@ -20,10 +21,12 @@ struct Counted {
 	}
 	Counted(Counted&& o) noexcept : value(o.value) {
 		++live;
+		++moves;
 		o.value = -1;
 	}
 	Counted& operator=(const Counted&) = default;
 	Counted& operator=(Counted&& o) noexcept {
+		++moves;
 		value = o.value;
 		o.value = -1;
 		return *this;
@@ -43,6 +46,7 @@ protected:
 	void SetUp() override {
 		Counted::live = 0;
 		Counted::copies = 0;
+		Counted::moves = 0;
 	}
 	void TearDown() override { EXPECT_EQ(Counted::live, 0); }
 };
@@ -131,7 +135,8 @@ static void expect_detaches(Mutate mutate) {
 
 TEST(Framework_CowVector, EveryMutationClonesWhenShared) {
 	expect_detaches([](CowVector<int>& v) { v.set(0, 9); });
-	expect_detaches([](CowVector<int>& v) { v.write()[0] = 9; });
+	expect_detaches([](CowVector<int>& v) { v.span_w()[0] = 9; });
+	expect_detaches([](CowVector<int>& v) { v.data_w()[0] = 9; });
 	expect_detaches([](CowVector<int>& v) { v.push_back(4); });
 	expect_detaches([](CowVector<int>& v) { v.emplace_back(4); });
 	expect_detaches([](CowVector<int>& v) { v.pop_back(); });
@@ -359,7 +364,7 @@ TEST(Framework_CowVector, AssignFromItsOwnElement) {
 	EXPECT_EQ(std::as_const(copied)[0].value, 2);
 
 	CowVector<Node> moved { Node { { Node { {}, 3 } }, 1 } };
-	moved = std::move(moved.write()[0].children);
+	moved = std::move(moved.span_w()[0].children);
 	ASSERT_EQ(moved.size(), 1u);
 	EXPECT_EQ(std::as_const(moved)[0].value, 3);
 }
@@ -457,7 +462,6 @@ TEST(Framework_CowVector, AssignReplacesTheContents) {
 	CowVector<int> other = v;
 	v.assign(2, 7);
 	EXPECT_EQ(v, (CowVector<int> { 7, 7 }));
-	EXPECT_EQ(v.capacity(), 32u);
 	v.assign({ 4, 5 });
 	EXPECT_EQ(v, (CowVector<int> { 4, 5 }));
 	const std::vector<int> source { 8, 9, 10 };
@@ -524,6 +528,115 @@ TEST(Framework_CowVector, ConstructsFromSinglePassAndRanges) {
 	EXPECT_EQ(ranged, (CowVector<int> { 0, 1, 2 }));
 }
 
+TEST(Framework_CowVector, EmptyEditsStayShared) {
+	CowVector<int> a { 1, 2, 3 };
+	CowVector<int> b = a;
+	const std::vector<int> nothing;
+	b.append_range(nothing);
+	EXPECT_EQ(b.insert(b.begin() + 1, 0, 9) - b.begin(), 1);
+	EXPECT_EQ(b.erase(b.begin() + 2, b.begin() + 2) - b.begin(), 2);
+	EXPECT_TRUE(b.is_shared());
+	EXPECT_EQ(b, a);
+}
+
+TEST(Framework_CowVector, AssignReusesAnUnsharedBuffer) {
+	CowVector<std::string> v { "a", "b", "c" };
+	v.reserve(8);
+	const size_t capacity = v.capacity();
+	const std::string* buffer = v.data();
+	v = { "d", "e" };
+	EXPECT_EQ(v, (CowVector<std::string> { "d", "e" }));
+	v.assign(3, v[1]);
+	EXPECT_EQ(v, (CowVector<std::string> { "e", "e", "e" }));
+	EXPECT_EQ(v.data(), buffer);
+	EXPECT_EQ(v.capacity(), capacity);
+	v.assign_range(v);
+	EXPECT_EQ(v, (CowVector<std::string> { "e", "e", "e" }));
+	EXPECT_EQ(v.capacity(), capacity);
+}
+
+TEST(Framework_CowVector, LeavingALargeSharedBufferAllocatesOnlyWhatIsNeeded) {
+	const CowVector<int> large(1000, 7);
+	auto capacity_after = [&](auto edit) {
+		CowVector<int> v = large;
+		edit(v);
+		return v.capacity();
+	};
+	EXPECT_EQ(capacity_after([](auto& v) { v = { 1, 2 }; }), 2u);
+	EXPECT_EQ(capacity_after([](auto& v) { v.assign(2, 7); }), 2u);
+	EXPECT_EQ(capacity_after([](auto& v) { v.assign_range(std::array { 1, 2 }); }), 2u);
+	EXPECT_EQ(capacity_after([](auto& v) { v.resize(2); }), 2u);
+	EXPECT_EQ(capacity_after([](auto& v) { v.erase(v.begin() + 2, v.end()); }), 2u);
+	EXPECT_EQ(capacity_after([](auto& v) { v.resize(0); }), 0u);
+	EXPECT_EQ(capacity_after([](auto& v) { v.erase(v.begin(), v.end()); }), 0u);
+	EXPECT_EQ(large, (CowVector<int>(1000, 7)));
+}
+
+TEST(Framework_CowVector, ReserveGrowsGeometrically) {
+	CowVector<int> v;
+	v.reserve(100);
+	EXPECT_EQ(v.capacity(), 100u);
+	v.reserve(101);
+	EXPECT_GE(v.capacity(), 200u);
+}
+
+namespace {
+
+struct CountedNode {
+	CowVector<CountedNode> children;
+	Counted counted;
+};
+
+} // namespace
+
+TEST_F(Framework_CowVectorLifetime, BuildingAnElementFromItsOwnVector) {
+	auto check = [](auto add, size_t index) {
+		CowVector<CountedNode> v;
+		v.reserve(8);
+		v.emplace_back(CowVector<CountedNode> {}, 1);
+		v.emplace_back(CowVector<CountedNode> {}, 2);
+		add(v);
+		ASSERT_EQ(v.size(), 3u);
+		EXPECT_FALSE(v.is_shared());
+		EXPECT_EQ(v[index].counted.value, 3);
+		ASSERT_EQ(v[index].children.size(), 2u);
+		EXPECT_EQ(v[index].children[0].counted.value, 1);
+		EXPECT_EQ(v[index].children[1].counted.value, 2);
+		EXPECT_EQ(v[index == 0 ? 1 : 0].counted.value, 1);
+	};
+	check([](auto& v) { v.emplace_back(v, 3); }, 2);
+	EXPECT_EQ(Counted::live, 0);
+	check([](auto& v) { v.emplace(v.end(), v, 3); }, 2);
+	EXPECT_EQ(Counted::live, 0);
+	check([](auto& v) { v.emplace(v.begin(), v, 3); }, 0);
+	EXPECT_EQ(Counted::live, 0);
+	auto append_lazily = [](auto& v) {
+		v.append_range(std::views::iota(3, 4) | std::views::transform([&v](int i) { return CountedNode { v, i }; }));
+	};
+	check(append_lazily, 2);
+}
+
+TEST_F(Framework_CowVectorLifetime, FrontInsertMovesEachElementOnce) {
+	CowVector<Counted> v;
+	v.reserve(101);
+	for (int i = 0; i < 100; ++i) {
+		v.emplace_back(i);
+	}
+	Counted::moves = 0;
+	v.insert(v.begin(), Counted(-5));
+	EXPECT_LE(Counted::moves, 103);
+	EXPECT_EQ(Counted::copies, 0);
+	EXPECT_EQ(v[0].value, -5);
+	EXPECT_EQ(v[1].value, 0);
+	EXPECT_EQ(v[100].value, 99);
+}
+
+TEST(Framework_CowVector, EraseByAnElementOfItself) {
+	CowVector<int> v { 1, 2, 1 };
+	EXPECT_EQ(erase(v, v[0]), 2u);
+	EXPECT_EQ(v, (CowVector<int> { 2 }));
+}
+
 #if BETA
 TEST(Framework_CowVectorDeathTest, AtOutOfRangeAsserts) {
 	CowVector<int> v { 1, 2, 3 };
@@ -565,7 +678,7 @@ TEST(Framework_CowVector, IteratorsAreRandomAccess) {
 	CowVector<int> v { 5, 3, 1, 4 };
 	static_assert(std::random_access_iterator<CowVector<int>::iterator>);
 	static_assert(std::random_access_iterator<CowVector<int>::const_iterator>);
-	std::ranges::sort(v.write());
+	std::ranges::sort(v.span_w());
 	EXPECT_EQ(v, (CowVector<int> { 1, 3, 4, 5 }));
 	EXPECT_EQ(v.end() - v.begin(), 4);
 	EXPECT_EQ(*(v.begin() + 2), 4);
@@ -599,7 +712,7 @@ TEST(Framework_CowVector, OverAlignedElements) {
 		ASSERT_EQ(reinterpret_cast<uintptr_t>(std::as_const(v).data()) % 64, 0u);
 	}
 	CowVector<OverAligned> copy = v;
-	copy.write()[0].value = 99;
+	copy.span_w()[0].value = 99;
 	EXPECT_EQ(reinterpret_cast<uintptr_t>(std::as_const(copy).data()) % 64, 0u);
 	EXPECT_EQ(v[0].value, 0);
 	v.shrink_to_fit();
@@ -634,10 +747,10 @@ TEST_F(Framework_CowVectorLifetime, CopyOnWriteCopiesExactlyOnce) {
 	CowVector<Counted> b = a;
 	EXPECT_EQ(Counted::copies, 0);
 	EXPECT_EQ(Counted::live, 5);
-	b.write()[0].value = 100;
+	b.span_w()[0].value = 100;
 	EXPECT_EQ(Counted::copies, 5);
 	EXPECT_EQ(Counted::live, 10);
-	b.write()[1].value = 100;
+	b.span_w()[1].value = 100;
 	EXPECT_EQ(Counted::copies, 5);
 	EXPECT_EQ(a[0].value, 0);
 }

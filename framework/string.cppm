@@ -84,9 +84,8 @@ public:
 			return append(String(str).view());
 		}
 		const size_t old_size = size();
-		_chars.resize(old_size);
 		_chars.resize(old_size + str.size() + 1);
-		char* chars = _chars.span_write().data();
+		char* chars = _chars.data_w();
 		std::memcpy(chars + old_size, str.data(), str.size());
 		chars[old_size + str.size()] = '\0';
 		return *this;
@@ -117,9 +116,14 @@ public:
 			clear();
 			return;
 		}
-		_chars.resize(size());
-		_chars.resize(new_size, fill);
-		_chars.push_back('\0');
+		const size_t old_size = size();
+		_chars.resize(new_size + 1, fill);
+		char* chars = _chars.data_w();
+		if (new_size > old_size) {
+			// The old terminator sits where the first added char goes.
+			chars[old_size] = fill;
+		}
+		chars[new_size] = '\0';
 	}
 
 	[[method]] [[nodiscard]] size_t find(std::string_view str, size_t from = 0) const noexcept {
@@ -285,7 +289,7 @@ private:
 	String _map_ascii(char (*map)(char) noexcept) const {
 		String result;
 		result._chars = CowVector<char>(_chars.begin(), _chars.end());
-		for (char& c : result._chars.span_write()) {
+		for (char& c : result._chars.span_w()) {
 			c = map(c);
 		}
 		return result;

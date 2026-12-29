@@ -113,7 +113,7 @@ std::optional<ByteArray> FileSystem::read_bytes(const Path& path) const {
 	file.seekg(0);
 
 	ByteArray data(size);
-	if (size > 0 && !file.read(reinterpret_cast<char *>(data.data_w()), size))
+	if (size > 0 && !file.read(reinterpret_cast<char*>(data.data_w()), size))
 		return std::nullopt;
 	return data;
 }

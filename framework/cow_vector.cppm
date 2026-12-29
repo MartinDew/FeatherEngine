@@ -75,9 +75,14 @@ private:
 		return _data && cow_vector_header(_data).refs.load(std::memory_order_acquire) != 1;
 	}
 
+	// A sole owner skips the atomic decrement, since no one else can take a reference.
 	void _release() noexcept {
-		if (_data && cow_vector_header(_data).refs.fetch_sub(1, std::memory_order_acq_rel) == 1) {
-			cow_vector_header(_data).destroy(_data, _size);
+		if (!_data) {
+			return;
+		}
+		CowHeader& header = cow_vector_header(_data);
+		if (!_is_shared() || header.refs.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+			header.destroy(_data, _size);
 		}
 	}
 
@@ -117,8 +122,30 @@ private:
 		return std::max({ min_cap, capacity() * 2, size_t(1) });
 	}
 
+	// An element built in place from this vector itself takes a reference to the buffer it sits in.
+	// Copying or moving a T can't: any reference it holds made this vector shared beforehand.
+	template <class... Args>
+	[[nodiscard]] bool _built_a_sharer() const noexcept {
+		if constexpr (std::is_trivially_copyable_v<T> || (std::is_same_v<std::remove_cvref_t<Args>, T> && ...)) {
+			return false;
+		}
+		else {
+			return _is_shared();
+		}
+	}
+
+	// Moves count elements built past the end to index in a new buffer, leaving the old one to its sharers.
+	[[gnu::noinline]] void _move_built_to_new_buffer(size_t index, size_t count) {
+		T* new_data = cow_vector_allocate<T>(capacity());
+		std::uninitialized_move_n(_data + _size, count, new_data + index);
+		std::destroy_n(_data + _size, count);
+		_transfer(new_data, 0, index);
+		_transfer(new_data + index + count, index, _size - index);
+		_adopt(new_data, _size + count);
+	}
+
 	// Builds the element before the old buffer is released, so an argument may refer to an element.
-	template <typename... Args>
+	template <class... Args>
 	[[gnu::noinline]] T& _emplace_back_slow(Args&&... args) {
 		size_t new_cap = _size == capacity() ? _get_next_capacity(_size + 1) : capacity();
 		T* new_data = cow_vector_allocate<T>(new_cap);
@@ -129,23 +156,35 @@ private:
 	}
 
 	// Read before any detach, so the position may come from the shared buffer.
-	template <typename It>
+	template <class It>
 	[[nodiscard]] size_t _index_of(It pos) const noexcept {
 		fassert(pos.operator->() >= _data && pos.operator->() <= _data + _size, "iterator from another buffer");
 		return pos.operator->() - _data;
 	}
 
+	// A shared buffer stays with its other owners, so its capacity is not worth matching.
+	[[nodiscard]] size_t _reusable_capacity() const noexcept { return _is_shared() ? 0 : capacity(); }
+
+	// Empties the vector, keeping its buffer when it can hold count elements.
+	void _reset_for(size_t count) {
+		clear();
+		reserve(count);
+	}
+
 	// Has fill build count elements, then places them at index. They are built while the old elements
 	// are still in place, so fill may read from this vector.
-	template <typename Fill>
+	template <class... Args, class Fill>
 	T* _insert_with(size_t index, size_t count, Fill fill) {
 		if (count == 0) {
-			_ensure_unique();
 			return _data + index;
 		}
 		size_t new_size = _size + count;
 		if (new_size <= capacity() && !_is_shared()) {
 			fill(_data + _size);
+			if (_built_a_sharer<Args...>()) [[unlikely]] {
+				_move_built_to_new_buffer(index, count);
+				return _data + index;
+			}
 			std::rotate(_data + index, _data + _size, _data + new_size);
 			_size = new_size;
 		}
@@ -298,20 +337,14 @@ public:
 
 	const T* data() const noexcept { return _data; }
 
-	T* data_w() const noexcept
-	{
+	// Writing is explicit, and clones a shared buffer first.
+	// The result stays valid until the size or capacity changes; take it again after copying the vector.
+	[[nodiscard]] T* data_w() {
 		_ensure_unique();
 		return _data;
 	}
 
-	// Writing is explicit, and clones a shared buffer first.
-	// The span stays valid until the size or capacity changes; take it again after copying the vector.
-	[[nodiscard]] std::span<T> span_write() {
-		_ensure_unique();
-		return std::span<T>(_data, _size);
-	}
-
-
+	[[nodiscard]] std::span<T> span_w() { return std::span<T>(data_w(), _size); }
 
 	// Taken by value, so it may be a copy of an element of this vector.
 	void set(size_type pos, T value) {
@@ -349,9 +382,10 @@ public:
 
 	size_type capacity() const noexcept { return _data ? cow_vector_header(_data).capacity : 0; }
 
+	// Grows geometrically, so reserving before each of many small appends stays linear overall.
 	void reserve(size_type new_cap) {
 		if (new_cap > capacity()) {
-			_reallocate(new_cap, _size);
+			_reallocate(_get_next_capacity(new_cap), _size);
 		}
 	}
 
@@ -378,11 +412,18 @@ public:
 	void push_back(T&& value) { emplace_back(std::move(value)); }
 
 	// The unshared, non-full case stays small so it inlines into the caller.
-	template <typename... Args>
+	template <class... Args>
 	T& emplace_back(Args&&... args) {
-		if (_size < capacity() && !_is_shared()) [[likely]] {
-			T* ptr = new (_data + _size) T(std::forward<Args>(args)...);
-			++_size;
+		// Read into locals once, since the atomic load would make the compiler read the members again.
+		T* data = _data;
+		size_t size = _size;
+		if (size < capacity() && !_is_shared()) [[likely]] {
+			T* ptr = new (data + size) T(std::forward<Args>(args)...);
+			if (_built_a_sharer<Args...>()) [[unlikely]] {
+				_move_built_to_new_buffer(_size, 1);
+				return _data[_size - 1];
+			}
+			_size = size + 1;
 			return *ptr;
 		}
 		return _emplace_back_slow(std::forward<Args>(args)...);
@@ -405,7 +446,7 @@ public:
 	void resize(size_type count, const T& value) {
 		if (count < _size) {
 			if (_is_shared()) {
-				_reallocate(capacity(), count);
+				_reallocate(count, count);
 			}
 			else {
 				std::destroy_n(_data + count, _size - count);
@@ -428,9 +469,22 @@ public:
 	}
 
 	// Positions are read as offsets before any detach, so a const_iterator into a shared buffer works.
-	template <typename... Args>
+	template <class... Args>
 	iterator emplace(const_iterator pos, Args&&... args) {
-		return iterator(_insert_with(_index_of(pos), 1, [&](T* dest) {
+		size_t index = _index_of(pos);
+		if (index < _size && _size < capacity() && !_is_shared()) {
+			// Built first, since an argument may refer to an element that is about to move.
+			T value(std::forward<Args>(args)...);
+			if (!_built_a_sharer<Args...>()) [[likely]] {
+				new (_data + _size) T(std::move(_data[_size - 1]));
+				std::move_backward(_data + index, _data + _size - 1, _data + _size);
+				++_size;
+				_data[index] = std::move(value);
+				return iterator(_data + index);
+			}
+			return iterator(_insert_with<T>(index, 1, [&](T* dest) { std::construct_at(dest, std::move(value)); }));
+		}
+		return iterator(_insert_with<Args...>(index, 1, [&](T* dest) {
 			std::construct_at(dest, std::forward<Args>(args)...);
 		}));
 	}
@@ -440,7 +494,7 @@ public:
 	iterator insert(const_iterator pos, T&& value) { return emplace(pos, std::move(value)); }
 
 	iterator insert(const_iterator pos, size_type count, const T& value) {
-		return iterator(_insert_with(_index_of(pos), count, [&](T* dest) {
+		return iterator(_insert_with<T>(_index_of(pos), count, [&](T* dest) {
 			std::uninitialized_fill_n(dest, count, value);
 		}));
 	}
@@ -457,7 +511,8 @@ public:
 		size_t index = _index_of(pos);
 		if constexpr (std::ranges::forward_range<R> || std::ranges::sized_range<R>) {
 			size_t count = std::ranges::distance(range);
-			return iterator(_insert_with(index, count, [&](T* dest) {
+			// void keeps the sharing check, since a lazy range may build its elements from this vector.
+			return iterator(_insert_with<void>(index, count, [&](T* dest) {
 				std::ranges::uninitialized_copy_n(std::ranges::begin(range), count, dest, dest + count);
 			}));
 		}
@@ -470,8 +525,8 @@ public:
 			return insert_range(
 					begin() + index,
 					std::ranges::subrange(
-							std::make_move_iterator(buffered.write().begin()),
-							std::make_move_iterator(buffered.write().end())
+							std::make_move_iterator(buffered.span_w().begin()),
+							std::make_move_iterator(buffered.span_w().end())
 					)
 			);
 		}
@@ -488,13 +543,14 @@ public:
 		size_t index = _index_of(first);
 		size_t count = last - first;
 		if (count == 0) {
-			_ensure_unique();
+			return iterator(_data + index);
 		}
-		else if (_is_shared()) {
-			T* new_data = cow_vector_allocate<T>(capacity());
+		if (_is_shared()) {
+			size_t new_size = _size - count;
+			T* new_data = new_size > 0 ? cow_vector_allocate<T>(new_size) : nullptr;
 			_transfer(new_data, 0, index);
 			_transfer(new_data + index, index + count, _size - index - count);
-			_adopt(new_data, _size - count);
+			_adopt(new_data, new_size);
 		}
 		else {
 			std::move(_data + index + count, _data + _size, _data + index);
@@ -508,16 +564,18 @@ public:
 	template <std::ranges::input_range R>
 	void assign_range(R&& range) {
 		CowVector result;
-		result.reserve(capacity());
+		if constexpr (std::ranges::forward_range<R> || std::ranges::sized_range<R>) {
+			result.reserve(std::max<size_t>(std::ranges::distance(range), _reusable_capacity()));
+		}
 		result.append_range(std::forward<R>(range));
 		result.swap(*this);
 	}
 
 	void assign(size_type count, const T& value) {
-		CowVector result;
-		result.reserve(std::max(count, capacity()));
-		result.insert(result.end(), count, value);
-		result.swap(*this);
+		// Copied, since value may be an element that is about to be destroyed.
+		const T copy(value);
+		_reset_for(count);
+		insert(end(), count, copy);
 	}
 
 	template <std::input_iterator InputIt>
@@ -525,7 +583,10 @@ public:
 		assign_range(std::ranges::subrange(std::move(first), std::move(last)));
 	}
 
-	void assign(std::initializer_list<T> ilist) { assign_range(ilist); }
+	void assign(std::initializer_list<T> ilist) {
+		_reset_for(ilist.size());
+		append_range(ilist);
+	}
 
 	void swap(CowVector& other) noexcept {
 		std::swap(_data, other._data);
@@ -544,13 +605,13 @@ public:
 
 // Non-member functions
 // Raw pointers let the standard algorithms compare trivial types with memcmp.
-template <typename T>
+template <class T>
 bool operator==(const CowVector<T>& lhs, const CowVector<T>& rhs) {
 	return std::equal(lhs.data(), lhs.data() + lhs.size(), rhs.data(), rhs.data() + rhs.size());
 }
 
 // Types that only define operator< are ordered through it.
-template <typename T>
+template <class T>
 	requires requires(const T& value) { value < value; }
 auto operator<=>(const CowVector<T>& lhs, const CowVector<T>& rhs) {
 	auto compare = [](const T& a, const T& b) {
@@ -569,14 +630,14 @@ auto operator<=>(const CowVector<T>& lhs, const CowVector<T>& rhs) {
 }
 
 // Nothing is detached when no element matches.
-template <typename T, typename Predicate>
+template <class T, class Predicate>
 size_t erase_if(CowVector<T>& vector, Predicate predicate) {
 	auto found = std::find_if(vector.begin(), vector.end(), predicate);
 	if (found == vector.end()) {
 		return 0;
 	}
 	size_t index = found - vector.begin();
-	std::span<T> data = vector.write();
+	std::span<T> data = vector.span_w();
 	size_t kept = index;
 	for (size_t i = index + 1; i < data.size(); ++i) {
 		if (!predicate(std::as_const(data[i]))) {
@@ -588,12 +649,17 @@ size_t erase_if(CowVector<T>& vector, Predicate predicate) {
 	return removed;
 }
 
-template <typename T, typename U>
+template <class T, class U>
 size_t erase(CowVector<T>& vector, const U& value) {
+	if constexpr (std::is_same_v<T, U>) {
+		// Copied, since value may be an element that is overwritten while erasing.
+		const T copy(value);
+		return erase_if(vector, [&](const T& element) { return element == copy; });
+	}
 	return erase_if(vector, [&](const T& element) { return element == value; });
 }
 
-template <typename T>
+template <class T>
 void swap(CowVector<T>& lhs, CowVector<T>& rhs) noexcept {
 	lhs.swap(rhs);
 }

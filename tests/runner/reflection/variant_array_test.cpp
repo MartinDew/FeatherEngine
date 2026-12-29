@@ -119,7 +119,7 @@ TEST(Reflection_VariantArray, Iteration) {
 		sum += *v.as<int64_t>();
 	EXPECT_EQ(sum, 10);
 
-	for (Variant& v : array.write())
+	for (Variant& v : array.span_w())
 		v = Variant(*v.as<int64_t>() * 2);
 	EXPECT_EQ(array[4], Variant(int64_t(8)));
 

@@ -47,8 +47,8 @@ const Variant& VariantArray::back() const {
 	return _data.back();
 }
 
-std::span<Variant> VariantArray::write() {
-	return _data.write();
+std::span<Variant> VariantArray::span_w() {
+	return _data.span_w();
 }
 
 void VariantArray::set(size_type pos, Variant value) {
@@ -106,7 +106,7 @@ void VariantArray::push_back(Variant&& value) {
 	_data.push_back(std::move(value));
 }
 
-template <typename... Args>
+template <class... Args>
 Variant& VariantArray::emplace_back(Args&&... args) {
 	return _data.emplace_back(std::forward<Args>(args)...);
 }
