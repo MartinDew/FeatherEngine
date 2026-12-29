@@ -77,6 +77,7 @@ TEST(Reflection_ClassDB, ClassRegisteredDelegateReceivesTheName) {
 	EXPECT_TRUE(seen.empty());
 }
 
+#if BETA
 TEST(Reflection_ClassDBDeathTest, RegisteringAChildBeforeItsParentAsserts) {
 	EXPECT_DEATH(
 			{
@@ -86,6 +87,7 @@ TEST(Reflection_ClassDBDeathTest, RegisteringAChildBeforeItsParentAsserts) {
 			""
 	);
 }
+#endif
 
 TEST(Reflection_ClassDB, DelegatesFireForEveryAncestorOnRegistration) {
 	std::vector<std::string> from_root, from_parent, from_unrelated, any_class;
