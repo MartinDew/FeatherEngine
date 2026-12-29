@@ -117,6 +117,9 @@ public:
 			return;
 		}
 		const size_t old_size = size();
+		if (new_size == old_size) {
+			return;
+		}
 		_chars.resize(new_size + 1, fill);
 		char* chars = _chars.data_w();
 		if (new_size > old_size) {

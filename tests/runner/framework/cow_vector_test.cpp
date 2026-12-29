@@ -637,6 +637,60 @@ TEST(Framework_CowVector, EraseByAnElementOfItself) {
 	EXPECT_EQ(v, (CowVector<int> { 2 }));
 }
 
+TEST(Framework_CowVector, SnapshotTakenWhileInsertingKeepsItsValues) {
+	CowVector<int> v { 1, 2, 3 };
+	v.reserve(16);
+	CowVector<int> snapshot;
+	v.insert_range(v.begin(), std::views::iota(8, 10) | std::views::transform([&](int i) {
+								  snapshot = v;
+								  return i;
+							  }));
+	EXPECT_EQ(v, (CowVector<int> { 8, 9, 1, 2, 3 }));
+	EXPECT_EQ(snapshot, (CowVector<int> { 1, 2, 3 }));
+
+	struct Snapshotting {
+		int value;
+		Snapshotting(int number) : value(number) {}
+		Snapshotting(CowVector<Snapshotting>& from, CowVector<Snapshotting>& to) : value(0) { to = from; }
+	};
+	CowVector<Snapshotting> source;
+	source.reserve(4);
+	source.emplace_back(1);
+	CowVector<Snapshotting> copy;
+	source.emplace_back(source, copy);
+	EXPECT_FALSE(source.is_shared());
+	EXPECT_EQ(source.size(), 2u);
+	EXPECT_EQ(copy.size(), 1u);
+}
+
+TEST(Framework_CowVector, EraseIfKeepsThePredicateState) {
+	CowVector<int> v { 1, 2, 3, 4 };
+	EXPECT_EQ(erase_if(v, [n = 0](int) mutable { return n++ == 1; }), 1u);
+	EXPECT_EQ(v, (CowVector<int> { 1, 3, 4 }));
+}
+
+TEST_F(Framework_CowVectorLifetime, ConstructingFromASinglePassRangeAdoptsTheBuffer) {
+	std::istringstream numbers("1 2 3 4");
+	auto range = std::views::istream<int>(numbers) | std::views::transform([](int i) { return Counted(i); });
+	const CowVector<Counted> v(std::from_range, range);
+	ASSERT_EQ(v.size(), 4u);
+	EXPECT_EQ(v[3].value, 4);
+	EXPECT_EQ(Counted::copies, 0);
+	// Four moves in, then three while growing through capacities 1, 2 and 4.
+	EXPECT_EQ(Counted::moves, 7);
+}
+
+// These sizes wrap around once the header is added, so they have to be refused in every build mode.
+TEST(Framework_CowVectorDeathTest, ImpossibleSizesTerminate) {
+	constexpr size_t huge = std::numeric_limits<size_t>::max();
+	CowVector<int> v { 1, 2, 3 };
+	EXPECT_DEATH(v.reserve(huge), "");
+	EXPECT_DEATH(v.resize(huge), "");
+	EXPECT_DEATH(v.insert(v.begin(), huge, 7), "");
+	EXPECT_DEATH(CowVector<char>().reserve(huge), "");
+	EXPECT_DEATH(CowVector<int>().reserve(CowVector<int>().max_size() + 1), "");
+}
+
 #if BETA
 TEST(Framework_CowVectorDeathTest, AtOutOfRangeAsserts) {
 	CowVector<int> v { 1, 2, 3 };

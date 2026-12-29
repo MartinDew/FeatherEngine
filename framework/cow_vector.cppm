@@ -26,6 +26,12 @@ constexpr size_t cow_vector_offset() {
 	return (sizeof(CowHeader) + align - 1) / align * align;
 }
 
+// The most elements whose allocation, header included, has a size a pointer difference can express.
+template <class T>
+constexpr size_t cow_vector_max_size() {
+	return (std::numeric_limits<ptrdiff_t>::max() - cow_vector_offset<T>()) / sizeof(T);
+}
+
 // Buffers go through the global operator new so every binary frees them on the heap that allocated them.
 template <class T>
 void cow_vector_free(T* data) noexcept {
@@ -46,6 +52,10 @@ void cow_vector_destroy(void* data, size_t size) noexcept {
 
 template <class T>
 T* cow_vector_allocate(size_t count) {
+	// Checked in every build mode, since a wrapped size would succeed with a buffer that is too small.
+	if (count > cow_vector_max_size<T>()) [[unlikely]] {
+		std::terminate();
+	}
 	size_t bytes = cow_vector_offset<T>() + sizeof(T) * count;
 	void* block;
 	if constexpr (alignof(T) > __STDCPP_DEFAULT_NEW_ALIGNMENT__) {
@@ -122,11 +132,12 @@ private:
 		return std::max({ min_cap, capacity() * 2, size_t(1) });
 	}
 
-	// An element built in place from this vector itself takes a reference to the buffer it sits in.
+	// Building an element may copy this vector, into the element itself or elsewhere.
 	// Copying or moving a T can't: any reference it holds made this vector shared beforehand.
 	template <class... Args>
 	[[nodiscard]] bool _built_a_sharer() const noexcept {
-		if constexpr (std::is_trivially_copyable_v<T> || (std::is_same_v<std::remove_cvref_t<Args>, T> && ...)) {
+		constexpr bool from_element = sizeof...(Args) == 1 && (std::is_same_v<std::remove_cvref_t<Args>, T> && ...);
+		if constexpr (from_element || std::is_trivially_constructible_v<T, Args...>) {
 			return false;
 		}
 		else {
@@ -177,6 +188,9 @@ private:
 	T* _insert_with(size_t index, size_t count, Fill fill) {
 		if (count == 0) {
 			return _data + index;
+		}
+		if (count > max_size() - _size) [[unlikely]] {
+			std::terminate();
 		}
 		size_t new_size = _size + count;
 		if (new_size <= capacity() && !_is_shared()) {
@@ -374,7 +388,7 @@ public:
 	const_reverse_iterator crend() const noexcept { return rend(); }
 
 	// Capacity
-	size_type max_size() const noexcept { return std::numeric_limits<difference_type>::max() / sizeof(T); }
+	size_type max_size() const noexcept { return cow_vector_max_size<T>(); }
 
 	bool empty() const noexcept { return _size == 0; }
 
@@ -522,6 +536,10 @@ public:
 			for (auto&& item : range) {
 				buffered.emplace_back(std::forward<decltype(item)>(item));
 			}
+			if (!_data) {
+				swap(buffered);
+				return begin();
+			}
 			return insert_range(
 					begin() + index,
 					std::ranges::subrange(
@@ -629,10 +647,10 @@ auto operator<=>(const CowVector<T>& lhs, const CowVector<T>& rhs) {
 	);
 }
 
-// Nothing is detached when no element matches.
+// Nothing is detached when no element matches. The predicate is never copied, so it may keep state.
 template <class T, class Predicate>
 size_t erase_if(CowVector<T>& vector, Predicate predicate) {
-	auto found = std::find_if(vector.begin(), vector.end(), predicate);
+	auto found = std::find_if(vector.begin(), vector.end(), std::ref(predicate));
 	if (found == vector.end()) {
 		return 0;
 	}

@@ -459,3 +459,11 @@ TEST(Framework_String, EditingASharedStringAllocatesOneFittingBuffer) {
 	EXPECT_EQ(shrunk.capacity(), 3u);
 	EXPECT_EQ(original.view(), std::string(100, 'a'));
 }
+
+TEST(Framework_String, ResizeToTheSameSizeStaysShared) {
+	const String original = "shared";
+	String copy = original;
+	copy.resize(copy.size());
+	EXPECT_TRUE(original.is_shared());
+	EXPECT_EQ(copy.view(), "shared");
+}
