@@ -177,6 +177,7 @@ TEST(Rendering_Renderer, NullRendererCannotBeCreatedWithoutADisplay) {
 	renderer->_render_scene(RenderScene());
 }
 
+#if BETA
 TEST(Rendering_RenderingServerDeathTest, ASecondServerAsserts) {
 	EXPECT_DEATH(
 			{
@@ -208,3 +209,4 @@ TEST(Rendering_RenderingServerDeathTest, UpdateWithoutARendererAsserts) {
 			""
 	);
 }
+#endif

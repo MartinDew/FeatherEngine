@@ -242,6 +242,8 @@ TEST(Reflection_Variant, FromValueAndDefaultValue) {
 	EXPECT_TRUE(Variant::default_value(*ClassDB::get_class_info("TestObj"_ss)).is_nil());
 }
 
+#if BETA
 TEST(Reflection_VariantDeathTest, GetOnATypeWithoutMembersAsserts) {
 	EXPECT_DEATH((void)Variant(1).get("x"), "");
 }
+#endif

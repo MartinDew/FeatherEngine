@@ -76,12 +76,14 @@ TEST(Framework_String, SetWritesACharacter) {
 	EXPECT_EQ(s.size(), 3u);
 }
 
+#if BETA
 TEST(Framework_StringDeathTest, SetOutOfRangeAsserts) {
 	String s = "abc";
 	EXPECT_DEATH(s.set(3, 'x'), "Assertion failed");
 	String empty;
 	EXPECT_DEATH(empty.set(0, 'x'), "Assertion failed");
 }
+#endif
 
 TEST(Framework_String, AppendGrowsAndKeepsTheTerminator) {
 	String s;
