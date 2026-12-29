@@ -393,6 +393,7 @@ TEST(Core_EngineSettings, RendererAllowedValuesListConcreteRenderers) {
 	EXPECT_FALSE(std::ranges::contains(info->get_allowed_values(), std::string("Renderer")));
 }
 
+#if BETA
 TEST(Core_EngineSettingsDeathTest, DuplicateRegistrationAsserts) {
 	EXPECT_DEATH(
 			{
@@ -412,3 +413,4 @@ TEST(Core_EngineSettingsDeathTest, ReadingUnknownSettingAsserts) {
 	EXPECT_DEATH((void)settings().get_setting_source("test/unknown"), "");
 	EXPECT_DEATH(settings().connect_changed("test/unknown", [](const Variant&) {}), "");
 }
+#endif

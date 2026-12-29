@@ -46,7 +46,7 @@ TEST(Reflection_Variant, DefaultIsNil) {
 
 Put the file in its area's directory and it is picked up.
 
-- **Death tests.** `fassert` terminates, and the engine builds without exceptions, so failing paths are tested with `EXPECT_DEATH`. End the suite name with `DeathTest` so gtest runs it first. The runner uses the `threadsafe` death test style, because the scheduler's workers are already running.
+- **Death tests.** `fassert` terminates, and the engine builds without exceptions, so failing paths are tested with `EXPECT_DEATH`. End the suite name with `DeathTest` so gtest runs it first. The runner uses the `threadsafe` death test style, because the scheduler's workers are already running. `fassert` is compiled out of release builds, so wrap a test that expects it to terminate in `#if BETA`.
 - **Reflected test classes.** Add one to `tests/test_types/` when a test needs a property or method shape the engine's classes don't cover. See [Reflection](architecture/reflection.md).
 - **Files.** A test that touches disk uses `TempDir` from the support header.
 

@@ -174,6 +174,8 @@ TEST(Core_JobScheduler, ReserveAndDropThread) {
 	EXPECT_EQ(scheduler().get_reserved_threads(), reserved);
 }
 
+#if BETA
 TEST(Core_JobSchedulerDeathTest, WaitOnEmptyJobAsserts) {
 	EXPECT_DEATH((void)Job().wait(), "");
 }
+#endif

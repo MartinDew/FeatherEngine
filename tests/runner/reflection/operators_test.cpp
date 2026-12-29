@@ -112,6 +112,8 @@ TEST(Reflection_Operators, CppOperatorsOnVariants) {
 	EXPECT_EQ((Variant(2) + 3).as<int64_t>().value(), 5);
 }
 
+#if BETA
 TEST(Reflection_OperatorsDeathTest, CppOperatorAssertsOnUnsupportedCombination) {
 	EXPECT_DEATH((void)(Variant("a") - Variant("b")), "");
 }
+#endif

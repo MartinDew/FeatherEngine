@@ -248,6 +248,7 @@ TEST_F(World_WorldSim, SimulationInterface) {
 	EXPECT_NE(sim->get_class_info(), nullptr);
 }
 
+#if BETA
 TEST(World_WorldSimDeathTest, SettingANonSceneActiveAsserts) {
 	EXPECT_DEATH(
 			{
@@ -267,6 +268,7 @@ TEST(World_WorldSimDeathTest, TwoSimsAssert) {
 			""
 	);
 }
+#endif
 
 TEST(World_MathWorldModule, RegistersBuiltinComponentsOnImport) {
 	World world;

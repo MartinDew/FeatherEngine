@@ -318,6 +318,7 @@ TEST(Framework_CowVector, AssignInitializerList) {
 	EXPECT_EQ(other.size(), 4u);
 }
 
+#if BETA
 TEST(Framework_CowVectorDeathTest, AtOutOfRangeAsserts) {
 	CowVector<int> v { 1, 2, 3 };
 	EXPECT_DEATH((void)v.at(3), "");
@@ -326,6 +327,7 @@ TEST(Framework_CowVectorDeathTest, AtOutOfRangeAsserts) {
 	EXPECT_DEATH((void)empty.at(0), "");
 	EXPECT_EQ(v.at(2), 3);
 }
+#endif
 
 TEST(Framework_CowVector, ComparisonOperators) {
 	const CowVector<int> a { 1, 2, 3 };

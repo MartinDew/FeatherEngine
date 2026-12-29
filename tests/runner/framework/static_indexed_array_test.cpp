@@ -178,6 +178,7 @@ TEST(Framework_StaticIndexedArray, HasValueIsBoundsSafe) {
 	EXPECT_FALSE(array.has_value(std::numeric_limits<size_t>::max()));
 }
 
+#if BETA
 TEST(Framework_StaticIndexedArrayDeathTest, RemoveOfInvalidIndexAsserts) {
 	StaticIndexedArray<int> array;
 	EXPECT_DEATH(array.remove(0), "");
@@ -187,6 +188,7 @@ TEST(Framework_StaticIndexedArrayDeathTest, RemoveOfInvalidIndexAsserts) {
 	EXPECT_DEATH(array.remove(0), "");
 	EXPECT_DEATH(array.remove(5), "");
 }
+#endif
 
 TEST(Framework_StaticIndexedArray, ClearAndReserve) {
 	StaticIndexedArray<int> array;
@@ -211,6 +213,7 @@ TEST(Framework_StaticIndexedArray, AtReturnsValidElements) {
 	EXPECT_EQ(constant.at(size_t { 1 }), 8);
 }
 
+#if BETA
 TEST(Framework_StaticIndexedArrayDeathTest, AtOnFreeSlotAsserts) {
 	StaticIndexedArray<int> array;
 	array.add(1);
@@ -219,3 +222,4 @@ TEST(Framework_StaticIndexedArrayDeathTest, AtOnFreeSlotAsserts) {
 	EXPECT_DEATH((void)array.at(0), "Assertion failed");
 	EXPECT_DEATH((void)std::as_const(array).at(5), "Assertion failed");
 }
+#endif

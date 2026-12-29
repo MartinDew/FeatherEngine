@@ -77,6 +77,7 @@ TEST(Reflection_VariantArray, PushBackAndAccess) {
 	EXPECT_EQ(array.at(1), Variant(std::string("changed")));
 }
 
+#if BETA
 TEST(Reflection_VariantArrayDeathTest, AtOutOfRangeAborts) {
 	VariantArray array = make_ints(2);
 	EXPECT_DEATH((void)array.at(2), "");
@@ -84,6 +85,7 @@ TEST(Reflection_VariantArrayDeathTest, AtOutOfRangeAborts) {
 	EXPECT_DEATH((void)view.at(5), "");
 	EXPECT_EQ(view.at(1), array[1]);
 }
+#endif
 
 TEST(Reflection_VariantArray, PopBackResizeClear) {
 	VariantArray array = make_ints(4);
