@@ -41,11 +41,11 @@ void RenderingServer::_render_function() {
 }
 
 RenderingServer::RenderingServer() {
-	_unload_listener = ResourceRegistry::get()->on_unload.subscribe([this](ResourceUID uid) {
+	_unload_listener = ResourceRegistry::get()->on_unload.subscribe([this](RID rid) {
 		// The handle this server gave the resource. It doesn't give any yet, so there is never one to free.
-		const RID rid;
-		if (rid.is_valid())
-			free(rid);
+		const SID sid;
+		if (sid.is_valid())
+			free(sid);
 	});
 }
 
@@ -187,8 +187,8 @@ void RenderingServer::use_renderer(std::string_view name) {
 	fassert(_renderer.get(), std::format("Failed to create renderer of type {}", name));
 }
 
-void RenderingServer::free(RID rid) {
-	// Unimplemented. It probably shouldn't be a uid you receive here but an id that was given by the server when the
+void RenderingServer::free(SID sid) {
+	// Unimplemented. It probably shouldn't be a RID you receive here but an id that was given by the server when the
 	// resource was created. (A handle of some sort)
 }
 

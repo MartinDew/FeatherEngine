@@ -26,7 +26,7 @@ class FEATHER_RENDERING_API RenderingServer : public Singleton<RenderingServer> 
 	static void _register_settings();
 
 	std::unique_ptr<Renderer> _renderer = nullptr;
-	ThreadSafeDelegate<ResourceUID>::id_t _unload_listener = -1;
+	ThreadSafeDelegate<RID>::id_t _unload_listener = -1;
 
 	std::array<RenderScene, 2> _buffers;
 	std::atomic<int> _write_idx { 0 };
@@ -73,7 +73,7 @@ public:
 
 	// Releases what this server holds for the resource with this id; ignores ids it doesn't know. Runs on whichever
 	// thread freed the resource.
-	void free(RID rid);
+	void free(SID sid);
 };
 
 } //namespace feather

@@ -20,7 +20,7 @@ class FEATHER_RESOURCES_API Resource : public RefCounted {
 	FCLASS();
 	friend class ResourceRegistry;
 
-	ResourceUID _uid;
+	RID _rid;
 
 	[[name(path), get(public, ref), set(public, ref)]]
 	Path _cached_path;
@@ -40,7 +40,10 @@ public:
 	inline void set_path(const Path& path) { _cached_path = path; }
 
 	// Resources may give specific ids
-	inline virtual ResourceUID get_uid() { return _uid; };
+	[[method]]
+	inline virtual RID get_rid() {
+		return _rid;
+	};
 
 	inline virtual bool is_loaded() { return false; };
 };

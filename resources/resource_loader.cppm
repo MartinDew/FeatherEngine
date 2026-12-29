@@ -24,10 +24,10 @@ class FEATHER_RESOURCES_API ResourceLoader final : public Reflected, public Sing
 	std::vector<Ref<Resource>> _pinned;
 	std::vector<std::shared_ptr<ResourceFormatLoader>> _format_loaders;
 
-	static std::optional<ResourceUID> _read_uid(const Path& path);
-	static void _write_uid(const Path& path, ResourceUID uid);
-	// The uid saved beside the file, or one chosen for it and saved there.
-	static ResourceUID _get_file_uid(const Path& path, const String& key);
+	static std::optional<RID> _read_rid(const Path& path);
+	static void _write_rid(const Path& path, RID rid);
+	// The RID saved beside the file, or one chosen for it and saved there.
+	static RID _get_file_rid(const Path& path, const String& key);
 
 public:
 	ResourceLoader();
@@ -42,7 +42,7 @@ public:
 	void add_resource_format_loader(std::shared_ptr<ResourceFormatLoader> loader);
 	void remove_resource_format_loader(std::shared_ptr<ResourceFormatLoader> loader);
 
-	// Gives every resource file in the project its uid, and loads the ones that must be there before anything else.
+	// Gives every resource file in the project its RID, and loads the ones that must be there before anything else.
 	void index_project();
 };
 

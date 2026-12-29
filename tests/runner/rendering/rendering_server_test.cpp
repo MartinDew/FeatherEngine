@@ -59,8 +59,8 @@ TEST_F(Rendering_RenderingServer, HeadlessInitPicksTheNullRenderer) {
 }
 
 TEST_F(Rendering_RenderingServer, FreeIgnoresIdsItDoesNotHold) {
-	server->free(RID { 12345 });
-	server->free(RID::invalid());
+	server->free(SID { 12345 });
+	server->free(SID::invalid());
 }
 
 TEST_F(Rendering_RenderingServer, InitWorksRepeatedlyAcrossServers) {

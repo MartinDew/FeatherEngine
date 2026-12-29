@@ -279,6 +279,8 @@ std::string_view Variant::get_type_name(VariantType type) {
 		return "Matrix";
 	case VariantType::TRANSFORM:
 		return "Transform";
+	case VariantType::RID:
+		return "RID";
 	case VariantType::STRING:
 		return "String";
 	case VariantType::ARRAY:
@@ -324,6 +326,9 @@ bool Variant::booleanize() const {
 				}
 				else if constexpr (std::is_same_v<T, ValueBox>) {
 					return true;
+				}
+				else if constexpr (std::is_same_v<T, RID>) {
+					return value != RID {};
 				}
 				else if constexpr (std::is_same_v<T, Callable>) {
 					return value.is_valid();
@@ -377,6 +382,8 @@ String Variant::to_string() const {
 		return "[Vertex]"; // expand if Vertex gains a meaningful string form
 	case VariantType::PATH:
 		return String(std::get<Path>(_data).string());
+	case VariantType::RID:
+		return String::format("RID({})", std::get<RID>(_data).id);
 	case VariantType::ARRAY:
 		return "[Array]";
 	case VariantType::BYTE_ARRAY:

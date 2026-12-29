@@ -34,50 +34,50 @@ Subscription(ThreadSafeDelegate<T>&, TCallback) -> Subscription<T>;
 // Records every registry event as text, in order.
 struct EventLog {
 	std::vector<std::string> events;
-	std::vector<ResourceUID> uids;
+	std::vector<RID> rids;
 
 	Subscription<Ref<Resource>> preload { registry().on_preload, [this](const Ref<Resource>& resource) {
 											 events.push_back(resource->is_loaded() ? "preload loaded" : "preload");
-											 uids.push_back(resource->get_uid());
+											 rids.push_back(resource->get_rid());
 										 } };
 	Subscription<Ref<Resource>> load { registry().on_load, [this](const Ref<Resource>& resource) {
 										  events.push_back(resource->is_loaded() ? "load" : "load without data");
-										  uids.push_back(resource->get_uid());
+										  rids.push_back(resource->get_rid());
 									  } };
-	Subscription<ResourceUID> unload { registry().on_unload, [this](ResourceUID uid) {
-										  events.push_back("unload");
-										  uids.push_back(uid);
-									  } };
+	Subscription<RID> unload { registry().on_unload, [this](RID rid) {
+								  events.push_back("unload");
+								  rids.push_back(rid);
+							  } };
 };
 
 using Events = std::vector<std::string>;
 
 } // namespace
 
-TEST(Resources_ResourceRegistry, EveryResourceGetsADistinctUidWhenCreated) {
+TEST(Resources_ResourceRegistry, EveryResourceGetsADistinctRidWhenCreated) {
 	auto texture = make_ref<Texture>();
 	auto other = make_ref<Texture>();
-	EXPECT_TRUE(texture->get_uid().is_valid());
-	EXPECT_TRUE(other->get_uid().is_valid());
-	EXPECT_NE(texture->get_uid(), other->get_uid());
+	EXPECT_TRUE(texture->get_rid().is_valid());
+	EXPECT_TRUE(other->get_rid().is_valid());
+	EXPECT_NE(texture->get_rid(), other->get_rid());
 }
 
-TEST(Resources_ResourceRegistry, GetByUidFindsALiveResourceOnly) {
+TEST(Resources_ResourceRegistry, GetByRidFindsALiveResourceOnly) {
 	auto texture = make_ref<Texture>();
-	const ResourceUID uid = texture->get_uid();
-	EXPECT_EQ(registry().get_by_uid(uid), texture);
+	const RID rid = texture->get_rid();
+	EXPECT_EQ(registry().get_by_rid(rid), texture);
 	texture.reset();
-	EXPECT_EQ(registry().get_by_uid(uid), nullptr);
+	EXPECT_EQ(registry().get_by_rid(rid), nullptr);
 }
 
 TEST(Resources_ResourceRegistry, VariantKeepsAResourceAlive) {
 	auto texture = make_ref<Texture>();
-	const ResourceUID uid = texture->get_uid();
+	const RID rid = texture->get_rid();
 	Variant held { texture };
 	texture.reset();
-	EXPECT_NE(registry().get_by_uid(uid), nullptr);
+	EXPECT_NE(registry().get_by_rid(rid), nullptr);
 	held = Variant();
-	EXPECT_EQ(registry().get_by_uid(uid), nullptr);
+	EXPECT_EQ(registry().get_by_rid(rid), nullptr);
 }
 
 TEST(Resources_ResourceRegistry, VariantNeverFreesAnObjectNoRefHolds) {
@@ -86,16 +86,16 @@ TEST(Resources_ResourceRegistry, VariantNeverFreesAnObjectNoRefHolds) {
 		Variant held { on_stack };
 		Variant copy = held;
 	}
-	EXPECT_TRUE(on_stack.get_uid().is_valid());
+	EXPECT_TRUE(on_stack.get_rid().is_valid());
 }
 
 TEST(Resources_ResourceRegistry, OnUnloadReportsEachFreedResourceOnce) {
-	std::vector<ResourceUID> freed;
-	Subscription subscription(registry().on_unload, [&freed](ResourceUID uid) { freed.push_back(uid); });
-	ResourceUID first;
+	std::vector<RID> freed;
+	Subscription subscription(registry().on_unload, [&freed](RID rid) { freed.push_back(rid); });
+	RID first;
 	{
 		auto texture = make_ref<Texture>();
-		first = texture->get_uid();
+		first = texture->get_rid();
 		EXPECT_TRUE(freed.empty());
 	}
 	ASSERT_EQ(freed.size(), 1u);
@@ -110,10 +110,10 @@ TEST(Resources_ResourceRegistry, OnUnloadReportsEachFreedResourceOnce) {
 TEST(Resources_ResourceRegistry, OnUnloadCallbackMayUseTheRegistryAndUnsubscribe) {
 	int calls = 0;
 	bool found_after_free = true;
-	ThreadSafeDelegate<ResourceUID>::id_t id = -1;
-	id = registry().on_unload.subscribe([&](ResourceUID uid) {
+	ThreadSafeDelegate<RID>::id_t id = -1;
+	id = registry().on_unload.subscribe([&](RID rid) {
 		++calls;
-		found_after_free = registry().get_by_uid(uid) != nullptr;
+		found_after_free = registry().get_by_rid(rid) != nullptr;
 		registry().on_unload.remove(id);
 	});
 	{
@@ -128,7 +128,7 @@ TEST(Resources_ResourceRegistry, OnUnloadCallbackMayUseTheRegistryAndUnsubscribe
 
 TEST(Resources_ResourceRegistry, OnUnloadIsNotifiedForResourcesFreedOnOtherThreads) {
 	std::atomic<int> freed { 0 };
-	Subscription subscription(registry().on_unload, [&freed](ResourceUID) { ++freed; });
+	Subscription subscription(registry().on_unload, [&freed](RID) { ++freed; });
 	{
 		std::vector<std::jthread> threads;
 		for (int i = 0; i < 4; ++i)
@@ -144,7 +144,7 @@ TEST(Resources_ResourceRegistry, UnregisteringWaitsForACallbackAlreadyRunning) {
 	std::atomic<bool> in_callback { false };
 	std::atomic<bool> release { false };
 	std::atomic<bool> finished { false };
-	auto subscription = std::make_unique<Subscription<ResourceUID>>(registry().on_unload, [&](ResourceUID) {
+	auto subscription = std::make_unique<Subscription<RID>>(registry().on_unload, [&](RID) {
 		in_callback = true;
 		while (!release)
 			std::this_thread::yield();
@@ -167,11 +167,11 @@ TEST(Resources_ResourceRegistry, LoadingFiresPreloadThenLoadThenUnload) {
 	EventLog log;
 	auto resource = ResourceLoader::get()->load("res://events.ftest");
 	ASSERT_NE(resource, nullptr);
-	const ResourceUID uid = resource->get_uid();
+	const RID rid = resource->get_rid();
 	EXPECT_EQ(log.events, (Events { "preload", "load" }));
 	resource.reset();
 	EXPECT_EQ(log.events, (Events { "preload", "load", "unload" }));
-	EXPECT_EQ(log.uids, (std::vector<ResourceUID> { uid, uid, uid }));
+	EXPECT_EQ(log.rids, (std::vector<RID> { rid, rid, rid }));
 }
 
 TEST(Resources_ResourceRegistry, ACachedResourceIsNeverLoadedAgain) {
@@ -188,15 +188,15 @@ TEST(Resources_ResourceRegistry, ACachedResourceIsNeverLoadedAgain) {
 
 TEST(Resources_ResourceRegistry, ResourcesMadeInCodeHaveNoPath) {
 	const auto texture = make_ref<Texture>();
-	EXPECT_TRUE(registry().get_path(texture->get_uid()).empty());
-	EXPECT_TRUE(registry().get_path(ResourceUID {}).empty());
+	EXPECT_TRUE(registry().get_path(texture->get_rid()).empty());
+	EXPECT_TRUE(registry().get_path(RID {}).empty());
 }
 
 // Run under ThreadSanitizer to catch unlocked access.
-TEST(Resources_ResourceRegistry, ThreadsLoadingAndFreeingAFileAgreeOnItsUid) {
+TEST(Resources_ResourceRegistry, ThreadsLoadingAndFreeingAFileAgreeOnItsRid) {
 	ProjectScope project;
 	ASSERT_TRUE(FileSystem::get()->write_text("res://contended.ftest", "x"));
-	std::atomic<size_t> uid { 0 };
+	std::atomic<size_t> rid { 0 };
 	std::atomic<int> wrong { 0 };
 	{
 		std::vector<std::jthread> threads;
@@ -208,15 +208,15 @@ TEST(Resources_ResourceRegistry, ThreadsLoadingAndFreeingAFileAgreeOnItsUid) {
 					if (!resource)
 						++wrong;
 					else if (
-							const size_t id = resource->get_uid().id;
-							!uid.compare_exchange_strong(first, id) && first != id
+							const size_t id = resource->get_rid().id;
+							!rid.compare_exchange_strong(first, id) && first != id
 					)
 						++wrong;
 				}
 			});
 	}
 	EXPECT_EQ(wrong.load(), 0);
-	EXPECT_EQ(registry().get_by_uid(ResourceUID { uid.load() }), nullptr);
+	EXPECT_EQ(registry().get_by_rid(RID { rid.load() }), nullptr);
 }
 
 TEST(Resources_ResourceRegistry, AResourceMadeInCodeOnlyFiresUnload) {
