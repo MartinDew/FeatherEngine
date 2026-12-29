@@ -19,6 +19,21 @@ std::shared_ptr<ResourceFormatLoader> find_registered(std::string_view class_nam
 	);
 }
 
+void write(const Path& path, std::string_view text) {
+	ASSERT_TRUE(FileSystem::get()->write_text(path, text));
+}
+
+// 0 when the file has no saved uid.
+size_t read_saved_uid(const Path& path) {
+	const auto text = FileSystem::get()->read_text(path.string() + ".import");
+	if (!text)
+		return 0;
+	const auto entries = TomlSerializer::parse(*text, "test");
+	if (!entries || entries->size() != 1 || entries->front().first != "resource/rid")
+		return 0;
+	return static_cast<size_t>(entries->front().second.as<int64_t>().value_or(0));
+}
+
 } // namespace
 
 TEST(Resources_ResourceLoader, FormatLoadersRegisterThemselvesThroughClassDB) {
@@ -109,7 +124,7 @@ TEST(Resources_ResourceLoader, CacheDoesNotKeepResourcesAlive) {
 	EXPECT_EQ(ResourceRegistry::get()->get_by_uid(uid), nullptr);
 	const auto second = loader().load("res://dropped.ftest");
 	ASSERT_NE(second, nullptr);
-	EXPECT_NE(second->get_uid(), uid);
+	EXPECT_EQ(second->get_uid(), uid);
 	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 2);
 }
 
@@ -168,6 +183,89 @@ TEST(Resources_ResourceLoader, IndexProjectLeavesOrdinaryResourcesUnloaded) {
 	ASSERT_NE(resource, nullptr);
 	EXPECT_EQ(resource->get_text(), "a");
 	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 1);
+}
+
+TEST(Resources_ResourceLoader, LoadingSavesTheUidBesideTheFile) {
+	ProjectScope project;
+	write("res://saved_new.ftest", "x");
+	const auto resource = loader().load("res://saved_new.ftest");
+	ASSERT_NE(resource, nullptr);
+	EXPECT_EQ(read_saved_uid("res://saved_new.ftest"), resource->get_uid().id);
+	EXPECT_LE(resource->get_uid().id, static_cast<size_t>(std::numeric_limits<int64_t>::max()));
+}
+
+TEST(Resources_ResourceLoader, LoadingUsesTheSavedUid) {
+	ProjectScope project;
+	write("res://saved_old.ftest", "x");
+	write("res://saved_old.ftest.import", "[resource]\nrid = 7001\n");
+	const auto resource = loader().load("res://saved_old.ftest");
+	ASSERT_NE(resource, nullptr);
+	EXPECT_EQ(resource->get_uid(), ResourceUID { 7001 });
+	EXPECT_EQ(ResourceRegistry::get()->get_by_uid(ResourceUID { 7001 }), resource);
+}
+
+TEST(Resources_ResourceLoader, AnUnusableImportFileIsReplaced) {
+	ProjectScope project;
+	write("res://saved_bad.ftest", "x");
+	write("res://saved_bad.ftest.import", "[resource]\nrid = -4\n");
+	const auto resource = loader().load("res://saved_bad.ftest");
+	ASSERT_NE(resource, nullptr);
+	EXPECT_TRUE(resource->get_uid().is_valid());
+	EXPECT_EQ(read_saved_uid("res://saved_bad.ftest"), resource->get_uid().id);
+}
+
+TEST(Resources_ResourceLoader, ACopiedImportFileGetsItsOwnUid) {
+	ProjectScope project;
+	write("res://copy_a.ftest", "a");
+	write("res://copy_b.ftest", "b");
+	write("res://copy_a.ftest.import", "[resource]\nrid = 7002\n");
+	write("res://copy_b.ftest.import", "[resource]\nrid = 7002\n");
+	ResourceUID first_uid;
+	{
+		const auto first = loader().load("res://copy_a.ftest");
+		ASSERT_NE(first, nullptr);
+		first_uid = first->get_uid();
+	}
+	// The first file owns the uid even though nothing holds its resource any more.
+	const auto second = loader().load<TestResource>("res://copy_b.ftest");
+	ASSERT_NE(second, nullptr);
+	EXPECT_EQ(first_uid, ResourceUID { 7002 });
+	EXPECT_NE(second->get_uid(), first_uid);
+	EXPECT_EQ(second->get_text(), "b");
+	EXPECT_EQ(read_saved_uid("res://copy_b.ftest"), second->get_uid().id);
+}
+
+TEST(Resources_ResourceLoader, AMovedFileKeepsItsUid) {
+	ProjectScope project;
+	write("res://move_from.ftest", "x");
+	const ResourceUID uid = loader().load("res://move_from.ftest")->get_uid();
+	ASSERT_TRUE(FileSystem::get()->rename("res://move_from.ftest", "res://move_to.ftest"));
+	ASSERT_TRUE(FileSystem::get()->rename("res://move_from.ftest.import", "res://move_to.ftest.import"));
+	const auto moved = loader().load("res://move_to.ftest");
+	ASSERT_NE(moved, nullptr);
+	EXPECT_EQ(moved->get_uid(), uid);
+	EXPECT_EQ(ResourceRegistry::get()->get_path(uid), Path("res://move_to.ftest"));
+}
+
+TEST(Resources_ResourceLoader, IndexProjectGivesUnloadedFilesTheirUid) {
+	ProjectScope project;
+	write("res://indexed_new.ftest", "new");
+	write("res://indexed_old.ftest", "old");
+	write("res://indexed_old.ftest.import", "[resource]\nrid = 7003\n");
+	write("res://not_a_resource.zzz_unknown", "x");
+	loader().index_project();
+
+	auto& registry = *ResourceRegistry::get();
+	EXPECT_EQ(registry.get_path(ResourceUID { 7003 }), Path("res://indexed_old.ftest"));
+	EXPECT_EQ(registry.get_by_uid(ResourceUID { 7003 }), nullptr);
+	const ResourceUID created { read_saved_uid("res://indexed_new.ftest") };
+	EXPECT_TRUE(created.is_valid());
+	EXPECT_EQ(registry.get_path(created), Path("res://indexed_new.ftest"));
+	EXPECT_FALSE(FileSystem::get()->exists("res://not_a_resource.zzz_unknown.import"));
+
+	const auto resource = loader().load(registry.get_path(created));
+	ASSERT_NE(resource, nullptr);
+	EXPECT_EQ(resource->get_uid(), created);
 }
 
 TEST(Resources_ResourceLoader, IndexProjectOnMissingProjectDirectoryDoesNothing) {

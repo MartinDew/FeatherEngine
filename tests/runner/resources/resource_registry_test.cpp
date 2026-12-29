@@ -186,6 +186,39 @@ TEST(Resources_ResourceRegistry, ACachedResourceIsNeverLoadedAgain) {
 	EXPECT_EQ(log.events, (Events { "preload", "load without data" }));
 }
 
+TEST(Resources_ResourceRegistry, ResourcesMadeInCodeHaveNoPath) {
+	const auto texture = make_ref<Texture>();
+	EXPECT_TRUE(registry().get_path(texture->get_uid()).empty());
+	EXPECT_TRUE(registry().get_path(ResourceUID {}).empty());
+}
+
+// Run under ThreadSanitizer to catch unlocked access.
+TEST(Resources_ResourceRegistry, ThreadsLoadingAndFreeingAFileAgreeOnItsUid) {
+	ProjectScope project;
+	ASSERT_TRUE(FileSystem::get()->write_text("res://contended.ftest", "x"));
+	std::atomic<size_t> uid { 0 };
+	std::atomic<int> wrong { 0 };
+	{
+		std::vector<std::jthread> threads;
+		for (int i = 0; i < 4; ++i)
+			threads.emplace_back([&] {
+				for (int j = 0; j < 50; ++j) {
+					const auto resource = ResourceLoader::get()->load("res://contended.ftest");
+					size_t first = 0;
+					if (!resource)
+						++wrong;
+					else if (
+							const size_t id = resource->get_uid().id;
+							!uid.compare_exchange_strong(first, id) && first != id
+					)
+						++wrong;
+				}
+			});
+	}
+	EXPECT_EQ(wrong.load(), 0);
+	EXPECT_EQ(registry().get_by_uid(ResourceUID { uid.load() }), nullptr);
+}
+
 TEST(Resources_ResourceRegistry, AResourceMadeInCodeOnlyFiresUnload) {
 	EventLog log;
 	{
