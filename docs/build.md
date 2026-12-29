@@ -11,7 +11,7 @@ The [README](../README.md#build-options) lists the common options. The rest:
 | `static_modules`, `static_deps` | Follow `link_mode`. `static_modules` off builds each module as a shared library, and `static_deps` is always off without it. |
 | `use_lto`, `static_cpp` | LTO and the static C++ runtime. `production` turns both on. `static_cpp` follows `link_mode` unless given, so shared modules use the dynamic runtime by default: a static one per DLL would give each its own heap, stderr and abort handling. |
 | `tests` | Includes `tests/` and requests `gtest`. |
-| `enable_<module>` | One per module. `enable_vex_renderer` defaults off on macOS. |
+| `enable_<module>` | One per module. `enable_vex_renderer` and `enable_webgpu_renderer` default off on macOS. |
 | `xwin_dir` | The xwin sysroot, `~/xwin` by default. |
 
 ## Toolchains

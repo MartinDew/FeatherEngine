@@ -55,6 +55,13 @@ if has_config("enable_vex_renderer") and not is_plat("macosx") then
     end
 end
 
+-- webgpu_renderer compiles its Slang shaders to WGSL at runtime. Shared, because the static library is Rust's
+-- whole runtime and, on Windows, tied to the MD C runtime.
+if has_config("enable_webgpu_renderer") and not is_plat("macosx") then
+    add_requires("slang 2026.18", {system = false, alias = "slang"})
+    add_requires("wgpu-native v27.0.4+0", {system = false, alias = "wgpu-native", configs = {shared = true}})
+end
+
 if has_config("tests") then
     add_requires("gtest", {system = false, alias = "gtest", configs = {main = false, gmock = false}})
 end
