@@ -6,11 +6,12 @@ module;
 
 #include <cstddef>
 
-#include "shaders/compatibility.gen.h"
+#include <raw_resources/shaders/compatibility.slang.gen.h>
 
 module feather.compatibility_renderer;
 
 import std.compat;
+import feather.core;
 import feather.rendering;
 
 namespace feather {
@@ -151,6 +152,18 @@ uint32_t get_texture_dimension(Texture& texture, StaticString name) {
 	return 0;
 }
 
+// The file deployed next to the executable can be edited without a rebuild; the embedded copy covers its absence.
+SlangSource load_shader_source() {
+	const Path directory = "engine://shaders";
+	const std::optional<String> file = FileSystem::get()->read_text(directory / "compatibility.slang");
+	const auto* embedded = reinterpret_cast<const char*>(shaders_compatibility_slang.data());
+	return {
+		.name = "compatibility",
+		.code = std::string(file ? std::string_view(*file) : std::string_view(embedded)),
+		.include_directory = FileSystem::get()->to_disk_path(directory).string(),
+	};
+}
+
 } //namespace
 
 CompatibilityRenderer::CompatibilityRenderer() : _sdl_window(_extract_internal_window(*_window)) {
@@ -233,11 +246,12 @@ uint32_t CompatibilityRenderer::_compile_stage(uint32_t stage, const char* sourc
 }
 
 void CompatibilityRenderer::_create_program() {
-	const uint32_t vertex =
-			_compile_stage(GL_VERTEX_SHADER, _is_es ? compatibility_vertex_glsles300 : compatibility_vertex_glsl330);
-	const uint32_t fragment = _compile_stage(
-			GL_FRAGMENT_SHADER, _is_es ? compatibility_fragment_glsles300 : compatibility_fragment_glsl330
-	);
+	const std::expected<GlslShader, std::string> shader =
+			compile_slang_to_glsl(load_shader_source(), _is_es ? GlslDialect::GLSL_ES_300 : GlslDialect::GLSL_330);
+	if (!shader)
+		fassert(false, std::format("Compatibility shader failed to compile: {}", shader.error()));
+	const uint32_t vertex = _compile_stage(GL_VERTEX_SHADER, shader->vertex.c_str());
+	const uint32_t fragment = _compile_stage(GL_FRAGMENT_SHADER, shader->pixel.c_str());
 	_program = _gl->CreateProgram();
 	_gl->AttachShader(_program, vertex);
 	_gl->AttachShader(_program, fragment);

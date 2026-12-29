@@ -55,9 +55,10 @@ if has_config("enable_vex_renderer") and not is_plat("macosx") then
     end
 end
 
--- compatibility_renderer converts its Slang shaders to GLSL while configuring.
+-- compatibility_renderer compiles its Slang shaders to GLSL with these at runtime.
 if has_config("enable_compatibility_renderer") and not is_plat("macosx") then
-    add_requires("slang-to-glsl", {system = false})
+    add_requires("slang 2026.18", {system = false, alias = "slang"})
+    add_requires("spirv-cross 1.3.268+0", {system = false, alias = "spirv-cross"})
 end
 
 if has_config("tests") then

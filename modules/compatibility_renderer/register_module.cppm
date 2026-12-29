@@ -3,6 +3,7 @@ export module feather.compatibility_renderer;
 export import feather.rendering;
 
 export import :renderer;
+export import :glsl_compiler;
 export import :register_compatibility_renderer_types;
 
 export namespace feather {

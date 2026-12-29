@@ -50,10 +50,6 @@ flecs and SDL3 keep process-global state, so a static build links them into the 
 
 Generated files are not committed. Two target values control binding across layers: `feather.external_bind` marks a module, such as framework or math, whose types are described but registered by a layer above it, and `feather.bind_dirs` lists the directories a layer registers on their behalf. See [Reflection](architecture/reflection.md) for the annotations.
 
-## Compatibility renderer shaders
-
-`modules/compatibility_renderer/convert_shaders.lua` runs during configure. It compiles the module's Slang shader to SPIR-V with `slangc`, converts that with SPIRV-Cross to GLSL 330 and GLSL ES 300, and embeds the text in a generated header. Slang's own GLSL output is always version 450, which OpenGL 3.3 rejects. Both come from the local `slang-to-glsl` binary package, so they are built for the build machine even when cross-compiling, and nothing links them.
-
 ## Global allocator
 
 `framework/alloc_overrides.cpp` routes global `new` and `delete` to one heap ([Framework](architecture/framework.md#global-allocator)). It must be compiled into every binary exactly once: static builds get it from `framework`, shared builds add it to each module and executable.

@@ -1,5 +1,5 @@
 // Forward shader of the compatibility renderer: PBR factors, a base color texture and unshadowed lights.
-// Converted to GLSL 330 and GLSL ES 300 at configure time, so it stays within what those support.
+// Compiled to GLSL 330 or GLSL ES 300 at startup, so it stays within what those support.
 
 // These match the uniform structs in compatibility_renderer.cpp.
 static const uint MAX_LIGHTS = 16;

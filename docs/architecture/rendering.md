@@ -20,6 +20,8 @@ It lights meshes with the same model as `VexRenderer`, in one forward pass, with
 - base color is the only texture it samples;
 - a `ShaderMaterial` is drawn as the standard material.
 
+Its shader is written in Slang and compiled when the renderer starts, from `engine://shaders/compatibility.slang` or else the copy embedded in the executable. `compile_slang_to_glsl` turns it into SPIR-V and then, with SPIRV-Cross, into GLSL 330 or GLSL ES 300, because Slang's own GLSL output is always version 450. Slang's `slang-compiler` and `slang-glslang` libraries therefore ship with the executable even when Vex is disabled.
+
 The engine's window is not created for OpenGL, so the constructor lets SDL's own GL renderer convert it before creating a context. That context moves to the render thread, which macOS does not allow.
 
 ## RenderScene
