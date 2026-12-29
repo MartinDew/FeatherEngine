@@ -11,7 +11,6 @@ import :vex_helpers;
 import :environment;
 import :primitive_draw_iterface;
 import :compute_utils;
-import rtm;
 
 namespace feather {
 
@@ -240,13 +239,16 @@ void VolcanoRenderer::_draw_entities(RenderContext& rc, const RenderScene& rende
 	for (u32 object_id = 0; object_id < entities.size(); ++object_id)
 	{
 		const RenderScene::EntityRender& entity = entities[object_id];
+
 		const u32 mesh_id = _registered_meshes.at(entity.triangle_mesh.get());
+		const u32 material_id = _get_material_id(entity.material.get());
 
 		struct PassUniforms
 		{
 			vex::BindlessHandle sceneBufferHandle;
-			u32 mesh_id;
 			u32 object_id;
+			u32 mesh_id;
+			u32 material_id;
 		};
 
 		primitive_draw_interface::draw_mesh(
@@ -254,10 +256,12 @@ void VolcanoRenderer::_draw_entities(RenderContext& rc, const RenderScene& rende
 			{ { scene_color.get_rtv() } },
 			scene_depth.get_dsv(),
 			meshes[mesh_id],
+			materials[material_id],
 			vex::ConstantBinding{PassUniforms{
 				.sceneBufferHandle = rc.gfx.GetBindlessHandle(scene_buffer.get_cbv()),
+				.object_id = object_id,
 				.mesh_id = mesh_id,
-				.object_id = object_id
+				.material_id = material_id
 			}},
 			{}
 		);
@@ -341,7 +345,6 @@ vex::BindlessHandle VolcanoRenderer::_update_meshes(RenderContext& rc, const Ren
 
 	return _upload_dirty_list_content<RenderMesh>(rc, meshes, mesh_buffer, "Mesh Buffer", [&](const RenderMesh& mesh) {
 		return RenderMesh::GPU{
-			.materialId = _registered_materials[mesh.material.get()],
 			.vertexBufferHandle = _gfx.GetBindlessHandle(mesh.vertex_buffer.get_srv()),
 		};
 	});
@@ -451,6 +454,11 @@ u32 VolcanoRenderer::_register_material(RenderContext& rc, const Material* mater
 	return material_id;
 }
 
+u32 VolcanoRenderer::_get_material_id(const Material* material)
+{
+	return _registered_materials.contains(material) ? _registered_materials[material] : _registered_materials[&default_material];
+}
+
 vex::BindlessHandle VolcanoRenderer::_update_entities(RenderContext& rc, const RenderScene& render_scene)
 {
 	const auto& scene_entities = render_scene.get_entities();
@@ -480,30 +488,17 @@ vex::BindlessHandle VolcanoRenderer::_update_lights(RenderContext& rc, const Ren
 	for (u32 light_id = 0; light_id < lights.size(); ++light_id)
 	{
 		auto& scene_light = scene_lights[light_id];
-		auto& entity = lights[light_id];
+		auto& gpu_light = lights[light_id];
 
-		entity.direction = scene_light.direction.normalized();
-		entity.color_and_intensity = Color{ scene_light.color.r, scene_light.color.g, scene_light.color.b, scene_light.intensity };
-		entity.position = scene_light.position;
-		entity.type = static_cast<u32>(scene_light.type);
+		gpu_light.direction = scene_light.direction.normalized();
+		gpu_light.color_and_intensity = Color{ scene_light.color.r, scene_light.color.g, scene_light.color.b, scene_light.intensity };
+		gpu_light.position = scene_light.position;
+		gpu_light.type = static_cast<u32>(scene_light.type);
 	}
 
 	buffer_helpers::cache_upload_buffer_grow_only(rc, *lights_buffer, vex::BufferDesc::CreateGenericBufferDesc("Scene Lights", byte_utils::size_of(lights)), byte_utils::as_bytes(lights));
 
 	return _gfx.GetBindlessHandle(lights_buffer.get_srv());
-}
-
-const RenderMaterial& VolcanoRenderer::get_registered_material(const Material* material)
-{
-	const u32 material_id = _registered_materials.contains(material) ? _registered_materials[material] : _registered_materials[&default_material];
-	return materials[material_id];
-}
-
-const RenderMesh& VolcanoRenderer::get_registered_mesh(const MeshData* mesh_data)
-{
-	if (_registered_meshes.contains(mesh_data))
-		return meshes[_registered_meshes[mesh_data]];
-	fassert(false);
 }
 
 void VolcanoRenderer::modify_shader_defines(std::vector<vex::ShaderDefine>& out_defines)

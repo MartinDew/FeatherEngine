@@ -694,7 +694,7 @@ void VexRenderer::_upload_lights_buffer(const RenderScene& capture, vex::Command
 		LightBufferData gpuLight {};
 		gpuLight.type = static_cast<uint32_t>(light.type);
 		gpuLight.position = light.position;
-		gpuLight.direction = light.direction;
+		gpuLight.direction = -light.direction;
 		gpuLight.color = Color(light.color.r, light.color.g, light.color.b, light.intensity);
 		gpuLight.range = light.range;
 		gpuLight.spotAngleCos = std::cos(deg_to_rad(light.spot_angle));
@@ -786,7 +786,7 @@ Matrix VexRenderer::_compute_light_view_proj(const Light& light, const RenderSce
 		Vector3 sceneCenter = _compute_scene_center(capture);
 		float sceneRadius = _compute_scene_radius(capture, sceneCenter);
 
-		Vector3 lightPos = sceneCenter - light.direction; // * (sceneRadius * 2.0f);
+		Vector3 lightPos = sceneCenter + light.direction; // * (sceneRadius * 2.0f);
 		Matrix view = Matrix::look_at(lightPos, sceneCenter, Vector3(0, 1, 0));
 		auto nearFar = std::make_pair(-sceneRadius * 4.0f, sceneRadius * 4.0f);
 		if (_use_reverse_z) {
@@ -797,7 +797,7 @@ Matrix VexRenderer::_compute_light_view_proj(const Light& light, const RenderSce
 	}
 
 	if (light.type == LightType::Spot) {
-		Matrix view = Matrix::look_at(light.position, light.position + light.direction, Vector3(0, 1, 0));
+		Matrix view = Matrix::look_at(light.position, light.position - light.direction, Vector3(0, 1, 0));
 		float fov = light.spot_angle * 2.0f;
 		Matrix proj = Matrix::perspective(deg_to_rad(fov), 1.0f, 0.1f, light.range);
 		return view * proj;

@@ -22,8 +22,10 @@ uint num_lights;
 // Matches Vertex struct in C++
 struct MeshVertex {
     float3 position;
-    float3 normal;
     float2 uv;
+    float3 normal;
+    float3 tangent;
+    float3 bitangent;
 };
 
 // Vertex shader output

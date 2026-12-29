@@ -25,9 +25,6 @@ public:
 	void defer_delete_resource(std::vector<std::variant<vex::Buffer, vex::Texture>> deletions);
 	void render_scene(RenderScene capture) override;
 
-	const RenderMaterial& get_registered_material(const Material* material);
-	const RenderMesh& get_registered_mesh(const MeshData* mesh_data);
-
 	void modify_shader_defines(std::vector<vex::ShaderDefine>& out_defines);
 
 	[[method]]
@@ -76,6 +73,7 @@ private:
 
 	vex::BindlessHandle _update_materials(RenderContext& rc, const RenderScene& render_scene);
 	u32 _register_material(RenderContext& rc, const Material* material);
+	u32 _get_material_id(const Material* material);
 
 	vex::Texture _register_texture(RenderContext& rc, const Texture* texture, std::string_view name, bool generate_mips);
 	vex::Texture _get_texture(const Texture* texture);

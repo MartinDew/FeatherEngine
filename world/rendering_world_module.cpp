@@ -70,7 +70,7 @@ static void _begin_render_scene(const flecs::iter& it) {
 	_update_camera_fps_controls(it.world().delta_time());
 	auto* rs = RenderingServer::get();
 	rs->begin_scene_frame();
-	rs->set_camera_projection(Projection::create_perspective_fov(70.0f, 16.0f / 9.0f, 0.1f, 1000.0f));
+	rs->set_camera_projection(Projection::create_perspective_fov(90.0f, 16.0f / 9.0f, 0.1f, 1000.0f));
 	rs->set_camera_transform(_camera_transform);
 	rs->set_environment({
 		.type = RenderScene::EnvironmentSettings::Type::Atmosphere,
@@ -84,7 +84,6 @@ static void _update_meshes(Entity e, Transform transform, MeshInstance& mesh, Ma
 
 RenderingWorldModule::RenderingWorldModule(World world)
 {
-	_camera_transform.rotation = Quaternion::from_axis_angle(Vector3::up, 20);
 	std::println("importing module {} ", get_class_static());
 	world.module<Type>();
 	// Registers Transform under its name before the systems below use it.

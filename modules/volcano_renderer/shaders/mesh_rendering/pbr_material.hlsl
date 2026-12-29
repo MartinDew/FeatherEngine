@@ -7,8 +7,9 @@
 struct UniformStruct
 {
 	uint sceneDataBuffer;
-	uint meshId;
 	uint objectId;
+	uint meshId;
+	uint material_id;
 };
 
 VEX_UNIFORMS(UniformStruct, Uniforms);
@@ -51,14 +52,11 @@ VSOutput VSMain(uint vertexId : SV_VertexID)
 float4 PSMain(VSOutput input) : SV_Target
 {
 	ConstantBuffer<Scene> sceneBuffer = GetBindlessResource(Uniforms.sceneDataBuffer);
-
-	StructuredBuffer<Mesh> meshesBuffer = GetBindlessResource(sceneBuffer.meshBufferHandle);
-	StructuredBuffer<Material> materialsBuffer = GetBindlessResource(sceneBuffer.materialsBufferHandle);
-
 	ConstantBuffer<View> viewDataBuffer = GetBindlessResource(sceneBuffer.viewBufferHandle);
 	ConstantBuffer<EnvironmentData> envDataBuffer = GetBindlessResource(sceneBuffer.environmentBufferHandle);
+	StructuredBuffer<Material> materialsBuffer = GetBindlessResource(sceneBuffer.materialsBufferHandle);
 
-    Material mat = materialsBuffer[meshesBuffer[Uniforms.meshId].materialId];
+    Material mat = materialsBuffer[Uniforms.material_id];
 
 	float3 totalLight = 0;
 

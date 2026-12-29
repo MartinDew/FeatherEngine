@@ -93,6 +93,7 @@ void draw_mesh(
 	const std::optional<vex::DepthStencilBinding>& depthStencil,
 
 	const RenderMesh& renderMesh,
+	const RenderMaterial& renderMaterial,
 
 	vex::ConstantBinding constantBinding,
 	vex::Span<const vex::ResourceBinding> trackedResources)
@@ -109,7 +110,7 @@ void draw_mesh(
 		GeometrySource{ .indexBuffer = { .buffer = *renderMesh.index_buffer } },
 		std::move(vsKey),
 		renderMesh,
-		rc.r.get_registered_material(renderMesh.material.get()),
+		renderMaterial,
 		constantBinding,
 		trackedResources);
 }
@@ -162,6 +163,7 @@ void draw_mesh(
 
 	const RenderMesh& renderMesh,
 	const RenderMaterial& renderMaterial,
+
 	vex::ConstantBinding constantBinding,
 	vex::Span<const vex::ResourceBinding> trackedResources)
 {

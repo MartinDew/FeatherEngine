@@ -168,7 +168,7 @@ void Environment::_set_atmosphere_environment(RenderContext& rc, const RenderSce
 
 	_environment.atmosphere.atmosphere_center = env.atmosphere_parameters.atmosphere_center;
 	_environment.atmosphere.ground_height = env.atmosphere_parameters.ground_height;
-	_environment.atmosphere.sun_direction = env.atmosphere_parameters.sun_direction;
+	_environment.atmosphere.sun_direction = env.atmosphere_parameters.sun_direction.normalized();
 	_environment.atmosphere.sun_color_and_intensity = env.atmosphere_parameters.sun_color_and_intensity;
 	_environment.atmosphere.top_atmosphere_height = env.atmosphere_parameters.top_atmosphere_height;
 	_environment.atmosphere.mie_scatt_scale = env.atmosphere_parameters.mie_scatt_scale;

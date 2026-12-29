@@ -3,7 +3,7 @@ module;
 #include "vex_renderer.gen.h"
 export module feather.vex_renderer:renderer;
 
-import std.compat;
+import std;
 import feather.rendering;
 import Vex;
 

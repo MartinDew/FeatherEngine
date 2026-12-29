@@ -118,7 +118,7 @@ LightingResult EvaluateSunLight(EnvironmentData envData, PixelMaterialData matDa
     light.direction = atmosphereBuffer.sunDirection;
 
     float3 transmittance = 0;
-    if (RaySphereIntersectNearest(P, atmosphereBuffer.sunDirection, atmosphereBuffer.atmosphereCenter, atmosphereBuffer.groundHeight) < 0)
+    if (RaySphereIntersectNearest(P, light.direction, atmosphereBuffer.atmosphereCenter, atmosphereBuffer.groundHeight) < 0)
     {
         transmittance = GetSunTransmittance(atmosphereBuffer, P);
     }

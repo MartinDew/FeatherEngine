@@ -4,9 +4,11 @@ import Vex;
 import feather;
 
 struct MeshVertex {
-    float3 position;
-    float3 normal;
-    float2 uv;
+	float3 position;
+	float2 uv;
+	float3 normal;
+	float3 tangent;
+	float3 bitangent;
 };
 
 struct VSOutput {

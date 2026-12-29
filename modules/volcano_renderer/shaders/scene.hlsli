@@ -34,7 +34,6 @@ struct View
 // Per mesh data
 struct Mesh
 {
-    uint materialId;
     uint vertexBufferHandle;
 };
 

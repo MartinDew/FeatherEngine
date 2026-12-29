@@ -82,7 +82,7 @@ public:
 			Color sun_color_and_intensity = Color{ 1, 1, 1, 10 };
 
 			// y = 0 -> 1 meter of the ground of the planet
-			Vector3 atmosphere_center = Vector3::down * (6360 + 0.001);
+			Vector3 atmosphere_center = Vector3::down * (6360 + 0.02);
 			float top_atmosphere_height = 6460;
 			float ground_height = 6360;
 			float mie_scatt_scale = 1;

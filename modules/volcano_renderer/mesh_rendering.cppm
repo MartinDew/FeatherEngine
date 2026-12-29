@@ -88,6 +88,7 @@ namespace primitive_draw_interface
         const std::optional<vex::DepthStencilBinding>& depthStencil,
 
         const RenderMesh& renderMesh,
+        const RenderMaterial& renderMaterial,
 
         vex::ConstantBinding constantBinding,
         vex::Span<const vex::ResourceBinding> trackedResources
@@ -104,6 +105,7 @@ namespace primitive_draw_interface
 
         const RenderMesh& renderMesh,
         const RenderMaterial& renderMaterial,
+
         vex::ConstantBinding constantBinding,
         vex::Span<const vex::ResourceBinding> trackedResources);
 }

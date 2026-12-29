@@ -52,7 +52,6 @@ struct RenderMesh
 	u32 startElement = 0;
 	u32 elementCount = 0;
 
-	Ref<Material> material;
 	Ref<Mesh> mesh;
 
 	BufferView<Vertex> vertex_buffer;
@@ -60,7 +59,6 @@ struct RenderMesh
 
 	struct GPU
 	{
-		u32 materialId;
 		vex::BindlessHandle vertexBufferHandle;
 	};
 };
