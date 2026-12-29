@@ -30,10 +30,9 @@ rule("vex_renderer.deploy_runtime")
         local agility_src = path.join(vex:installdir(), "src", "DX12", "DX12AgilitySDK.cpp")
         if os.isfile(agility_src) then
             target:add("files", agility_src)
-            -- DX12AgilitySDK.cpp includes "DX12Headers.h" unqualified; Vex's
-            -- on_fetch only exposes include/, not include/DX12.
-            target:add("includedirs", path.join(vex:installdir(), "include", "DX12"))
-            target:add("defines", "DIRECTX_AGILITY_SDK_VERSION=618")
+            local agility = target:pkg("directx12-agility") or target:dep("vex_renderer"):pkg("directx12-agility")
+            -- The SDK version the executable exports is the minor version of the package.
+            target:add("defines", "DIRECTX_AGILITY_SDK_VERSION=" .. agility:version():split(".", {plain = true})[2])
             target:add("defines", "D3D12_AGILITY_SDK_ENABLED")
         end
     end)
@@ -60,7 +59,7 @@ rule("vex_renderer.deploy_runtime")
 
         if is_plat("windows") and vex:requireconf("configs", "backend") == "dx12" then
             -- D3D12 Agility SDK DLLs come from xrepo's directx12-agility package,
-            -- not Vex's internal _deps/ (see thirdparty/xmake.lua).
+            -- which Vex was built against (see thirdparty/packages/vex.lua).
             local agility = target:pkg("directx12-agility") or target:dep("vex_renderer"):pkg("directx12-agility")
             if agility then
                 local agility_bin = path.join(agility:installdir(), "bin")
