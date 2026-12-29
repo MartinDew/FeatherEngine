@@ -298,12 +298,20 @@ public:
 
 	const T* data() const noexcept { return _data; }
 
+	T* data_w() const noexcept
+	{
+		_ensure_unique();
+		return _data;
+	}
+
 	// Writing is explicit, and clones a shared buffer first.
 	// The span stays valid until the size or capacity changes; take it again after copying the vector.
-	[[nodiscard]] std::span<T> write() {
+	[[nodiscard]] std::span<T> span_write() {
 		_ensure_unique();
 		return std::span<T>(_data, _size);
 	}
+
+
 
 	// Taken by value, so it may be a copy of an element of this vector.
 	void set(size_type pos, T value) {
