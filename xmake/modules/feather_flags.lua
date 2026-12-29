@@ -18,6 +18,9 @@ function apply(target)
 
     if want_static and is_plat("linux") and not is_clang() then
         target:add("ldflags", "-static-libgcc", "-static-libstdc++", {force = true})
+        -- -rdynamic would export this runtime too, and a shared library that throws (Slang, on a shader error)
+        -- would mix its unwinder with the system's and abort.
+        target:add("ldflags", "-Wl,--exclude-libs,libstdc++.a:libgcc.a:libgcc_eh.a", {force = true})
     end
 
     if has_config("enable_sanitizers") and is_mode("debug") and not is_msvc() then

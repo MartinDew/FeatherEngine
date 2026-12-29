@@ -33,7 +33,7 @@ Each directory declares an `enable_<name>` option and a target using the `feathe
 - defines `FEATHER_<NAME>_API` (empty when static, export attributes when shared) and `FMODULE_NAME`;
 - applies the same compile flags as every other target so BMIs are reused.
 
-The `feather` executable uses the `feather.binary` rule. It defines `FEATHER_<NAME>_ENABLED` for each enabled module, which `main/modules.cpp` uses to register the optional ones, and links static module archives whole-archive so no registration is dropped. On Linux it links with `-rdynamic` and sets rpaths so project libraries find the engine's symbols.
+The `feather` executable uses the `feather.binary` rule. It defines `FEATHER_<NAME>_ENABLED` for each enabled module, which `main/modules.cpp` uses to register the optional ones, and links static module archives whole-archive so no registration is dropped. On Linux it links with `-rdynamic` and sets rpaths so project libraries find the engine's symbols. The static C++ runtime is left out of those exports: a shared library that throws, as Slang does on a shader error, has to use one runtime throughout.
 
 ## Static and shared modules
 
