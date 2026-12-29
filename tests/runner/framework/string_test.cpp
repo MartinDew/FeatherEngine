@@ -439,3 +439,31 @@ TEST(Framework_String, ClearOnSharedLeavesTheOtherCopyAlone) {
 	EXPECT_EQ(a.view(), "keep");
 	EXPECT_TRUE(b.empty());
 }
+
+TEST(Framework_String, EditingASharedStringAllocatesOneFittingBuffer) {
+	const String original(std::string(100, 'a'));
+	String appended = original;
+	appended.append("bc");
+	EXPECT_EQ(appended.view(), std::string(100, 'a') + "bc");
+	EXPECT_EQ(appended.c_str()[102], '\0');
+
+	String grown = original;
+	grown.resize(103, 'z');
+	EXPECT_EQ(grown.view(), std::string(100, 'a') + "zzz");
+	EXPECT_EQ(grown.c_str()[103], '\0');
+
+	String shrunk = original;
+	shrunk.resize(3);
+	EXPECT_EQ(shrunk.view(), "aaa");
+	EXPECT_EQ(shrunk.c_str()[3], '\0');
+	EXPECT_EQ(shrunk.capacity(), 3u);
+	EXPECT_EQ(original.view(), std::string(100, 'a'));
+}
+
+TEST(Framework_String, ResizeToTheSameSizeStaysShared) {
+	const String original = "shared";
+	String copy = original;
+	copy.resize(copy.size());
+	EXPECT_TRUE(original.is_shared());
+	EXPECT_EQ(copy.view(), "shared");
+}
