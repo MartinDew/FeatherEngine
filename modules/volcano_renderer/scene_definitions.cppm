@@ -37,20 +37,29 @@ struct RenderVertex
 
 struct RenderLight
 {
+	Color color_and_intensity;
+	Vector3 direction;
+	LightType type;
+	Vector3 position;
+
+	TextureView shadow_map;
+	Matrix view_proj_matrix;
+	Matrix inv_view_proj_matrix;
+
 	struct GPU
 	{
 		Color color_and_intensity;
 		Vector3 direction;
 		u32 type;
 		Vector3 position;
-		float _pad;
+		vex::BindlessHandle shadow_map_handle;
 	};
 };
 
 struct RenderMesh
 {
-	u32 startElement = 0;
-	u32 elementCount = 0;
+	u32 start_element = 0;
+	u32 element_count = 0;
 
 	Ref<Mesh> mesh;
 

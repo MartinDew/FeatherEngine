@@ -27,22 +27,18 @@ struct VSOutput
 VSOutput VSMain(uint vertexId : SV_VertexID)
 {
 	ConstantBuffer<Scene> sceneBuffer = GetBindlessResource(Uniforms.sceneDataBuffer);
-
-	StructuredBuffer<Mesh> meshesBuffer = GetBindlessResource(sceneBuffer.meshBufferHandle);
-	Mesh mesh = meshesBuffer[Uniforms.meshId];
-
-    StructuredBuffer<Vertex> vertexBuffer = GetBindlessResource(mesh.vertexBufferHandle);
-	Vertex vertex = vertexBuffer[vertexId];
-
 	ConstantBuffer<View> viewDataBuffer = GetBindlessResource(sceneBuffer.viewBufferHandle);
-	StructuredBuffer<Object> objectDataBuffer = GetBindlessResource(sceneBuffer.objectBufferHandle);
-	Object object = objectDataBuffer[Uniforms.objectId];
+	StructuredBuffer<Mesh> meshesBuffer = GetBindlessResource(sceneBuffer.meshBufferHandle);
+	StructuredBuffer<Object> objectBuffer = GetBindlessResource(sceneBuffer.objectBufferHandle);
+    StructuredBuffer<Vertex> vertexBuffer = GetBindlessResource(meshesBuffer[Uniforms.meshId].vertexBufferHandle);
+
+	Object object = objectBuffer[Uniforms.objectId];
+	Vertex vertex = vertexBuffer[vertexId];
 
     VSOutput vs;
     vs.uv = vertex.uv;
     vs.worldPos = mul(object.modelMatrix, float4(vertex.position, 1)).xyz;
     vs.position = mul(viewDataBuffer.projMatrix, mul(viewDataBuffer.viewMatrix, float4(vs.worldPos, 1)));
-
 	vs.normal = mul(transpose(object.invModelMatrix), float4(vertex.normal, 0)).xyz;
 	vs.tangent = mul(transpose(object.invModelMatrix), float4(vertex.tangent, 0)).xyz;
 	vs.bitangent = mul(transpose(object.invModelMatrix), float4(vertex.bitangent, 0)).xyz;

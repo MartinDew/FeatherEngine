@@ -17,19 +17,17 @@ namespace feather
 
 namespace buffer_helpers {
 
-void cache_buffer(vex::Graphics& gfx, vex::Buffer& outBuffer, const vex::BufferDesc& desc)
+void cache_buffer(vex::Graphics& gfx, vex::Buffer& out_buffer, const vex::BufferDesc& desc)
 {
-	if (outBuffer.handle != vex::GInvalidBufferHandle && outBuffer.desc.byteSize == desc.byteSize)
+	if (out_buffer.handle != vex::GInvalidBufferHandle)
 	{
-		return;
+		if (out_buffer.desc == desc)
+			return;
+
+		gfx.DestroyBuffer(out_buffer);
 	}
 
-	if (outBuffer.handle != vex::GInvalidBufferHandle)
-	{
-		gfx.DestroyBuffer(outBuffer);
-	}
-
-	outBuffer = gfx.CreateBuffer(desc);
+	out_buffer = gfx.CreateBuffer(desc);
 }
 
 void cache_upload_buffer(RenderContext& rc, vex::Buffer& outBuffer, const vex::BufferDesc& desc, std::span<const std::byte> bytes) {
@@ -51,15 +49,11 @@ namespace texture_helpers {
 
 void cache_texture(vex::Graphics& gfx, vex::Texture& out_tex, const vex::TextureDesc& desc)
 {
-	if (out_tex.handle != vex::GInvalidTextureHandle
-		&& out_tex.desc.width == desc.width
-		&& out_tex.desc.height == desc.height)
-	{
-		return;
-	}
-
 	if (out_tex.handle != vex::GInvalidTextureHandle)
 	{
+		if (out_tex.desc == desc)
+			return;
+
 		gfx.DestroyTexture(out_tex);
 	}
 

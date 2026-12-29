@@ -63,7 +63,21 @@ namespace primitive_draw_interface
         vex::Span<const vex::ResourceBinding> trackedResources
     );
 
-    // Shortcut for material
+	void draw_mesh(
+		RenderContext& rc,
+
+		std::span<const vex::RenderTargetBinding> renderTargets,
+		const std::optional<vex::DepthStencilBinding>& depthStencil,
+
+		const GeometrySource& geomSource,
+		vex::ShaderKey vertexShader,
+		const ElementRange& elementRange,
+
+		vex::ConstantBinding constantBinding,
+		vex::Span<const vex::ResourceBinding> trackedResources
+	);
+
+
     void draw_mesh(
         RenderContext& rc,
 
@@ -72,23 +86,9 @@ namespace primitive_draw_interface
 
         const GeometrySource& geomSource,
         vex::ShaderKey vertexShader,
-
         const ElementRange& elementRange,
-        const RenderMaterial& renderMaterial,
 
-        vex::ConstantBinding constantBinding,
-        vex::Span<const vex::ResourceBinding> trackedResources
-    );
-
-    // Deduces material from the mesh
-    void draw_mesh(
-        RenderContext& rc,
-
-        std::span<const vex::RenderTargetBinding> renderTargets,
-        const std::optional<vex::DepthStencilBinding>& depthStencil,
-
-        const RenderMesh& renderMesh,
-        const RenderMaterial& renderMaterial,
+        const RenderMaterial& render_material,
 
         vex::ConstantBinding constantBinding,
         vex::Span<const vex::ResourceBinding> trackedResources
@@ -100,14 +100,24 @@ namespace primitive_draw_interface
         std::span<const vex::RenderTargetBinding> renderTargets,
         const std::optional<vex::DepthStencilBinding>& depthStencil,
 
-        const GeometrySource& geomSource,
-        vex::ShaderKey vertexShader,
-
-        const RenderMesh& renderMesh,
+        const RenderMesh& render_mesh,
         const RenderMaterial& renderMaterial,
 
         vex::ConstantBinding constantBinding,
-        vex::Span<const vex::ResourceBinding> trackedResources);
+        vex::Span<const vex::ResourceBinding> trackedResources
+    );
+
+	void draw_mesh(
+		RenderContext& rc,
+
+		std::span<const vex::RenderTargetBinding> renderTargets,
+		const std::optional<vex::DepthStencilBinding>& depthStencil,
+
+		const RenderMesh& render_mesh,
+
+		vex::ConstantBinding constantBinding,
+		vex::Span<const vex::ResourceBinding> trackedResources
+	);
 }
 
 }

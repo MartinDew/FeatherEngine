@@ -142,6 +142,8 @@ void VolcanoRenderer::render_scene(RenderScene capture)
 
 	_upload_gpu_scene(rc, capture);
 
+	Shadows::draw_shadow_maps(rc, capture);
+
 	_resize_frame_buffers(rc);
 
 	_render_frame(rc, capture);
@@ -255,8 +257,8 @@ void VolcanoRenderer::_draw_entities(RenderContext& rc, const RenderScene& rende
 			rc,
 			{ { scene_color.get_rtv() } },
 			scene_depth.get_dsv(),
-			meshes[mesh_id],
-			materials[material_id],
+			_meshes[mesh_id],
+			_materials[material_id],
 			vex::ConstantBinding{PassUniforms{
 				.sceneBufferHandle = rc.gfx.GetBindlessHandle(scene_buffer.get_cbv()),
 				.object_id = object_id,
@@ -321,7 +323,7 @@ vex::BindlessHandle VolcanoRenderer::_update_view(RenderContext& rc, const Trans
 	Matrix projection_matrix = view_projection.get_matrix();
 	Matrix view_projection_matrix = view_matrix * projection_matrix;
 
-	view = RenderView::GPU{
+	_view = RenderView::GPU{
 		.viewMatrix = view_matrix,
 		.invViewMatrix = view_matrix.inverse(),
 		.projMatrix = projection_matrix,
@@ -331,7 +333,7 @@ vex::BindlessHandle VolcanoRenderer::_update_view(RenderContext& rc, const Trans
 		.cameraPosition = view_transform.position,
 	};
 
-	buffer_helpers::cache_upload_buffer(rc, *view_buffer, vex::BufferDesc::CreateUniformBufferDesc("Scene View", byte_utils::size_of(view)), byte_utils::as_bytes(view));
+	buffer_helpers::cache_upload_buffer(rc, *view_buffer, vex::BufferDesc::CreateUniformBufferDesc("Scene View", byte_utils::size_of(_view)), byte_utils::as_bytes(_view));
 
 	return _gfx.GetBindlessHandle(view_buffer.get_cbv());
 }
@@ -343,7 +345,7 @@ vex::BindlessHandle VolcanoRenderer::_update_meshes(RenderContext& rc, const Ren
 		_register_mesh(rc, entity.triangle_mesh.get());
 	}
 
-	return _upload_dirty_list_content<RenderMesh>(rc, meshes, mesh_buffer, "Mesh Buffer", [&](const RenderMesh& mesh) {
+	return _upload_dirty_list_content<RenderMesh>(rc, _meshes, mesh_buffer, "Mesh Buffer", [&](const RenderMesh& mesh) {
 		return RenderMesh::GPU{
 			.vertexBufferHandle = _gfx.GetBindlessHandle(mesh.vertex_buffer.get_srv()),
 		};
@@ -355,14 +357,14 @@ u32 VolcanoRenderer::_register_mesh(RenderContext& rc, MeshData* mesh_data)
 	if (_registered_meshes.contains(mesh_data))
 		return _registered_meshes[mesh_data];
 
-	u32 mesh_id = meshes.AllocateElement();
-	RenderMesh& mesh = meshes[mesh_id];
+	u32 mesh_id = _meshes.AllocateElement();
+	RenderMesh& mesh = _meshes[mesh_id];
 
 	const auto& vertices = mesh_data->get_vertices();
 	buffer_helpers::cache_upload_buffer(rc, *mesh.vertex_buffer, vex::BufferDesc::CreateVertexBufferDesc("Mesh VB", byte_utils::size_of(vertices)), byte_utils::as_bytes(vertices));
 
 	const auto& indices = mesh_data->get_indices();
-	mesh.elementCount = indices.size();
+	mesh.element_count = indices.size();
 	buffer_helpers::cache_upload_buffer(rc, *mesh.index_buffer, vex::BufferDesc::CreateIndexBufferDesc("Mesh IB", byte_utils::size_of(indices)), byte_utils::as_bytes(indices));
 
 	_registered_meshes[mesh_data] = mesh_id;
@@ -376,7 +378,7 @@ vex::BindlessHandle VolcanoRenderer::_update_materials(RenderContext& rc, const 
 		_register_material(rc, entity.material.get());
 	}
 
-	return _upload_dirty_list_content<RenderMaterial>(rc, materials, material_buffer, "Materials Buffer", [&](const RenderMaterial& material) {
+	return _upload_dirty_list_content<RenderMaterial>(rc, _materials, material_buffer, "Materials Buffer", [&](const RenderMaterial& material) {
 		return RenderMaterial::GPU{
 			.diffuse = material.diffuse,
 			.emissive = material.emissive,
@@ -401,9 +403,9 @@ u32 VolcanoRenderer::_register_material(RenderContext& rc, const Material* mater
 	fassert(material->is_of_type(PBRMaterial::get_class_static()));
 	const PBRMaterial* pbr_material = object_cast<const PBRMaterial>(material);
 
-	u32 material_id = materials.AllocateElement();
+	u32 material_id = _materials.AllocateElement();
 
-	RenderMaterial& render_material = materials[material_id];
+	RenderMaterial& render_material = _materials[material_id];
     render_material.diffuse = pbr_material->get_diffuse_factor();
     render_material.metallic = pbr_material->get_metallic_factor();
     render_material.roughness = pbr_material->get_roughness_factor();
@@ -481,30 +483,39 @@ vex::BindlessHandle VolcanoRenderer::_update_entities(RenderContext& rc, const R
 
 vex::BindlessHandle VolcanoRenderer::_update_lights(RenderContext& rc, const RenderScene& render_scene)
 {
-	const auto& scene_lights = render_scene.get_lights();
-
-	std::vector<RenderLight::GPU> lights;
-	lights.resize(render_scene.get_light_count());
-	for (u32 light_id = 0; light_id < lights.size(); ++light_id)
+	const CowVector<Light>& scene_lights = render_scene.get_lights();
+	for (u32 light_id = 0; light_id < scene_lights.size(); ++light_id)
 	{
-		auto& scene_light = scene_lights[light_id];
-		auto& gpu_light = lights[light_id];
+		if (light_id >= _lights.Count())
+			_lights.AllocateElement();
 
-		gpu_light.direction = scene_light.direction.normalized();
-		gpu_light.color_and_intensity = Color{ scene_light.color.r, scene_light.color.g, scene_light.color.b, scene_light.intensity };
-		gpu_light.position = scene_light.position;
-		gpu_light.type = static_cast<u32>(scene_light.type);
+		const Light& scene_light = scene_lights[light_id];
+		RenderLight& light = _lights[light_id];
+
+		light.direction = scene_light.direction.normalized();
+		light.color_and_intensity = Color{ scene_light.color.r, scene_light.color.g, scene_light.color.b, scene_light.intensity };
+		light.position = scene_light.position;
+		light.type = scene_light.type;
+		Shadows::cache_shadow_map(rc, light, light_id);
+
+		_lights.DirtyElement(light_id);
 	}
 
-	buffer_helpers::cache_upload_buffer_grow_only(rc, *lights_buffer, vex::BufferDesc::CreateGenericBufferDesc("Scene Lights", byte_utils::size_of(lights)), byte_utils::as_bytes(lights));
-
-	return _gfx.GetBindlessHandle(lights_buffer.get_srv());
+	return _upload_dirty_list_content<RenderLight>(rc, _lights, lights_buffer, "Scene Lights", [&](const RenderLight& light){
+		return RenderLight::GPU{
+			.color_and_intensity = light.color_and_intensity,
+			.direction = light.direction,
+			.type = static_cast<u32>(light.type),
+			.position = light.position,
+			.shadow_map_handle = vex_helpers::get_bindless_handle_checked(rc, light.shadow_map.get_srv_checked()),
+		};
+	});
 }
 
 void VolcanoRenderer::modify_shader_defines(std::vector<vex::ShaderDefine>& out_defines)
 {
 	out_defines.emplace_back("ENVIRONMENT_TYPE", std::to_string(std::to_underlying(_environment.get_type())));
-	out_defines.emplace_back("HWRT_ENABLE", false ? "1" : "0");
+	out_defines.emplace_back("HWRT_ENABLE", "0");
 	out_defines.emplace_back("RAY_TRACED_SHADOWS", "1");
 }
 

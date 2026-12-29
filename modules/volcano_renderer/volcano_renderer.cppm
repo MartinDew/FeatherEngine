@@ -13,6 +13,7 @@ import :render_context;
 import :scene_definitions;
 import :environment;
 import :dirty_free_list;
+import :shadows;
 
 export namespace feather {
 
@@ -48,11 +49,12 @@ protected:
 	void _compile_material_shader(MaterialShader& shader) override;
 
 private:
-	RenderGPUScene::GPU scene;
-	RenderView::GPU view;
+	RenderGPUScene::GPU _scene;
+	RenderView::GPU _view;
 
-	DirtyFreeList<RenderMesh> meshes;
-	DirtyFreeList<RenderMaterial> materials;
+	DirtyFreeList<RenderMesh> _meshes;
+	DirtyFreeList<RenderMaterial> _materials;
+	DirtyFreeList<RenderLight> _lights;
 
 	RenderContext _create_render_context(vex::QueueType queue_type = vex::QueueType::Graphics);
 	vex::SyncToken _submit_context(RenderContext&& rc);
@@ -82,12 +84,15 @@ private:
 	vex::ShaderCompiler _shader_compiler;
 
 	Environment _environment;
+	Shadows _shadows;
 
 	std::unordered_map<const Material*, u32> _registered_materials;
 	std::unordered_map<const MeshData*, u32> _registered_meshes;
 	std::unordered_map<const Texture*, vex::Texture> _registered_textures;
 
 	std::vector<std::variant<vex::Buffer, vex::Texture>> _defered_deletions;
+
+	friend Shadows;
 };
 
 

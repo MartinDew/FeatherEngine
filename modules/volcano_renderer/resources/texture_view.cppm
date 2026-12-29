@@ -4,6 +4,8 @@ import Vex;
 import feather.core;
 import :base_types;
 
+namespace feather {
+
 class TextureView
 {
     vex::Texture texture;
@@ -19,80 +21,88 @@ public:
     const vex::Texture& operator*() const { return texture; }
     const vex::Texture* operator->() const { return &texture; }
 
-    vex::TextureBinding get_srv() const;
-    vex::TextureBinding get_srv_checked() const;
+    vex::TextureBinding get_srv(const vex::TextureSubresource& subresource = {}) const;
+    vex::TextureBinding get_srv_checked(const vex::TextureSubresource& subresource = {}) const;
 
-    vex::TextureBinding get_uav() const;
-    vex::TextureBinding get_uav_checked() const;
+    vex::TextureBinding get_uav(const vex::TextureSubresource& subresource = {}) const;
+    vex::TextureBinding get_uav_checked(const vex::TextureSubresource& subresource = {}) const;
 
-    vex::DepthStencilBinding get_dsv() const;
-    vex::DepthStencilBinding get_dsv_checked() const;
+    vex::DepthStencilBinding get_dsv(u32 first_depth_slice = 0, u32 slice_count = 1, u16 mip = 0) const;
+    vex::DepthStencilBinding get_dsv_checked(u32 first_depth_slice = 0, u32 slice_count = 1, u16 mip = 0) const;
 
-    vex::RenderTargetBinding get_rtv() const;
-    vex::RenderTargetBinding get_rtv_checked() const;
+    vex::RenderTargetBinding get_rtv(u32 first_depth_slice = 0, u32 slice_count = 1, u16 mip = 0) const;
+    vex::RenderTargetBinding get_rtv_checked(u32 first_depth_slice = 0, u32 slice_count = 1, u16 mip = 0) const;
+
+	bool is_valid() const;
 };
 
-inline vex::TextureBinding TextureView::get_srv() const
+inline vex::TextureBinding TextureView::get_srv(const vex::TextureSubresource& subresource) const
 {
-    fassert(texture.handle.IsValid());
+    fassert(is_valid());
     fassert((texture.desc.usage & vex::TextureUsage::ShaderRead) != 0);
-    return { texture, vex::TextureBindingUsage::ShaderRead };
+    return { .texture = texture, .usage = vex::TextureBindingUsage::ShaderRead, .subresource = subresource };
 }
 
-inline vex::TextureBinding TextureView::get_srv_checked() const
+inline vex::TextureBinding TextureView::get_srv_checked(const vex::TextureSubresource& subresource) const
 {
-    if (!texture.handle.IsValid())
+    if (!is_valid())
     {
         return {};
     }
-    return get_srv();
+    return get_srv(subresource);
 }
 
-inline vex::TextureBinding TextureView::get_uav() const
+inline vex::TextureBinding TextureView::get_uav(const vex::TextureSubresource& subresource) const
 {
-    fassert(texture.handle.IsValid());
+    fassert(is_valid());
     fassert((texture.desc.usage & vex::TextureUsage::ShaderReadWrite) != 0);
-    return { texture, vex::TextureBindingUsage::ShaderReadWrite };
+    return { .texture = texture, .usage = vex::TextureBindingUsage::ShaderReadWrite, .subresource = subresource };
 }
 
-inline vex::TextureBinding TextureView::get_uav_checked() const
+inline vex::TextureBinding TextureView::get_uav_checked(const vex::TextureSubresource& subresource) const
 {
-    if (!texture.handle.IsValid())
+    if (!is_valid())
     {
         return {};
     }
-    return get_uav();
+    return get_uav(subresource);
 }
 
-inline vex::DepthStencilBinding TextureView::get_dsv() const
+inline vex::DepthStencilBinding TextureView::get_dsv(u32 first_depth_slice, u32 slice_count, u16 mip) const
 {
-    fassert(texture.handle.IsValid());
+    fassert(is_valid());
     fassert((texture.desc.usage & vex::TextureUsage::DepthStencil) != 0);
-    return { texture };
+    return { .texture = texture, .mip = mip, .startDepthSlice = first_depth_slice, .depthSliceCount = slice_count };
 }
 
-inline vex::DepthStencilBinding TextureView::get_dsv_checked() const
+inline vex::DepthStencilBinding TextureView::get_dsv_checked(u32 first_depth_slice, u32 slice_count, u16 mip) const
 {
-    if (!texture.handle.IsValid())
+    if (!is_valid())
     {
         return {};
     }
-    return get_dsv();
+    return get_dsv(mip, first_depth_slice, slice_count);
 }
 
-inline vex::RenderTargetBinding TextureView::get_rtv() const
+inline vex::RenderTargetBinding TextureView::get_rtv(u32 first_depth_slice, u32 slice_count, u16 mip) const
 {
-    fassert(texture.handle.IsValid());
+    fassert(is_valid());
     fassert((texture.desc.usage & vex::TextureUsage::RenderTarget) != 0);
-    return { texture };
+    return { .texture = texture, .startDepthSlice = first_depth_slice, .depthSliceCount = slice_count };
 }
 
-inline vex::RenderTargetBinding TextureView::get_rtv_checked() const
+inline vex::RenderTargetBinding TextureView::get_rtv_checked(u32 first_depth_slice, u32 slice_count, u16 mip) const
 {
-    if (!texture.handle.IsValid())
+    if (!is_valid())
     {
         return {};
     }
-    return get_rtv();
+    return get_rtv(mip, first_depth_slice, slice_count);
 }
 
+bool TextureView::is_valid() const
+{
+	return texture.handle.IsValid();
+}
+
+} //namespace feather

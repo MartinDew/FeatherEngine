@@ -87,12 +87,37 @@ void draw_mesh(
 }
 
 void draw_mesh(
+		RenderContext& rc,
+		std::span<const vex::RenderTargetBinding> renderTargets,
+		const std::optional<vex::DepthStencilBinding>& depthStencil,
+
+		const GeometrySource& geomSource,
+		vex::ShaderKey vertexShader,
+		const ElementRange& elementRange,
+
+		vex::ConstantBinding constantBinding,
+		vex::Span<const vex::ResourceBinding> trackedResources
+)
+{
+	draw_mesh(
+		rc,
+		renderTargets, depthStencil,
+		geomSource, vertexShader, elementRange,
+		std::nullopt,
+		vex::RasterizerState{},
+		OpaqueDepthStencilState,
+		vex::ColorBlendState{},
+		constantBinding,
+		trackedResources);
+}
+
+void draw_mesh(
 	RenderContext& rc,
 
 	std::span<const vex::RenderTargetBinding> renderTargets,
 	const std::optional<vex::DepthStencilBinding>& depthStencil,
 
-	const RenderMesh& renderMesh,
+	const RenderMesh& render_mesh,
 	const RenderMaterial& renderMaterial,
 
 	vex::ConstantBinding constantBinding,
@@ -107,10 +132,38 @@ void draw_mesh(
 	draw_mesh(rc,
 		renderTargets,
 		depthStencil,
-		GeometrySource{ .indexBuffer = { .buffer = *renderMesh.index_buffer } },
+		GeometrySource{ .indexBuffer = { .buffer = *render_mesh.index_buffer } },
 		std::move(vsKey),
-		renderMesh,
+		ElementRange{ .start_element = render_mesh.start_element, .element_count = render_mesh.element_count },
 		renderMaterial,
+		constantBinding,
+		trackedResources);
+}
+
+void draw_mesh(
+	RenderContext& rc,
+
+	std::span<const vex::RenderTargetBinding> renderTargets,
+	const std::optional<vex::DepthStencilBinding>& depthStencil,
+
+	const RenderMesh& render_mesh,
+
+	vex::ConstantBinding constantBinding,
+	vex::Span<const vex::ResourceBinding> trackedResources
+)
+{
+	vex::ShaderKey vsKey{
+		.filepath = FileSystem::get()->to_disk_path("engine://shaders/mesh_rendering/pbr_material.hlsl").string(),
+		.entryPoint = "VSMain",
+		.type = vex::ShaderType::VertexShader,
+	};
+
+	draw_mesh(rc,
+		renderTargets,
+		depthStencil,
+		GeometrySource{ .indexBuffer = { .buffer = *render_mesh.index_buffer } },
+		std::move(vsKey),
+		ElementRange{ .start_element = render_mesh.start_element, .element_count = render_mesh.element_count },
 		constantBinding,
 		trackedResources);
 }
@@ -123,9 +176,9 @@ void draw_mesh(
 
 	const GeometrySource& geomSource,
 	vex::ShaderKey vertexShader,
-
 	const ElementRange& elementRange,
-	const RenderMaterial& renderMaterial,
+
+	const RenderMaterial& render_material,
 
 	vex::ConstantBinding constantBinding,
 	vex::Span<const vex::ResourceBinding> trackedResources)
@@ -136,8 +189,8 @@ void draw_mesh(
 		.type = vex::ShaderType::PixelShader,
 	};
 
-	setup_material_defines(renderMaterial, psKey.defines);
-	setup_material_defines(renderMaterial, vertexShader.defines);
+	setup_material_defines(render_material, psKey.defines);
+	setup_material_defines(render_material, vertexShader.defines);
 
 	draw_mesh(rc,
 		renderTargets,
@@ -146,37 +199,12 @@ void draw_mesh(
 		std::move(vertexShader),
 		elementRange,
 		psKey,
-		get_rasterizer_state_from_material(renderMaterial),
-		get_depth_stencil_state_from_material(renderMaterial),
-		get_color_blend_state_from_material(renderMaterial),
+		get_rasterizer_state_from_material(render_material),
+		get_depth_stencil_state_from_material(render_material),
+		get_color_blend_state_from_material(render_material),
 		constantBinding, trackedResources);
 }
 
-void draw_mesh(
-	RenderContext& rc,
-
-	std::span<const vex::RenderTargetBinding> renderTargets,
-	const std::optional<vex::DepthStencilBinding>& depthStencil,
-
-	const GeometrySource& geomSource,
-	vex::ShaderKey vertexShader,
-
-	const RenderMesh& renderMesh,
-	const RenderMaterial& renderMaterial,
-
-	vex::ConstantBinding constantBinding,
-	vex::Span<const vex::ResourceBinding> trackedResources)
-{
-	draw_mesh(rc,
-		renderTargets,
-		depthStencil,
-		geomSource,
-		std::move(vertexShader),
-		ElementRange{ renderMesh.startElement, renderMesh.elementCount },
-		renderMaterial,
-		constantBinding,
-		trackedResources);
-}
 
 }
 }

@@ -6,7 +6,7 @@ struct Light
     float3 direction;
     uint type;
     float3 position;
-    float _pad;
+    uint shadow_map_handle;
 };
 
 #define DIRECTIONAL_LIGHT_TYPE 0

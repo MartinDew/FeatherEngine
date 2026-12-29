@@ -12,7 +12,7 @@ struct RenderContext;
 
 namespace buffer_helpers
 {
-	void cache_buffer(vex::Graphics& gfx, vex::Buffer& outBuffer, const vex::BufferDesc& desc);
+	void cache_buffer(vex::Graphics& gfx, vex::Buffer& out_buffer, const vex::BufferDesc& desc);
 	void cache_upload_buffer(RenderContext& rc, vex::Buffer& outBuffer, const vex::BufferDesc& desc, std::span<const std::byte> bytes);
 	void cache_upload_buffer_grow_only(RenderContext& rc, vex::Buffer& outBuffer, vex::BufferDesc desc, std::span<const std::byte> bytes);
 };
