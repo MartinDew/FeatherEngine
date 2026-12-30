@@ -84,6 +84,29 @@ ResourceLoader::ResourceLoader() {
 	});
 };
 
+// A file this thread is loading, listed for as long as the scope lives.
+class LoadingScope {
+	struct Entry {
+		String key;
+		Resource* resource;
+	};
+	static std::vector<Entry>& _get_entries() {
+		thread_local std::vector<Entry> entries;
+		return entries;
+	}
+
+public:
+	LoadingScope(const String& key, Resource& resource) { _get_entries().push_back({ key, &resource }); }
+	~LoadingScope() { _get_entries().pop_back(); }
+	LoadingScope(const LoadingScope&) = delete;
+	LoadingScope& operator=(const LoadingScope&) = delete;
+
+	static Ref<Resource> find(const String& key) {
+		auto it = std::ranges::find(_get_entries(), key, &Entry::key);
+		return it == _get_entries().end() ? Ref<Resource>() : Ref<Resource>(it->resource);
+	}
+};
+
 static String strip_extension(const Path& path) {
 	const std::string ext = path.extension().string();
 	return String(std::string_view(ext).substr(ext.starts_with('.') ? 1 : 0));
@@ -99,19 +122,27 @@ Ref<Resource> ResourceLoader::load(const Path& path) {
 	if (Ref<Resource> cached = registry._get_by_path(key))
 		return cached;
 
+	// Asked for again while it loads, by a listener or an asset that refers back to it.
+	if (Ref<Resource> loading = LoadingScope::find(key))
+		return loading;
+
 	if (extension.empty()) {
 		std::cerr << "ResourceLoader: Cannot load resource without extension: " << path << std::endl;
 		return nullptr;
 	}
 
-	for (const auto& loader : self._format_loaders) {
+	// Copied, not referenced: loading an extension can register more loaders, which reallocates the list.
+	for (const std::shared_ptr<ResourceFormatLoader> loader : self._format_loaders) {
 		if (loader->recognize_extension(extension)) {
 			Ref<Resource> res = loader->instantiate(disk_path);
 			if (!res)
 				return nullptr;
 			registry._set_resource_rid(*res, _get_file_rid(disk_path, key));
-			registry.on_preload.execute(res);
-			loader->load(res, disk_path);
+			{
+				LoadingScope scope(key, *res);
+				registry.on_preload.execute(res);
+				loader->load(res, disk_path);
+			}
 			// Cached only once loaded, so a concurrent load never finds a half-filled resource.
 			Ref<Resource> cached = registry._cache(*res);
 			if (cached != res)

@@ -34,6 +34,24 @@ size_t read_saved_rid(const Path& path) {
 	return static_cast<size_t>(entries->front().second.as<int64_t>().value_or(0));
 }
 
+// Registers other loaders while it loads, as an extension's entry point can.
+class RegisteringFormatLoader : public ResourceFormatLoader {
+public:
+	std::vector<std::shared_ptr<ResourceFormatLoader>> registered;
+
+	bool recognize_extension(std::string_view extension) const override { return extension == "freg"; }
+
+protected:
+	Ref<Resource> instantiate(const Path& path) override { return make_ref<TestResource>(); }
+	void load(const Ref<Resource>& resource, const Path& path) override {
+		// Enough to make the loader list reallocate.
+		for (int i = 0; i < 64; ++i) {
+			registered.push_back(std::make_shared<TestManualFormatLoader>(i));
+			loader().add_resource_format_loader(registered.back());
+		}
+	}
+};
+
 } // namespace
 
 TEST(Resources_ResourceLoader, FormatLoadersRegisterThemselvesThroughClassDB) {
@@ -150,6 +168,18 @@ TEST(Resources_ResourceLoader, AddAndRemoveFormatLoader) {
 	EXPECT_EQ(loader().load("res://manual_one.fman"), resource);
 }
 
+TEST(Resources_ResourceLoader, LoadingMayRegisterMoreFormatLoaders) {
+	ProjectScope project;
+	write("res://registers.freg", "x");
+	auto registering = std::make_shared<RegisteringFormatLoader>();
+	loader().add_resource_format_loader(registering);
+	EXPECT_NE(loader().load("res://registers.freg"), nullptr);
+	EXPECT_EQ(registering->registered.size(), 64u);
+	for (const auto& registered : registering->registered)
+		loader().remove_resource_format_loader(registered);
+	loader().remove_resource_format_loader(registering);
+}
+
 TEST(Resources_ResourceLoader, RemovingAnUnknownLoaderIsHarmless) {
 	loader().remove_resource_format_loader(std::make_shared<TestManualFormatLoader>(1));
 	loader().remove_resource_format_loader(nullptr);
@@ -245,6 +275,29 @@ TEST(Resources_ResourceLoader, AMovedFileKeepsItsRid) {
 	ASSERT_NE(moved, nullptr);
 	EXPECT_EQ(moved->get_rid(), rid);
 	EXPECT_EQ(ResourceRegistry::get()->get_path(rid), Path("res://move_to.ftest"));
+}
+
+TEST(Resources_ResourceLoader, AFileMovedWhileHeldIsLoadedFromItsNewPath) {
+	ProjectScope project;
+	write("res://held_from.ftest", "old");
+	auto held = loader().load<TestResource>("res://held_from.ftest");
+	ASSERT_NE(held, nullptr);
+	const RID rid = held->get_rid();
+	ASSERT_TRUE(FileSystem::get()->rename("res://held_from.ftest", "res://held_to.ftest"));
+	ASSERT_TRUE(FileSystem::get()->rename("res://held_from.ftest.import", "res://held_to.ftest.import"));
+	write("res://held_to.ftest", "new");
+
+	const auto moved = loader().load<TestResource>("res://held_to.ftest");
+	ASSERT_NE(moved, nullptr);
+	EXPECT_EQ(moved->get_text(), "new");
+	EXPECT_EQ(moved->get_path().filename(), Path("held_to.ftest"));
+	EXPECT_EQ(moved->get_rid(), rid);
+	EXPECT_EQ(held->get_text(), "old");
+
+	// Freeing the old resource leaves the RID with the new one.
+	held.reset();
+	EXPECT_EQ(ResourceRegistry::get()->get_by_rid(rid), moved);
+	EXPECT_EQ(loader().load(rid), moved);
 }
 
 TEST(Resources_ResourceLoader, LoadsAnUnloadedFileByRid) {

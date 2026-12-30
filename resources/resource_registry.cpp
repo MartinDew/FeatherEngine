@@ -36,7 +36,8 @@ void ResourceRegistry::_remove(Resource& resource) {
 	{
 		std::scoped_lock lock(_mutex);
 		auto it = _resources.find(rid);
-		// Two resources share a RID when their file is loaded again before the first is removed; the RID stays in use.
+		// Two resources share a RID when their file is loaded again, from the same place or after a move, before the
+		// first is removed; the RID stays in use.
 		if (it == _resources.end() || it->second.resource != &resource)
 			return;
 		_resources.erase(it);
@@ -47,8 +48,12 @@ void ResourceRegistry::_remove(Resource& resource) {
 void ResourceRegistry::_set_path_rid_locked(const String& key, RID rid) {
 	if (auto it = _rid_by_path.find(key); it != _rid_by_path.end())
 		_path_by_rid.erase(it->second);
-	if (auto it = _path_by_rid.find(rid); it != _path_by_rid.end())
+	if (auto it = _path_by_rid.find(rid); it != _path_by_rid.end() && it->second != key) {
 		_rid_by_path.erase(it->second);
+		// A resource still held from the old path has that file's data, so it can't stand in for this one.
+		if (auto held = _resources.find(rid); held != _resources.end())
+			held->second.is_cached = false;
+	}
 	_rid_by_path[key] = rid;
 	_path_by_rid[rid] = key;
 }

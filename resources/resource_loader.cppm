@@ -32,7 +32,8 @@ class FEATHER_RESOURCES_API ResourceLoader final : public Reflected, public Sing
 public:
 	ResourceLoader();
 
-	// The loaded resource for `path`, loading it first when nothing holds it. Null when it can't be loaded.
+	// The loaded resource for `path`, loading it first when nothing holds it. Null when it can't be loaded. Asked for
+	// while the same thread is loading it, returns it as it is so far.
 	Ref<Resource> load(const Path& path);
 	template <std::derived_from<Resource> T>
 	Ref<T> load(const Path& path) {

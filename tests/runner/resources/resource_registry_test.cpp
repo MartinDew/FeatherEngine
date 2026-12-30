@@ -238,6 +238,27 @@ TEST(Resources_ResourceRegistry, AFailedLoadFiresNothing) {
 	EXPECT_TRUE(log.events.empty());
 }
 
+TEST(Resources_ResourceRegistry, LoadingAFileFromItsOwnLoadReturnsTheSameResource) {
+	ProjectScope project;
+	ASSERT_TRUE(FileSystem::get()->write_text("res://reentrant.ftest", "x"));
+	int preloads = 0;
+	Ref<Resource> by_path;
+	Ref<Resource> by_rid;
+	Subscription subscription(registry().on_preload, [&](const Ref<Resource>& resource) {
+		// Bounded, so a regression fails instead of overflowing the stack.
+		if (++preloads > 5)
+			return;
+		by_path = ResourceLoader::get()->load("res://reentrant.ftest");
+		by_rid = ResourceLoader::get()->load(resource->get_rid());
+	});
+	const auto resource = ResourceLoader::get()->load("res://reentrant.ftest");
+	ASSERT_NE(resource, nullptr);
+	EXPECT_EQ(preloads, 1);
+	EXPECT_EQ(by_path, resource);
+	EXPECT_EQ(by_rid, resource);
+	EXPECT_TRUE(resource->is_loaded());
+}
+
 TEST(Resources_ResourceRegistry, ALoadListenerMayLoadAnotherResource) {
 	ProjectScope project;
 	ASSERT_TRUE(FileSystem::get()->write_text("res://outer.ftest", "outer"));
