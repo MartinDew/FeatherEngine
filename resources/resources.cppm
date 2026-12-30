@@ -4,6 +4,7 @@ export import feather.core;
 
 export import :extension;
 export import :extension_format_loader;
+export import :render_resource;
 export import :material;
 export import :material_format_loader;
 export import :mesh;
