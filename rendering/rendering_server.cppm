@@ -26,7 +26,10 @@ class FEATHER_RENDERING_API RenderingServer : public Singleton<RenderingServer> 
 	static void _register_settings();
 
 	std::unique_ptr<Renderer> _renderer = nullptr;
+	ThreadSafeDelegate<Ref<Resource>>::id_t _load_listener = -1;
 	ThreadSafeDelegate<RID>::id_t _unload_listener = -1;
+
+	void _on_resource_loaded(const Ref<Resource>& resource);
 
 	std::array<RenderScene, 2> _buffers;
 	std::atomic<int> _write_idx { 0 };

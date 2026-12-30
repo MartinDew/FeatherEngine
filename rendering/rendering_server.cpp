@@ -41,6 +41,9 @@ void RenderingServer::_render_function() {
 }
 
 RenderingServer::RenderingServer() {
+	_load_listener = ResourceRegistry::get()->on_load.subscribe([this](const Ref<Resource>& resource) {
+		_on_resource_loaded(resource);
+	});
 	_unload_listener = ResourceRegistry::get()->on_unload.subscribe([this](RID rid) {
 		// The handle this server gave the resource. It doesn't give any yet, so there is never one to free.
 		const SID sid;
@@ -50,6 +53,7 @@ RenderingServer::RenderingServer() {
 }
 
 RenderingServer::~RenderingServer() {
+	ResourceRegistry::get()->on_load.remove(_load_listener);
 	ResourceRegistry::get()->on_unload.remove(_unload_listener);
 	_render_thread.request_stop();
 	_wait_cv.notify_all();
@@ -185,6 +189,11 @@ void RenderingServer::commit_scene_frame() {
 void RenderingServer::use_renderer(std::string_view name) {
 	_renderer = ClassDB::create_object<Renderer>(name);
 	fassert(_renderer.get(), std::format("Failed to create renderer of type {}", name));
+}
+
+void RenderingServer::_on_resource_loaded(const Ref<Resource>& resource) {
+	// Unimplemented. This is where the server will give the resource an SID. Runs on whichever thread loaded the
+	// resource.
 }
 
 void RenderingServer::free(SID sid) {
