@@ -265,7 +265,7 @@ TEST(Resources_ResourceRegistry, ALoadListenerMayLoadAnotherResource) {
 	ASSERT_TRUE(FileSystem::get()->write_text("res://inner.ftest", "inner"));
 	Ref<TestResource> inner;
 	Subscription subscription(registry().on_load, [&inner](const Ref<Resource>& resource) {
-		if (resource->get_path().filename() == "outer.ftest")
+		if (resource->get_path().get_file() == "outer.ftest")
 			inner = ResourceLoader::get()->load<TestResource>("res://inner.ftest");
 	});
 	const auto outer = ResourceLoader::get()->load("res://outer.ftest");

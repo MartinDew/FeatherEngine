@@ -90,10 +90,10 @@ void ResourceRegistry::_set_resource_rid(Resource& resource, RID rid) {
 		entry = Entry { .resource = &resource };
 }
 
-Path ResourceRegistry::get_path(RID rid) {
+String ResourceRegistry::get_path(RID rid) {
 	std::scoped_lock lock(_mutex);
 	auto it = _path_by_rid.find(rid);
-	return it == _path_by_rid.end() ? Path() : Path(it->second.view());
+	return it == _path_by_rid.end() ? String() : it->second;
 }
 
 // A resource stays in the map until ~Resource removes it, so a lookup can find one that is being destroyed;

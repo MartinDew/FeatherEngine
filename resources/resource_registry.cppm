@@ -66,7 +66,7 @@ public:
 	// Null once the resource's last reference is gone.
 	Ref<Resource> get_by_rid(RID rid);
 	// The file this RID belongs to, even when it isn't loaded. Empty for resources made in code.
-	Path get_path(RID rid);
+	String get_path(RID rid);
 };
 
 } // namespace feather

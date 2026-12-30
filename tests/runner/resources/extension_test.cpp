@@ -50,7 +50,7 @@ TEST(Resources_ExtensionFormatLoader, LibraryWithoutEntryPointIsSilentlyIgnored)
 		GTEST_SKIP() << "no libm found";
 
 	ProjectScope project;
-	std::filesystem::copy_file(std::filesystem::canonical(libm), project / "plain_lib.so");
+	std::filesystem::copy_file(std::filesystem::canonical(libm), to_fs(project / "plain_lib.so"));
 	testing::internal::CaptureStderr();
 	EXPECT_EQ(ResourceLoader::get()->load("res://plain_lib.so"), nullptr);
 	EXPECT_EQ(testing::internal::GetCapturedStderr(), "");

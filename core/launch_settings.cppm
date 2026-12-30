@@ -9,7 +9,7 @@ export namespace feather {
 
 // The command line: the project path plus a flag for every EngineSettings entry that asks for one.
 class FEATHER_CORE_API LaunchSettings : public Singleton<LaunchSettings> {
-	Path _project_path;
+	String _project_path;
 
 public:
 	enum class ParseResult {
@@ -24,7 +24,7 @@ public:
 	// Must run after every startup setting is registered, so --help lists them all.
 	ParseResult parse(int argc, char* argv[]);
 
-	const Path& get_project_path() const;
+	const String& get_project_path() const;
 };
 
 } //namespace feather

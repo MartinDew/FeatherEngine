@@ -10,25 +10,22 @@ ProjectSettings::~ProjectSettings() {}
 
 ProjectSettings::ProjectSettings() : _project_path(FileSystem::get_current_path()) {}
 
-bool ProjectSettings::init(const Path& project_path) {
+bool ProjectSettings::init(const String& project_path) {
 	auto& fs = *FileSystem::get();
 
 	// Absolute, so res:// paths and the resource cache keys built from them survive a working-directory change.
-	std::error_code ec;
-	_project_path = std::filesystem::absolute(fs.to_disk_path(project_path), ec).lexically_normal();
-	if (ec)
-		_project_path = project_path;
+	_project_path = fs.get_absolute_path(project_path);
 
 	// Ensure the project path exists
 	if (!fs.exists(_project_path)) {
-		std::cerr << "Project path does not exist: " << _project_path.string() << std::endl;
+		std::cerr << "Project path does not exist: " << _project_path << std::endl;
 		return false;
 	}
 
 	// Search for .fproj file
-	for (const Path& entry : fs.list_directory(_project_path)) {
-		if (fs.is_file(entry) && entry.extension() == ".fproj") {
-			_project_name = entry.stem().string();
+	for (const String& entry : fs.list_directory(_project_path)) {
+		if (fs.is_file(entry) && entry.get_extension() == "fproj") {
+			_project_name = entry.get_file().get_basename();
 			break;
 		}
 	}
@@ -44,7 +41,7 @@ bool ProjectSettings::init(const Path& project_path) {
 #endif
 
 	if (_project_name.empty()) {
-		std::cerr << "No .fproj file found in project directory: " << _project_path.string() << std::endl;
+		std::cerr << "No .fproj file found in project directory: " << _project_path << std::endl;
 		return false;
 	}
 

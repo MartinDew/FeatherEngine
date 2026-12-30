@@ -53,7 +53,7 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 	args::ArgumentParser parser { "Feather Engine" };
 	args::HelpFlag help { parser, "help", "Display this help menu", { 'h', "help" } };
 	args::Positional<std::string> project_path {
-		parser, "project path", "The path to the project directory", _project_path.string()
+		parser, "project path", "The path to the project directory", _project_path.to_std_string()
 	};
 	args::ValueFlagList<std::string> overrides {
 		parser, "key=value", "Set any setting by name; see --list-settings", { "set" }
@@ -149,7 +149,15 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 		return ParseResult::ExitFailure;
 	}
 
+#ifdef _WIN32
+	// argv is in the ANSI code page; the default value is already UTF-8.
+	if (project_path) {
+		const std::u8string utf8 = std::filesystem::path(project_path.Get()).generic_u8string();
+		_project_path = String(reinterpret_cast<const char*>(utf8.data()), utf8.size());
+	}
+#else
 	_project_path = project_path.Get();
+#endif
 
 	for (const auto& [name, flag] : flags) {
 		if (!*flag)
@@ -185,7 +193,7 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 	return ParseResult::Ok;
 }
 
-const Path& LaunchSettings::get_project_path() const {
+const String& LaunchSettings::get_project_path() const {
 	return _project_path;
 }
 

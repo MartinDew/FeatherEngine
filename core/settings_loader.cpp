@@ -9,15 +9,15 @@ namespace {
 using ParsedFile = std::expected<std::vector<TomlSerializer::Entry>, String>;
 
 // A missing file is an empty one: nothing was configured yet.
-ParsedFile parse_file(const Path& path) {
+ParsedFile parse_file(const String& path) {
 	const FileSystem& fs = *FileSystem::get();
 	if (!fs.exists(path))
 		return std::vector<TomlSerializer::Entry> {};
 
 	auto text = fs.read_text(path);
 	if (!text)
-		return std::unexpected(std::format("can't read {}", path.string()));
-	return TomlSerializer::parse(*text, path.string());
+		return std::unexpected(std::format("can't read {}", path));
+	return TomlSerializer::parse(*text, path);
 }
 
 } // namespace
@@ -52,13 +52,11 @@ void SettingsLoader::_load(std::span<File> files) {
 		for (const auto& [name, value] : file.entries) {
 			const auto info = settings.get_setting_info(name);
 			if (info && info->user_scope && file.scope && info->user_scope != file.scope) {
-				std::println(
-						std::cerr, "warning: {}: '{}' belongs in the other user settings file", file.path.string(), name
-				);
+				std::println(std::cerr, "warning: {}: '{}' belongs in the other user settings file", file.path, name);
 				continue;
 			}
 			if (auto applied = settings.set_setting(name, value, file.source); !applied)
-				std::println(std::cerr, "warning: {}: {}", file.path.string(), applied.error());
+				std::println(std::cerr, "warning: {}: {}", file.path, applied.error());
 		}
 	}
 }
@@ -68,14 +66,14 @@ void SettingsLoader::load_project() {
 	if (name.empty())
 		return;
 
-	_project_files = { File { Path(std::format("res://{}.fproj", name)), SettingSource::Project, std::nullopt } };
+	_project_files = { File { String::format("res://{}.fproj", name), SettingSource::Project, std::nullopt } };
 	_load(_project_files);
 }
 
 void SettingsLoader::load_user() {
 	_user_files = {
-		File { Path("user://machine.fsettings"), SettingSource::User, SettingScope::Machine },
-		File { Path("user://roaming.fsettings"), SettingSource::User, SettingScope::Roaming },
+		File { "user://machine.fsettings", SettingSource::User, SettingScope::Machine },
+		File { "user://roaming.fsettings", SettingSource::User, SettingScope::Roaming },
 	};
 	_load(_user_files);
 }
@@ -108,9 +106,9 @@ void SettingsLoader::save_user() const {
 
 #if EDITOR_BUILD
 bool SettingsLoader::create_project() const {
-	const Path path(std::format("res://{}.fproj", ProjectSettings::get()->get_project_name()));
+	const String path = String::format("res://{}.fproj", ProjectSettings::get()->get_project_name());
 	if (FileSystem::get()->exists(path)) {
-		std::println(std::cerr, "warning: {} already exists, not creating the project", path.string());
+		std::println(std::cerr, "warning: {} already exists, not creating the project", path);
 		return false;
 	}
 	return write_file(path, EngineSettings::get()->get_layer_values(SettingSource::Project));
@@ -122,10 +120,10 @@ void SettingsLoader::save_project() const {
 		_save(file);
 }
 
-bool SettingsLoader::write_file(const Path& path, std::span<const TomlSerializer::Entry> values) {
+bool SettingsLoader::write_file(const String& path, std::span<const TomlSerializer::Entry> values) {
 	auto text = TomlSerializer::serialize(values);
 	if (!text) {
-		std::println(std::cerr, "warning: not saving {}: {}", path.string(), text.error());
+		std::println(std::cerr, "warning: not saving {}: {}", path, text.error());
 		return false;
 	}
 
@@ -134,13 +132,12 @@ bool SettingsLoader::write_file(const Path& path, std::span<const TomlSerializer
 		return true;
 
 	// Written beside the file and renamed over it, so a crash mid-write leaves the old file whole.
-	Path temporary = path;
-	temporary += ".tmp";
+	const String temporary = path + ".tmp";
 	if (fs.write_text(temporary, *text) && fs.rename(temporary, path))
 		return true;
 
 	fs.remove(temporary);
-	std::println(std::cerr, "warning: couldn't save {}", path.string());
+	std::println(std::cerr, "warning: couldn't save {}", path);
 	return false;
 }
 

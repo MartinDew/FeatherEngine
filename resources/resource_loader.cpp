@@ -6,21 +6,20 @@ import std.compat;
 
 namespace feather {
 
-static Path import_path(Path path) {
-	path += ".import";
-	return path;
+static String import_path(const String& path) {
+	return path + ".import";
 }
 
-std::expected<std::optional<RID>, String> ResourceLoader::_read_rid(const Path& path) {
-	const Path import_file = import_path(path);
+std::expected<std::optional<RID>, String> ResourceLoader::_read_rid(const String& path) {
+	const String import_file = import_path(path);
 	auto text = FileSystem::get()->read_text(import_file);
 	if (!text) {
 		if (FileSystem::get()->exists(import_file))
-			return std::unexpected(String::format("{}: can't be read", import_file.string()));
+			return std::unexpected(String::format("{}: can't be read", import_file));
 		return std::nullopt;
 	}
 
-	auto entries = TomlSerializer::parse(*text, import_file.string());
+	auto entries = TomlSerializer::parse(*text, import_file);
 	if (!entries)
 		return std::unexpected(entries.error());
 
@@ -36,17 +35,16 @@ std::expected<std::optional<RID>, String> ResourceLoader::_read_rid(const Path& 
 
 RID ResourceLoader::_get_file_rid(const String& engine_path) {
 	// Symlinks are resolved in an engine path, so a link shares the import file of its target.
-	const Path path(engine_path.view());
 	auto& fs = *FileSystem::get();
 	auto& registry = *ResourceRegistry::get();
-	if (!fs.is_file(path))
+	if (!fs.is_file(engine_path))
 		return registry._get_path_rid(engine_path);
 
 	// Keeps another thread from reading an import file that is half written.
 	static std::mutex mutex;
 	std::scoped_lock lock(mutex);
 
-	const auto read = _read_rid(path);
+	const auto read = _read_rid(engine_path);
 	if (!read) {
 		// Left as it is: it may still hold the RID other files refer to, for example between merge conflict markers.
 		std::println(std::cerr, "warning: using a temporary RID, fix or delete the import file: {}", read.error());
@@ -54,20 +52,20 @@ RID ResourceLoader::_get_file_rid(const String& engine_path) {
 	}
 
 	if (const std::optional<RID> saved = *read) {
-		const Path owner = registry.get_path(*saved);
+		const String owner = registry.get_path(*saved);
 		// A copied sidecar repeats a RID, so the first file to claim it keeps it for as long as that file exists.
-		if (owner.empty() || owner == path || !fs.is_file(owner)) {
+		if (owner.empty() || owner == engine_path || !fs.is_file(owner)) {
 			registry._set_path_rid(engine_path, *saved);
 			return *saved;
 		}
 	}
 
 	const RID rid = registry._get_path_rid(engine_path);
-	_write_rid(path, rid);
+	_write_rid(engine_path, rid);
 	return rid;
 }
 
-void ResourceLoader::_write_rid(const Path& path, RID rid) {
+void ResourceLoader::_write_rid(const String& path, RID rid) {
 	if (Engine::is_demo())
 		return;
 
@@ -120,15 +118,10 @@ public:
 	}
 };
 
-static String strip_extension(const Path& path) {
-	const std::string ext = path.extension().string();
-	return String(std::string_view(ext).substr(ext.starts_with('.') ? 1 : 0));
-}
-
-Ref<Resource> ResourceLoader::load(const Path& path) {
-	auto extension = strip_extension(path);
+Ref<Resource> ResourceLoader::load(const String& path) {
+	auto extension = path.get_extension();
 	auto disk_path = FileSystem::get()->to_disk_path(path);
-	const String engine_path = FileSystem::get()->to_engine_path(disk_path).string();
+	const String engine_path = FileSystem::get()->to_engine_path(disk_path);
 	auto& registry = *ResourceRegistry::get();
 
 	if (Ref<Resource> loaded = registry._get_by_path(engine_path))
@@ -173,7 +166,7 @@ Ref<Resource> ResourceLoader::load(const Path& path) {
 Ref<Resource> ResourceLoader::load(RID rid) {
 	auto& registry = *ResourceRegistry::get();
 	// By path first: get_by_rid can return a resource that another thread is still loading.
-	if (const Path path = registry.get_path(rid); !path.empty())
+	if (const String path = registry.get_path(rid); !path.empty())
 		return load(path);
 
 	// Resources made in code have no file to load.
@@ -198,18 +191,18 @@ void ResourceLoader::remove_resource_format_loader(std::shared_ptr<ResourceForma
 
 void ResourceLoader::index_project() {
 	auto& fs = *FileSystem::get();
-	const Path project_root("res://");
+	const String project_root("res://");
 	if (!fs.is_directory(project_root))
 		return;
 
 	size_t indexed = 0;
 	size_t loaded = 0;
 
-	for (const Path& path : fs.list_directory(project_root, true)) {
+	for (const String& path : fs.list_directory(project_root, true)) {
 		if (!fs.is_file(path))
 			continue;
 
-		const auto extension = strip_extension(path);
+		const auto extension = path.get_extension();
 		for (const auto& loader : _format_loaders) {
 			if (!loader->recognize_extension(extension))
 				continue;
@@ -221,7 +214,7 @@ void ResourceLoader::index_project() {
 				++loaded;
 			}
 			else if (
-					const String engine_path = fs.to_engine_path(path).string();
+					const String engine_path = fs.to_engine_path(path);
 					!ResourceRegistry::get()->_get_by_path(engine_path)
 			)
 			{

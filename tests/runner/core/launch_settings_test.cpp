@@ -13,7 +13,7 @@ namespace {
 
 // Parses a fake command line and undoes its effect on the shared singletons when destroyed.
 class ParseScope {
-	Path _previous_project = LaunchSettings::get()->get_project_path();
+	String _previous_project = LaunchSettings::get()->get_project_path();
 	std::vector<std::string> _touched;
 
 public:
@@ -28,7 +28,7 @@ public:
 	~ParseScope() {
 		for (const std::string& name : _touched)
 			(void)EngineSettings::get()->clear_setting(name, SettingSource::CommandLine);
-		std::vector<std::string> args { "feather", _previous_project.string() };
+		std::vector<std::string> args { "feather", _previous_project.to_std_string() };
 		std::vector<char*> argv;
 		for (std::string& arg : args)
 			argv.push_back(arg.data());
@@ -46,7 +46,7 @@ TEST(Core_LaunchSettings, NoArgumentsIsOk) {
 TEST(Core_LaunchSettings, PositionalIsTheProjectPath) {
 	ParseScope scope;
 	EXPECT_EQ(scope.parse({ "/some/project" }), LaunchSettings::ParseResult::Ok);
-	EXPECT_EQ(LaunchSettings::get()->get_project_path(), Path("/some/project"));
+	EXPECT_EQ(LaunchSettings::get()->get_project_path(), "/some/project");
 }
 
 TEST(Core_LaunchSettings, HelpExitsSuccessfully) {
@@ -173,7 +173,7 @@ TEST(Core_LaunchSettings, UnknownFlagIsSkippedWithAWarning) {
 TEST(Core_LaunchSettings, ProjectPathAfterDoubleDash) {
 	ParseScope scope;
 	EXPECT_EQ(scope.parse({ "--", "/after/dashes" }), LaunchSettings::ParseResult::Ok);
-	EXPECT_EQ(LaunchSettings::get()->get_project_path(), Path("/after/dashes"));
+	EXPECT_EQ(LaunchSettings::get()->get_project_path(), "/after/dashes");
 }
 
 TEST(Core_LaunchSettings, FlagsAndPositionalMix) {
@@ -185,6 +185,6 @@ TEST(Core_LaunchSettings, FlagsAndPositionalMix) {
 			),
 			LaunchSettings::ParseResult::Ok
 	);
-	EXPECT_EQ(LaunchSettings::get()->get_project_path(), Path("/proj"));
+	EXPECT_EQ(LaunchSettings::get()->get_project_path(), "/proj");
 	EXPECT_TRUE(test_settings::single_thread_setting.get());
 }

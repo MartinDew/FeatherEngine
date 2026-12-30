@@ -71,7 +71,13 @@ vex::PlatformWindowHandle VexRenderer::_create_vex_window(Window& window) {
 	return vex_window;
 }
 
-static Path _engine_shader_path() {
+// Vex opens shader files itself, so it gets the path in the encoding the C runtime expects.
+static std::string _to_native_string(const String& path) {
+	const std::u8string_view utf8(reinterpret_cast<const char8_t*>(path.data()), path.size());
+	return std::filesystem::path(utf8).string();
+}
+
+static String _engine_shader_path() {
 	return FileSystem::get()->to_disk_path("engine://shaders");
 }
 
@@ -217,7 +223,7 @@ VexRenderer::VexRenderer()
 	// (needed for Slang import resolution even when compiling from embedded source)
 	_shader_compiler = vex::ShaderCompiler(
 			vex::sc::ShaderCompilerSettings {
-					.shaderIncludeDirectories = { _engine_shader_path() },
+					.shaderIncludeDirectories = { _to_native_string(_engine_shader_path()) },
 			}
 	);
 	_compile_engine_shaders();
@@ -293,11 +299,11 @@ void VexRenderer::_on_resize() {
 void VexRenderer::_compile_engine_shaders() {
 	// For each engine shader file, prefer the real file on disk (enables hot-reload and
 	// developer override), falling back to the embedded source when no file exists.
-	const Path shader_path = _engine_shader_path();
+	const String shader_path = _engine_shader_path();
 	auto get_filepath = [&](const char* filename) -> std::string {
-		auto real_path = shader_path / filename;
+		const String real_path = shader_path.path_join(filename);
 		if (FileSystem::get()->exists(real_path)) {
-			return real_path.string();
+			return _to_native_string(real_path);
 		}
 		return std::string("engine://shaders/") + filename;
 	};
@@ -384,7 +390,7 @@ std::string VexRenderer::_get_shader_virtual_path(const Shader& shader) const {
 		return std::string(shader.get_source());
 	auto resource_path = shader.get_path();
 	return resource_path.empty() ? std::string("user://shaders/") + std::to_string(reinterpret_cast<uintptr_t>(&shader))
-								 : std::string("user://shaders/") + resource_path.string();
+								 : std::string("user://shaders/") + resource_path.to_std_string();
 }
 
 void VexRenderer::_compile_shader(Shader& shader) {

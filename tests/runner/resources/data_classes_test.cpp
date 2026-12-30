@@ -18,7 +18,7 @@ TEST(Resources_Resource, PathAndRid) {
 	auto resource = make_ref<TestResource>();
 	EXPECT_TRUE(resource->get_path().empty());
 	resource->set_path("res://a.ftest");
-	EXPECT_EQ(resource->get_path(), Path("res://a.ftest"));
+	EXPECT_EQ(resource->get_path(), "res://a.ftest");
 	EXPECT_TRUE(resource->get_rid().is_valid());
 	EXPECT_FALSE(resource->is_loaded());
 	resource->set_text("x");
@@ -155,7 +155,7 @@ TEST(Resources_Texture, DefaultsAndSetData) {
 	texture.set_data("res://t.png", std::vector<uint8_t>(16, 255), 2, 2, TextureFormat::RGBA8_UNORM);
 	EXPECT_TRUE(texture.is_loaded());
 	EXPECT_EQ(texture.get_pixel_data().size(), 16u);
-	EXPECT_EQ(texture.get_path(), Path("res://t.png"));
+	EXPECT_EQ(texture.get_path(), "res://t.png");
 }
 
 TEST(Resources_Texture, LoadFromFileNeedsAPath) {

@@ -25,8 +25,8 @@ class FEATHER_RESOURCES_API ResourceLoader final : public Reflected, public Sing
 	std::vector<std::shared_ptr<ResourceFormatLoader>> _format_loaders;
 
 	// Empty when no RID is saved beside the file, an error when its import file is there but can't be read.
-	static std::expected<std::optional<RID>, String> _read_rid(const Path& path);
-	static void _write_rid(const Path& path, RID rid);
+	static std::expected<std::optional<RID>, String> _read_rid(const String& path);
+	static void _write_rid(const String& path, RID rid);
 	// The RID saved beside the file at `engine_path`, or one chosen for it and saved there.
 	static RID _get_file_rid(const String& engine_path);
 
@@ -35,9 +35,9 @@ public:
 
 	// The loaded resource for `path`, loading it first when nothing holds it. Null when it can't be loaded. Asked for
 	// while the same thread is loading it, returns it as it is so far.
-	Ref<Resource> load(const Path& path);
+	Ref<Resource> load(const String& path);
 	template <std::derived_from<Resource> T>
-	Ref<T> load(const Path& path) {
+	Ref<T> load(const String& path) {
 		return load(path).template ref_cast<T>();
 	}
 

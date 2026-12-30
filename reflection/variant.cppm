@@ -39,7 +39,6 @@ enum class VariantType : uint8_t {
 	RID,
 	STRING,
 	ARRAY,
-	PATH,
 	BYTE_ARRAY,
 	// Objects
 	OBJECT,
@@ -140,7 +139,6 @@ consteval VariantType get_variant_type() {
 		return VariantType::ARRAY;
 	}
 	VARIANT_TYPE_OPTION(RID, RID)
-	VARIANT_TYPE_OPTION(Path, PATH)
 	VARIANT_TYPE_OPTION(Callable, CALLABLE)
 	// object
 	else if constexpr (is_ref<T>) {
@@ -251,7 +249,6 @@ FEATHER_VARIANT_STORAGE(TRANSFORM, Transform)
 FEATHER_VARIANT_STORAGE(RID, RID)
 FEATHER_VARIANT_STORAGE(STRING, String)
 FEATHER_VARIANT_STORAGE(ARRAY, VariantArray)
-FEATHER_VARIANT_STORAGE(PATH, Path)
 FEATHER_VARIANT_STORAGE(BYTE_ARRAY, ByteArray)
 FEATHER_VARIANT_STORAGE(OBJECT, ObjectHandle)
 FEATHER_VARIANT_STORAGE(VALUE, ValueBox)
@@ -281,7 +278,6 @@ class FEATHER_REFLECTION_API Variant {
 			Matrix,
 			Transform,
 			String,
-			Path,
 			VariantArray,
 			RID,
 			ByteArray,
@@ -574,7 +570,6 @@ public:
 	inline operator Matrix() const { return as<Matrix>().value(); }
 	inline operator Transform() const { return as<Transform>().value(); }
 	inline operator String() const { return as<String>().value(); }
-	inline operator Path() const { return as<Path>().value(); }
 	inline operator ByteArray() const { return as<ByteArray>().value(); }
 	inline operator RID() const { return as<RID>().value(); }
 	inline operator VariantArray() const { return as<VariantArray>().value(); }

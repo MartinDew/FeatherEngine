@@ -13,7 +13,7 @@ export namespace feather {
 // and writes the player's values back. All three files are TOML (see TomlSerializer).
 class FEATHER_CORE_API SettingsLoader {
 	struct File {
-		Path path;
+		String path;
 		SettingSource source;
 		// Only the settings with this user scope are saved to the file.
 		std::optional<SettingScope> scope;
@@ -46,7 +46,7 @@ public:
 	void save_project() const;
 
 	// Writes `values` as TOML through a temporary file renamed over `path`; unchanged text isn't rewritten.
-	static bool write_file(const Path& path, std::span<const TomlSerializer::Entry> values);
+	static bool write_file(const String& path, std::span<const TomlSerializer::Entry> values);
 };
 
 } // namespace feather

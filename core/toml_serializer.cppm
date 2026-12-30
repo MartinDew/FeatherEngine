@@ -18,7 +18,7 @@ public:
 	// Dates and times become STRING and a table inside an array is an error. Errors carry line and column.
 	static std::expected<std::vector<Entry>, String> parse(std::string_view text, std::string_view source_name);
 
-	// PATH is written as a string and Vector2/3/4, Color and Quaternion as float arrays; other types are an error.
+	// Vector2/3/4, Color and Quaternion as float arrays; other types are an error.
 	static std::expected<String, String> serialize(std::span<const Entry> entries);
 };
 

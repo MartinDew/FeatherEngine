@@ -39,7 +39,7 @@ The parser is built from the settings registry: one flag per setting that declar
 
 ## FileSystem
 
-All disk access goes through `FileSystem`. A path may start with a scheme, which is replaced by a real directory:
+All disk access goes through `FileSystem`. Paths are plain UTF-8 `String`s (`get_file`, `get_base_dir`, `path_join`, `simplify_path` and the other path methods are on `String`), and the paths `FileSystem` returns use forward slashes. A path may start with a scheme, which is replaced by a real directory:
 
 | Scheme | Root |
 | --- | --- |

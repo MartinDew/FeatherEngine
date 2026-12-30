@@ -23,29 +23,29 @@ ByteArray make_bytes(std::initializer_list<int> values) {
 } // namespace
 
 TEST(Core_FileSystem, PlainPathsPassThrough) {
-	const Path p = Path("some") / "relative" / "file.txt";
+	const String p = "some/relative/file.txt";
 	EXPECT_EQ(fs().to_disk_path(p), p);
-	EXPECT_EQ(fs().to_disk_path("/abs/file"), Path("/abs/file"));
+	EXPECT_EQ(fs().to_disk_path("/abs/file"), "/abs/file");
 }
 
 TEST(Core_FileSystem, ToDiskPathResolvesRes) {
 	ProjectScope project;
-	EXPECT_EQ(fs().to_disk_path("res://a/b.txt"), project.get_path() / "a/b.txt");
-	EXPECT_EQ(fs().to_disk_path("res://"), project.get_path() / "");
+	EXPECT_EQ(fs().to_disk_path("res://a/b.txt"), project / "a/b.txt");
+	EXPECT_EQ(fs().to_disk_path("res://"), project.get_path() + "/");
 	// Extra separators after the scheme collapse to one.
-	EXPECT_EQ(fs().to_disk_path("res:///a.txt"), project.get_path() / "a.txt");
+	EXPECT_EQ(fs().to_disk_path("res:///a.txt"), project / "a.txt");
 }
 
 TEST(Core_FileSystem, ToDiskPathResolvesEngine) {
-	const Path disk_path = fs().to_disk_path("engine://data.bin");
-	EXPECT_EQ(disk_path.filename(), "data.bin");
-	EXPECT_TRUE(disk_path.is_absolute());
-	EXPECT_FALSE(disk_path.string().starts_with("engine:"));
+	const String disk_path = fs().to_disk_path("engine://data.bin");
+	EXPECT_EQ(disk_path.get_file(), "data.bin");
+	EXPECT_TRUE(disk_path.is_absolute_path());
+	EXPECT_FALSE(disk_path.starts_with("engine:"));
 }
 
 TEST(Core_FileSystem, ToDiskPathResolvesUser) {
 	UserDirScope user;
-	EXPECT_EQ(fs().to_disk_path("user://save.dat"), user.get_path() / "save.dat");
+	EXPECT_EQ(fs().to_disk_path("user://save.dat"), user.get_path().path_join("save.dat"));
 	EXPECT_TRUE(fs().is_directory("user://"));
 }
 
@@ -54,25 +54,25 @@ TEST(Core_FileSystem, ToEnginePathRoundTrips) {
 	UserDirScope user;
 
 	ASSERT_TRUE(fs().write_text("res://a.txt", "x"));
-	EXPECT_EQ(fs().to_engine_path(fs().to_disk_path("res://a.txt")), Path("res://a.txt"));
-	EXPECT_EQ(fs().to_engine_path("res://a.txt"), Path("res://a.txt"));
+	EXPECT_EQ(fs().to_engine_path(fs().to_disk_path("res://a.txt")), "res://a.txt");
+	EXPECT_EQ(fs().to_engine_path("res://a.txt"), "res://a.txt");
 
 	ASSERT_TRUE(fs().write_text("user://b.txt", "x"));
-	EXPECT_EQ(fs().to_engine_path(fs().to_disk_path("user://b.txt")), Path("user://b.txt"));
+	EXPECT_EQ(fs().to_engine_path(fs().to_disk_path("user://b.txt")), "user://b.txt");
 
 	ASSERT_TRUE(fs().create_directories("res://dir/sub"));
-	EXPECT_EQ(fs().to_engine_path(project / "dir" / "sub"), Path("res://dir/sub"));
-	EXPECT_EQ(fs().to_engine_path(project.get_path()), Path("res://"));
+	EXPECT_EQ(fs().to_engine_path(project / "dir/sub"), "res://dir/sub");
+	EXPECT_EQ(fs().to_engine_path(project.get_path()), "res://");
 }
 
 TEST(Core_FileSystem, ToEnginePathNormalizesEverySpelling) {
 	ProjectScope project;
 	ASSERT_TRUE(fs().create_directories("res://d"));
 	ASSERT_TRUE(fs().write_text("res://d/f.txt", "x"));
-	const Path expected("res://d/f.txt");
+	const String expected("res://d/f.txt");
 	EXPECT_EQ(fs().to_engine_path("res://d/f.txt"), expected);
 	EXPECT_EQ(fs().to_engine_path("res://d/../d/./f.txt"), expected);
-	EXPECT_EQ(fs().to_engine_path(project / "d" / ".." / "d" / "f.txt"), expected);
+	EXPECT_EQ(fs().to_engine_path(project / "d/../d/f.txt"), expected);
 }
 
 TEST(Core_FileSystem, ToEnginePathOfAnOutsidePathIsTheResolvedPath) {
@@ -84,25 +84,26 @@ TEST(Core_FileSystem, ToEnginePathOfAnOutsidePathIsTheResolvedPath) {
 
 TEST(Core_FileSystem, ToEnginePathOfMissingPathStillResolves) {
 	ProjectScope project;
-	EXPECT_EQ(fs().to_engine_path("res://not/there.txt"), Path("res://not/there.txt"));
+	EXPECT_EQ(fs().to_engine_path("res://not/there.txt"), "res://not/there.txt");
 }
 
 TEST(Core_FileSystem, ProjectInsideEngineDirectoryPrefersTheProject) {
 	// The engine root is the executable's directory; a project below it must still convert to res://.
 	ProjectSettingsScope project_settings;
-	const Path engine_root = fs().to_disk_path("engine://");
+	const String engine_root = fs().to_disk_path("engine://");
 	TempDir inside_dir; // not under engine; use a real nested project instead
-	const Path nested =
-			engine_root / std::format("feather_nested_{}", std::chrono::steady_clock::now().time_since_epoch().count());
-	std::filesystem::create_directories(nested);
-	std::ofstream(nested / "nested.fproj") << "{}\n";
+	const String nested = engine_root.path_join(
+			std::format("feather_nested_{}", std::chrono::steady_clock::now().time_since_epoch().count())
+	);
+	std::filesystem::create_directories(to_fs(nested));
+	std::ofstream(to_fs(nested.path_join("nested.fproj"))) << "{}\n";
 	ASSERT_TRUE(ProjectSettings::get()->init(nested));
 
 	ASSERT_TRUE(fs().write_text("res://inside.txt", "x"));
-	EXPECT_EQ(fs().to_engine_path(nested / "inside.txt"), Path("res://inside.txt"));
-	EXPECT_EQ(fs().to_engine_path(engine_root / "other.bin"), Path("engine://other.bin"));
+	EXPECT_EQ(fs().to_engine_path(nested.path_join("inside.txt")), "res://inside.txt");
+	EXPECT_EQ(fs().to_engine_path(engine_root.path_join("other.bin")), "engine://other.bin");
 
-	std::filesystem::remove_all(nested);
+	std::filesystem::remove_all(to_fs(nested));
 }
 
 TEST(Core_FileSystem, IsWithinProject) {
@@ -114,7 +115,7 @@ TEST(Core_FileSystem, IsWithinProject) {
 
 	EXPECT_TRUE(fs().is_within_project("res://sub/f.txt"));
 	EXPECT_TRUE(fs().is_within_project("res://not_yet_created.txt"));
-	EXPECT_TRUE(fs().is_within_project(project / "sub" / "f.txt"));
+	EXPECT_TRUE(fs().is_within_project(project / "sub/f.txt"));
 	EXPECT_FALSE(fs().is_within_project(outside / "o.txt"));
 	EXPECT_FALSE(fs().is_within_project("res://../escape.txt"));
 	EXPECT_FALSE(fs().is_within_project("res://sub/../../escape.txt"));
@@ -126,7 +127,7 @@ TEST(Core_FileSystem, IsWithinProjectFollowsSymlinks) {
 	TempDir outside;
 	ASSERT_TRUE(fs().write_text(outside / "secret.txt", "x"));
 	std::error_code ec;
-	std::filesystem::create_directory_symlink(outside.get_path(), project / "link", ec);
+	std::filesystem::create_directory_symlink(to_fs(outside.get_path()), to_fs(project / "link"), ec);
 	if (ec)
 		GTEST_SKIP() << "symlinks unavailable: " << ec.message();
 
@@ -135,10 +136,10 @@ TEST(Core_FileSystem, IsWithinProjectFollowsSymlinks) {
 
 	TempDir inside_target;
 	ASSERT_TRUE(fs().create_directories("res://real"));
-	std::filesystem::create_directory_symlink(project / "real", project / "alias", ec);
+	std::filesystem::create_directory_symlink(to_fs(project / "real"), to_fs(project / "alias"), ec);
 	ASSERT_FALSE(ec);
 	EXPECT_TRUE(fs().is_within_project("res://alias"));
-	EXPECT_EQ(fs().to_engine_path("res://alias"), Path("res://real"));
+	EXPECT_EQ(fs().to_engine_path("res://alias"), "res://real");
 }
 
 TEST(Core_FileSystem, ReadAndWriteBytes) {
@@ -185,7 +186,7 @@ TEST(Core_FileSystem, ReadFailuresAreNullopt) {
 
 TEST(Core_FileSystem, WriteIntoMissingDirectoryFails) {
 	TempDir dir;
-	EXPECT_FALSE(fs().write_text(dir / "nope" / "f.txt", "x"));
+	EXPECT_FALSE(fs().write_text(dir / "nope/f.txt", "x"));
 }
 
 TEST(Core_FileSystem, ExistsAndTypePredicates) {
@@ -217,11 +218,11 @@ TEST(Core_FileSystem, LastWriteTimeIsRecentEpochSeconds) {
 
 TEST(Core_FileSystem, CreateDirectoriesIsRecursiveAndIdempotent) {
 	TempDir dir;
-	EXPECT_TRUE(fs().create_directories(dir / "a" / "b" / "c"));
-	EXPECT_TRUE(fs().is_directory(dir / "a" / "b" / "c"));
-	EXPECT_TRUE(fs().create_directories(dir / "a" / "b" / "c"));
+	EXPECT_TRUE(fs().create_directories(dir / "a/b/c"));
+	EXPECT_TRUE(fs().is_directory(dir / "a/b/c"));
+	EXPECT_TRUE(fs().create_directories(dir / "a/b/c"));
 	ASSERT_TRUE(fs().write_text(dir / "file", "x"));
-	EXPECT_FALSE(fs().create_directories(dir / "file" / "sub"));
+	EXPECT_FALSE(fs().create_directories(dir / "file/sub"));
 }
 
 TEST(Core_FileSystem, CopyOverwriteFlag) {
@@ -249,12 +250,12 @@ TEST(Core_FileSystem, CopyMissingSourceFails) {
 
 TEST(Core_FileSystem, CopyDirectoriesRecursively) {
 	TempDir dir;
-	ASSERT_TRUE(fs().create_directories(dir / "src" / "inner"));
-	ASSERT_TRUE(fs().write_text(dir / "src" / "a.txt", "a"));
-	ASSERT_TRUE(fs().write_text(dir / "src" / "inner" / "b.txt", "b"));
+	ASSERT_TRUE(fs().create_directories(dir / "src/inner"));
+	ASSERT_TRUE(fs().write_text(dir / "src/a.txt", "a"));
+	ASSERT_TRUE(fs().write_text(dir / "src/inner/b.txt", "b"));
 	ASSERT_TRUE(fs().copy(dir / "src", dir / "dst"));
-	EXPECT_EQ(fs().read_text(dir / "dst" / "a.txt"), "a");
-	EXPECT_EQ(fs().read_text(dir / "dst" / "inner" / "b.txt"), "b");
+	EXPECT_EQ(fs().read_text(dir / "dst/a.txt"), "a");
+	EXPECT_EQ(fs().read_text(dir / "dst/inner/b.txt"), "b");
 }
 
 TEST(Core_FileSystem, Rename) {
@@ -278,15 +279,15 @@ TEST(Core_FileSystem, RemoveReportsNothingLeft) {
 TEST(Core_FileSystem, RemoveRefusesNonEmptyDirectory) {
 	TempDir dir;
 	ASSERT_TRUE(fs().create_directories(dir / "d"));
-	ASSERT_TRUE(fs().write_text(dir / "d" / "f.txt", "x"));
+	ASSERT_TRUE(fs().write_text(dir / "d/f.txt", "x"));
 	EXPECT_FALSE(fs().remove(dir / "d"));
-	EXPECT_TRUE(fs().exists(dir / "d" / "f.txt"));
+	EXPECT_TRUE(fs().exists(dir / "d/f.txt"));
 }
 
 TEST(Core_FileSystem, RemoveAll) {
 	TempDir dir;
-	ASSERT_TRUE(fs().create_directories(dir / "d" / "e"));
-	ASSERT_TRUE(fs().write_text(dir / "d" / "e" / "f.txt", "x"));
+	ASSERT_TRUE(fs().create_directories(dir / "d/e"));
+	ASSERT_TRUE(fs().write_text(dir / "d/e/f.txt", "x"));
 	EXPECT_TRUE(fs().remove_all(dir / "d"));
 	EXPECT_FALSE(fs().exists(dir / "d"));
 	EXPECT_TRUE(fs().remove_all(dir / "d"));
@@ -295,24 +296,21 @@ TEST(Core_FileSystem, RemoveAll) {
 
 TEST(Core_FileSystem, ListDirectory) {
 	TempDir dir;
-	ASSERT_TRUE(fs().create_directories(dir / "sub" / "deep"));
+	ASSERT_TRUE(fs().create_directories(dir / "sub/deep"));
 	ASSERT_TRUE(fs().write_text(dir / "a.txt", "a"));
-	ASSERT_TRUE(fs().write_text(dir / "sub" / "b.txt", "b"));
-	ASSERT_TRUE(fs().write_text(dir / "sub" / "deep" / "c.txt", "c"));
+	ASSERT_TRUE(fs().write_text(dir / "sub/b.txt", "b"));
+	ASSERT_TRUE(fs().write_text(dir / "sub/deep/c.txt", "c"));
 
-	auto sorted = [](std::vector<Path> paths) {
+	auto sorted = [](std::vector<String> paths) {
 		std::ranges::sort(paths);
 		return paths;
 	};
 
-	EXPECT_EQ(sorted(fs().list_directory(dir.get_path())), (std::vector<Path> { dir / "a.txt", dir / "sub" }));
+	EXPECT_EQ(sorted(fs().list_directory(dir.get_path())), (std::vector<String> { dir / "a.txt", dir / "sub" }));
 	EXPECT_EQ(
 			sorted(fs().list_directory(dir.get_path(), true)),
-			(std::vector<Path> { dir / "a.txt",
-								 dir / "sub",
-								 dir / "sub" / "b.txt",
-								 dir / "sub" / "deep",
-								 dir / "sub" / "deep" / "c.txt" })
+			(std::vector<String> {
+					dir / "a.txt", dir / "sub", dir / "sub/b.txt", dir / "sub/deep", dir / "sub/deep/c.txt" })
 	);
 	EXPECT_TRUE(fs().list_directory(dir / "missing").empty());
 	EXPECT_TRUE(fs().list_directory(dir / "missing", true).empty());
@@ -328,34 +326,34 @@ TEST(Core_FileSystem, ListDirectoryAcceptsSchemePaths) {
 
 TEST(Core_FileSystem, StaticPathHelpers) {
 	EXPECT_FALSE(FileSystem::get_home().empty());
-	EXPECT_EQ(FileSystem::get_current_path(), std::filesystem::current_path());
+	EXPECT_EQ(FileSystem::get_current_path(), from_fs(std::filesystem::current_path()));
 	UserDirScope user;
 	EXPECT_FALSE(user.get_path().empty());
-	EXPECT_TRUE(std::filesystem::is_directory(user.get_path()));
+	EXPECT_TRUE(std::filesystem::is_directory(to_fs(user.get_path())));
 	EXPECT_NE(FileSystem::get_editor_data_path(), user.get_path());
 }
 
 TEST(Core_FileSystem, UserDataPathFollowsSettings) {
 	UserDirScope first;
-	const Path first_path = fs().get_user_data_path();
+	const String first_path = fs().get_user_data_path();
 	EXPECT_EQ(first_path, first.get_path());
 
 	EngineSettings::get()->set_setting(
 			"application/name", Variant(std::string("other_name")), SettingSource::CommandLine
 	);
-	const Path second = fs().get_user_data_path();
+	const String second = fs().get_user_data_path();
 	EXPECT_NE(second, first_path);
-	EXPECT_EQ(second.parent_path().parent_path(), first_path.parent_path().parent_path());
-	std::filesystem::remove_all(second);
+	EXPECT_EQ(second.get_base_dir().get_base_dir(), first_path.get_base_dir().get_base_dir());
+	std::filesystem::remove_all(to_fs(second));
 }
 
 TEST(Core_FileSystem, InvalidFolderNameFallsBack) {
 	UserDirScope user;
 	auto& settings = *EngineSettings::get();
 	settings.set_setting("application/name", Variant(std::string("bad/name")), SettingSource::CommandLine);
-	const Path fallback = fs().get_user_data_path();
-	EXPECT_EQ(fallback.parent_path().filename(), "untitled");
-	std::filesystem::remove_all(fallback);
+	const String fallback = fs().get_user_data_path();
+	EXPECT_EQ(fallback.get_base_dir().get_file(), "untitled");
+	std::filesystem::remove_all(to_fs(fallback));
 }
 
 TEST(Core_FileSystem, UserPathCacheIsStable) {
@@ -367,4 +365,13 @@ TEST(Core_FileSystem, ReflectedMethodsAreBound) {
 	const ClassInfo* info = ClassDB::get_class_info("FileSystem"_ss);
 	ASSERT_NE(info, nullptr);
 	EXPECT_TRUE(info->is_singleton);
+}
+
+TEST(Core_FileSystem, NonAsciiNamesRoundTrip) {
+	TempDir dir;
+	const String file = dir / "dossier é/ü.txt";
+	ASSERT_TRUE(fs().create_directories(file.get_base_dir()));
+	ASSERT_TRUE(fs().write_text(file, "x"));
+	EXPECT_EQ(fs().read_text(file), "x");
+	EXPECT_EQ(fs().list_directory(file.get_base_dir()), (std::vector<String> { file }));
 }

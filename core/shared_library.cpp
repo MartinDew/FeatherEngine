@@ -27,7 +27,12 @@ SharedLibrary& SharedLibrary::operator=(SharedLibrary&& other) noexcept {
 bool SharedLibrary::load(const String& path) {
 	unload();
 
+#ifdef _WIN32
+	// LoadLibrary only takes backslashes in a full path.
+	_handle = SDL_LoadObject(path.replace("/", "\\").c_str());
+#else
 	_handle = SDL_LoadObject(path.c_str());
+#endif
 
 	return _handle != nullptr;
 }
