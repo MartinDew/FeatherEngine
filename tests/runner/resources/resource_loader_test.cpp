@@ -247,6 +247,38 @@ TEST(Resources_ResourceLoader, AMovedFileKeepsItsRid) {
 	EXPECT_EQ(ResourceRegistry::get()->get_path(rid), Path("res://move_to.ftest"));
 }
 
+TEST(Resources_ResourceLoader, LoadsAnUnloadedFileByRid) {
+	ProjectScope project;
+	write("res://by_rid.ftest", "payload");
+	write("res://by_rid.ftest.import", "[resource]\nrid = 7004\n");
+	loader().index_project();
+	ASSERT_EQ(ResourceRegistry::get()->get_by_rid(RID { 7004 }), nullptr);
+
+	const auto resource = loader().load<TestResource>(RID { 7004 });
+	ASSERT_NE(resource, nullptr);
+	EXPECT_EQ(resource->get_text(), "payload");
+	EXPECT_EQ(resource->get_rid(), RID { 7004 });
+	EXPECT_EQ(loader().load(RID { 7004 }), resource);
+	EXPECT_EQ(loader().load("res://by_rid.ftest"), resource);
+}
+
+TEST(Resources_ResourceLoader, LoadByRidFindsAResourceMadeInCodeWhileItLives) {
+	auto texture = make_ref<Texture>();
+	const RID rid = texture->get_rid();
+	EXPECT_EQ(loader().load(rid), texture);
+	EXPECT_EQ(loader().load<TestResource>(rid), nullptr);
+	texture.reset();
+	testing::internal::CaptureStderr();
+	EXPECT_EQ(loader().load(rid), nullptr);
+	EXPECT_NE(testing::internal::GetCapturedStderr().find("No resource has RID"), std::string::npos);
+}
+
+TEST(Resources_ResourceLoader, LoadByInvalidRidFails) {
+	testing::internal::CaptureStderr();
+	EXPECT_EQ(loader().load(RID::invalid()), nullptr);
+	EXPECT_NE(testing::internal::GetCapturedStderr().find("No resource has RID"), std::string::npos);
+}
+
 TEST(Resources_ResourceLoader, IndexProjectGivesUnloadedFilesTheirRid) {
 	ProjectScope project;
 	write("res://indexed_new.ftest", "new");

@@ -39,6 +39,13 @@ public:
 		return load(path).template ref_cast<T>();
 	}
 
+	// The resource with this RID, loading its file when nothing holds it. Null when the RID isn't known.
+	Ref<Resource> load(RID rid);
+	template <std::derived_from<Resource> T>
+	Ref<T> load(RID rid) {
+		return load(rid).template ref_cast<T>();
+	}
+
 	void add_resource_format_loader(std::shared_ptr<ResourceFormatLoader> loader);
 	void remove_resource_format_loader(std::shared_ptr<ResourceFormatLoader> loader);
 

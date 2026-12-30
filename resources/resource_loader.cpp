@@ -127,6 +127,20 @@ Ref<Resource> ResourceLoader::load(const Path& path) {
 	return nullptr;
 }
 
+Ref<Resource> ResourceLoader::load(RID rid) {
+	auto& registry = *ResourceRegistry::get();
+	// By path first: get_by_rid can return a resource that another thread is still loading.
+	if (const Path path = registry.get_path(rid); !path.empty())
+		return load(path);
+
+	// Resources made in code have no file to load.
+	if (Ref<Resource> resource = registry.get_by_rid(rid))
+		return resource;
+
+	std::cerr << "ResourceLoader: No resource has RID " << rid.id << std::endl;
+	return nullptr;
+}
+
 void ResourceLoader::add_resource_format_loader(std::shared_ptr<ResourceFormatLoader> loader) {
 	_format_loaders.push_back(loader);
 }
