@@ -11,16 +11,18 @@ static Path import_path(Path path) {
 	return path;
 }
 
-std::optional<RID> ResourceLoader::_read_rid(const Path& path) {
-	auto text = FileSystem::get()->read_text(import_path(path));
-	if (!text)
-		return std::nullopt;
-
-	auto entries = TomlSerializer::parse(*text, import_path(path).string());
-	if (!entries) {
-		std::println(std::cerr, "warning: ignoring import file: {}", entries.error());
+std::expected<std::optional<RID>, String> ResourceLoader::_read_rid(const Path& path) {
+	const Path import_file = import_path(path);
+	auto text = FileSystem::get()->read_text(import_file);
+	if (!text) {
+		if (FileSystem::get()->exists(import_file))
+			return std::unexpected(String::format("{}: can't be read", import_file.string()));
 		return std::nullopt;
 	}
+
+	auto entries = TomlSerializer::parse(*text, import_file.string());
+	if (!entries)
+		return std::unexpected(entries.error());
 
 	for (const auto& [name, value] : *entries) {
 		if (name != "resource/rid")
@@ -42,7 +44,14 @@ RID ResourceLoader::_get_file_rid(const Path& path, const String& key) {
 	static std::mutex mutex;
 	std::scoped_lock lock(mutex);
 
-	if (auto saved = _read_rid(path)) {
+	const auto read = _read_rid(path);
+	if (!read) {
+		// Left as it is: it may still hold the RID other files refer to, for example between merge conflict markers.
+		std::println(std::cerr, "warning: using a temporary RID, fix or delete the import file: {}", read.error());
+		return registry._get_path_rid(key);
+	}
+
+	if (const std::optional<RID> saved = *read) {
 		const Path owner = registry.get_path(*saved);
 		// A copied sidecar repeats a RID, so the first file to claim it keeps it for as long as that file exists.
 		if (owner.empty() || owner == Path(key.view()) || !fs.is_file(owner)) {

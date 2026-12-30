@@ -24,7 +24,8 @@ class FEATHER_RESOURCES_API ResourceLoader final : public Reflected, public Sing
 	std::vector<Ref<Resource>> _pinned;
 	std::vector<std::shared_ptr<ResourceFormatLoader>> _format_loaders;
 
-	static std::optional<RID> _read_rid(const Path& path);
+	// Empty when no RID is saved beside the file, an error when its import file is there but can't be read.
+	static std::expected<std::optional<RID>, String> _read_rid(const Path& path);
 	static void _write_rid(const Path& path, RID rid);
 	// The RID saved beside the file, or one chosen for it and saved there.
 	static RID _get_file_rid(const Path& path, const String& key);

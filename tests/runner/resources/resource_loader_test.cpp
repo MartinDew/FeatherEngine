@@ -234,6 +234,31 @@ TEST(Resources_ResourceLoader, LoadingUsesTheSavedRid) {
 	EXPECT_EQ(ResourceRegistry::get()->get_by_rid(RID { 7001 }), resource);
 }
 
+TEST(Resources_ResourceLoader, AnImportFileThatCantBeParsedIsKept) {
+	ProjectScope project;
+	const std::string_view conflict = "<<<<<<< HEAD\n[resource]\nrid = 7005\n=======\nrid = 7006\n>>>>>>> other\n";
+	write("res://conflict.ftest", "x");
+	write("res://conflict.ftest.import", conflict);
+	testing::internal::CaptureStderr();
+	loader().index_project();
+	RID temporary;
+	{
+		const auto resource = loader().load("res://conflict.ftest");
+		EXPECT_NE(testing::internal::GetCapturedStderr().find("conflict.ftest.import"), std::string::npos);
+		ASSERT_NE(resource, nullptr);
+		temporary = resource->get_rid();
+		EXPECT_TRUE(temporary.is_valid());
+	}
+	EXPECT_EQ(FileSystem::get()->read_text("res://conflict.ftest.import"), String(conflict));
+
+	// The saved RID is used as soon as the file is fixed.
+	write("res://conflict.ftest.import", "[resource]\nrid = 7005\n");
+	const auto fixed = loader().load("res://conflict.ftest");
+	ASSERT_NE(fixed, nullptr);
+	EXPECT_NE(temporary, RID { 7005 });
+	EXPECT_EQ(fixed->get_rid(), RID { 7005 });
+}
+
 TEST(Resources_ResourceLoader, AnUnusableImportFileIsReplaced) {
 	ProjectScope project;
 	write("res://saved_bad.ftest", "x");
