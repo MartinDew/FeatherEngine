@@ -2,17 +2,21 @@
 
 import std;
 import Vex;
+import feather.rendering;
 
 export namespace feather
 {
 
 class VolcanoRenderer;
 
+
 struct RenderContext
 {
 	VolcanoRenderer& r;
 	vex::Graphics& gfx;
 	vex::ShaderCompiler& sc;
+
+	RenderScene* render_scene{};
 
 	vex::CommandContext ctx;
 

@@ -71,14 +71,24 @@ inline void _setup_demo_scene(WorldSim& _world_sim) {
 			.emplace<Transform>(Vector3 { 0, -2, 0 }, Quaternion::identity, Vector3 { 200, 0.1f, 200 })
 			.emplace<MeshInstance>(make_ref<BoxMesh>());
 
-	auto dir = Vector3 { 1, 1, 1.f };
 	Light l { .type = LightType::Directional,
 			  .position = Vector3::zero,
-			  .direction = dir,
+			  .direction = Vector3::one,
 			  .color = Color(1.0f, 1.0f, 1.0f, 1.0f),
 			  .intensity = 10.0f,
+		      .range = 100,
 			  .cast_shadows = true };
 	w.entity(s, "Directional").emplace<Light>(std::move(l));
+
+	Light spot_light {
+		      .type = LightType::Spot,
+			  .position = Vector3::zero,
+			  .direction = Vector3{ 1, -1, 1 },
+			  .color = Color(1.0f, 0, 0, 1.0f),
+			  .intensity = 10.0f,
+			  .range = 100,
+			  .cast_shadows = true };
+	w.entity(s, "Spot").emplace<Light>(std::move(spot_light));
 
 	w.system<const MeshInstance, Transform>("Spin")
 			.with<Move>()

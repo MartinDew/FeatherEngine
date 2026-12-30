@@ -139,10 +139,11 @@ VolcanoRenderer::VolcanoRenderer()
 void VolcanoRenderer::render_scene(RenderScene capture)
 {
 	RenderContext rc = _create_render_context();
+	rc.render_scene = &capture;
 
 	_upload_gpu_scene(rc, capture);
 
-	Shadows::draw_shadow_maps(rc, capture);
+	_shadows.draw_shadow_maps(rc, capture);
 
 	_resize_frame_buffers(rc);
 
@@ -483,6 +484,7 @@ vex::BindlessHandle VolcanoRenderer::_update_entities(RenderContext& rc, const R
 
 vex::BindlessHandle VolcanoRenderer::_update_lights(RenderContext& rc, const RenderScene& render_scene)
 {
+
 	const CowVector<Light>& scene_lights = render_scene.get_lights();
 	for (u32 light_id = 0; light_id < scene_lights.size(); ++light_id)
 	{
@@ -495,11 +497,18 @@ vex::BindlessHandle VolcanoRenderer::_update_lights(RenderContext& rc, const Ren
 		light.direction = scene_light.direction.normalized();
 		light.color_and_intensity = Color{ scene_light.color.r, scene_light.color.g, scene_light.color.b, scene_light.intensity };
 		light.position = scene_light.position;
+		light.angle = scene_light.spot_angle;
+		light.range = scene_light.range;
 		light.type = scene_light.type;
-		Shadows::cache_shadow_map(rc, light, light_id);
 
 		_lights.DirtyElement(light_id);
 	}
+
+	std::vector<RenderLight*> shadow_lights;
+	for (auto& light : _lights) {
+		shadow_lights.push_back(&light);
+	}
+	_shadows.register_lights(rc, shadow_lights);
 
 	return _upload_dirty_list_content<RenderLight>(rc, _lights, lights_buffer, "Scene Lights", [&](const RenderLight& light){
 		return RenderLight::GPU{
@@ -507,7 +516,7 @@ vex::BindlessHandle VolcanoRenderer::_update_lights(RenderContext& rc, const Ren
 			.direction = light.direction,
 			.type = static_cast<u32>(light.type),
 			.position = light.position,
-			.shadow_map_handle = vex_helpers::get_bindless_handle_checked(rc, light.shadow_map.get_srv_checked()),
+			.shadow_info_id = light.shadow_info_id,
 		};
 	});
 }

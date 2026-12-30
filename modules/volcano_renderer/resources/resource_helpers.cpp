@@ -60,6 +60,16 @@ void cache_texture(vex::Graphics& gfx, vex::Texture& out_tex, const vex::Texture
 	out_tex = gfx.CreateTexture(desc);
 }
 
+void cache_texture(vex::Graphics& gfx, vex::UniqueTexture& out_tex, const vex::TextureDesc& desc)
+{
+	if (out_tex->handle != vex::GInvalidTextureHandle && out_tex->desc == desc)
+	{
+		return;
+	}
+
+	out_tex = vex::UniqueTexture{ gfx, gfx.CreateTexture(desc) };
+}
+
 vex::Texture combine_texture_to_arm(RenderContext& rc, std::string_view name,
     const TextureChannelBinding& r_binding,
     const TextureChannelBinding& g_binding,

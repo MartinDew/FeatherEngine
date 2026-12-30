@@ -27,6 +27,7 @@ namespace texture_helpers
 	};
 
 	void cache_texture(vex::Graphics& gfx, vex::Texture& out_tex, const vex::TextureDesc& desc);
+	void cache_texture(vex::Graphics& gfx, vex::UniqueTexture& out_tex, const vex::TextureDesc& desc);
 
 	vex::Texture create_and_upload_texture(RenderContext& ctx, std::string_view name, const Texture& texture, bool generateMips = false, bool writeable = false);
 	vex::Texture combine_texture_to_arm(

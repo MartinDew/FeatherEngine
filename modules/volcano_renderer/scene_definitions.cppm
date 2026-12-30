@@ -41,10 +41,9 @@ struct RenderLight
 	Vector3 direction;
 	LightType type;
 	Vector3 position;
-
-	TextureView shadow_map;
-	Matrix view_proj_matrix;
-	Matrix inv_view_proj_matrix;
+	float range;
+	float angle;
+	u32 shadow_info_id;
 
 	struct GPU
 	{
@@ -52,7 +51,9 @@ struct RenderLight
 		Vector3 direction;
 		u32 type;
 		Vector3 position;
-		vex::BindlessHandle shadow_map_handle;
+		float range;
+		float angle;
+		u32 shadow_info_id;
 	};
 };
 
