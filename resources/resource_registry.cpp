@@ -16,7 +16,8 @@ ResourceRegistry* ResourceRegistry::get() {
 	return instance;
 }
 
-RID ResourceRegistry::_generate_rid(const Lock&) {
+RID ResourceRegistry::_generate_rid_unchecked() {
+	fassert(_mutex.is_locked(), "ResourceRegistry: _mutex must be locked by the caller");
 	while (true) {
 		const RID rid { static_cast<size_t>(_random() >> 1) };
 		if (rid.is_valid() && !_resources.contains(rid) && !_path_by_rid.contains(rid))
@@ -25,8 +26,8 @@ RID ResourceRegistry::_generate_rid(const Lock&) {
 }
 
 RID ResourceRegistry::_add(Resource& resource) {
-	Lock lock(_mutex);
-	const RID rid = _generate_rid(lock);
+	std::scoped_lock lock(_mutex);
+	const RID rid = _generate_rid_unchecked();
 	_resources[rid] = Entry { .resource = &resource };
 	return rid;
 }
@@ -34,7 +35,7 @@ RID ResourceRegistry::_add(Resource& resource) {
 void ResourceRegistry::_remove(Resource& resource) {
 	const RID rid = resource._rid;
 	{
-		Lock lock(_mutex);
+		std::scoped_lock lock(_mutex);
 		auto it = _resources.find(rid);
 		// Two resources share a RID when their file is loaded again, from the same place or after a move, before the
 		// first is removed; the RID stays in use.
@@ -45,7 +46,8 @@ void ResourceRegistry::_remove(Resource& resource) {
 	on_unload.execute(rid);
 }
 
-void ResourceRegistry::_link_path_to_rid(const Lock&, const String& key, RID rid) {
+void ResourceRegistry::_set_path_rid_unchecked(const String& key, RID rid) {
+	fassert(_mutex.is_locked(), "ResourceRegistry: _mutex must be locked by the caller");
 	if (auto it = _rid_by_path.find(key); it != _rid_by_path.end())
 		_path_by_rid.erase(it->second);
 	if (auto it = _path_by_rid.find(rid); it != _path_by_rid.end() && it->second != key) {
@@ -59,23 +61,23 @@ void ResourceRegistry::_link_path_to_rid(const Lock&, const String& key, RID rid
 }
 
 void ResourceRegistry::_set_path_rid(const String& key, RID rid) {
-	Lock lock(_mutex);
-	_link_path_to_rid(lock, key, rid);
+	std::scoped_lock lock(_mutex);
+	_set_path_rid_unchecked(key, rid);
 }
 
 RID ResourceRegistry::_get_path_rid(const String& key) {
-	Lock lock(_mutex);
+	std::scoped_lock lock(_mutex);
 	if (auto it = _rid_by_path.find(key); it != _rid_by_path.end())
 		return it->second;
-	const RID rid = _generate_rid(lock);
-	_link_path_to_rid(lock, key, rid);
+	const RID rid = _generate_rid_unchecked();
+	_set_path_rid_unchecked(key, rid);
 	return rid;
 }
 
 void ResourceRegistry::_set_resource_rid(Resource& resource, RID rid) {
 	// Declared before the lock: releasing it may free the resource, which locks the registry.
 	Ref<Resource> current;
-	Lock lock(_mutex);
+	std::scoped_lock lock(_mutex);
 	if (resource._rid == rid)
 		return;
 	_resources.erase(resource._rid);
@@ -89,7 +91,7 @@ void ResourceRegistry::_set_resource_rid(Resource& resource, RID rid) {
 }
 
 Path ResourceRegistry::get_path(RID rid) {
-	Lock lock(_mutex);
+	std::scoped_lock lock(_mutex);
 	auto it = _path_by_rid.find(rid);
 	return it == _path_by_rid.end() ? Path() : Path(it->second.view());
 }
@@ -97,7 +99,7 @@ Path ResourceRegistry::get_path(RID rid) {
 // A resource stays in the map until ~Resource removes it, so a lookup can find one that is being destroyed;
 // try_reference refuses it because its count is already 0.
 Ref<Resource> ResourceRegistry::get_by_rid(RID rid) {
-	Lock lock(_mutex);
+	std::scoped_lock lock(_mutex);
 	auto it = _resources.find(rid);
 	if (it == _resources.end() || !it->second.resource->try_reference())
 		return {};
@@ -105,7 +107,7 @@ Ref<Resource> ResourceRegistry::get_by_rid(RID rid) {
 }
 
 Ref<Resource> ResourceRegistry::_get_by_path(const String& key) {
-	Lock lock(_mutex);
+	std::scoped_lock lock(_mutex);
 	auto path = _rid_by_path.find(key);
 	if (path == _rid_by_path.end())
 		return {};
@@ -116,7 +118,7 @@ Ref<Resource> ResourceRegistry::_get_by_path(const String& key) {
 }
 
 Ref<Resource> ResourceRegistry::_register_loaded_resource(Resource& resource) {
-	Lock lock(_mutex);
+	std::scoped_lock lock(_mutex);
 	Entry& entry = _resources[resource._rid];
 	if (entry.is_reusable && entry.resource->try_reference())
 		return Ref<Resource>::adopt(entry.resource);
