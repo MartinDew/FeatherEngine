@@ -129,7 +129,6 @@ Ref<Resource> ResourceLoader::load(const Path& path) {
 	auto extension = strip_extension(path);
 	auto disk_path = FileSystem::get()->to_disk_path(path);
 	const String engine_path = FileSystem::get()->to_engine_path(disk_path).string();
-	auto& self = *get();
 	auto& registry = *ResourceRegistry::get();
 
 	if (Ref<Resource> loaded = registry._get_by_path(engine_path))
@@ -145,7 +144,7 @@ Ref<Resource> ResourceLoader::load(const Path& path) {
 	}
 
 	// Copied, not referenced: loading an extension can register more loaders, which reallocates the list.
-	for (const std::shared_ptr<ResourceFormatLoader> loader : self._format_loaders) {
+	for (const std::shared_ptr<ResourceFormatLoader> loader : _format_loaders) {
 		if (loader->recognize_extension(extension)) {
 			Ref<Resource> res = loader->instantiate(disk_path);
 			if (!res)
@@ -161,7 +160,7 @@ Ref<Resource> ResourceLoader::load(const Path& path) {
 			if (registered != res)
 				return registered;
 			if (loader->requires_immediate_load())
-				self._pinned.push_back(res);
+				_pinned.push_back(res);
 			registry.on_load.execute(res);
 			return res;
 		}
@@ -203,7 +202,6 @@ void ResourceLoader::index_project() {
 	if (!fs.is_directory(project_root))
 		return;
 
-	auto& self = *get();
 	size_t indexed = 0;
 	size_t loaded = 0;
 
@@ -212,7 +210,7 @@ void ResourceLoader::index_project() {
 			continue;
 
 		const auto extension = strip_extension(path);
-		for (const auto& loader : self._format_loaders) {
+		for (const auto& loader : _format_loaders) {
 			if (!loader->recognize_extension(extension))
 				continue;
 
