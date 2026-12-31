@@ -41,8 +41,12 @@ constexpr size_t path_root_length(std::string_view path) noexcept {
 	if (path.size() >= 2 && path[1] == ':' && ascii_to_lower(path[0]) >= 'a' && ascii_to_lower(path[0]) <= 'z') {
 		return path.size() > 2 && is_path_separator(path[2]) ? 3 : 2;
 	}
-	if (path.size() >= 2 && is_path_separator(path[0]) && is_path_separator(path[1])) {
-		return 2;
+	// A UNC root is `//host/share`, with the separator after it when there is one.
+	if (path.size() > 2 && is_path_separator(path[0]) && is_path_separator(path[1]) && !is_path_separator(path[2])) {
+		const size_t host_end = path.find_first_of("/\\", 2);
+		const size_t share_end =
+				host_end == std::string_view::npos ? host_end : path.find_first_of("/\\", host_end + 1);
+		return share_end == std::string_view::npos ? path.size() : share_end + 1;
 	}
 	return !path.empty() && is_path_separator(path[0]) ? 1 : 0;
 }
@@ -265,7 +269,8 @@ public:
 
 	[[method]] [[nodiscard]] bool is_absolute_path() const noexcept {
 		const size_t root = path_root_length(view());
-		return root > 0 && is_path_separator(view()[root - 1]);
+		// A UNC root can end in the share name, so its leading separator counts too.
+		return root > 0 && (is_path_separator(view()[root - 1]) || is_path_separator(view()[0]));
 	}
 
 	// The last component; empty for a root or a path ending in a separator.
@@ -310,7 +315,8 @@ public:
 			part.remove_prefix(1);
 		}
 		String result(view().substr(0, end));
-		if (!is_path_separator(result[result.size() - 1])) {
+		const bool bare_drive = root == 2 && end == 2 && result[1] == ':';
+		if (!bare_drive && !is_path_separator(result[result.size() - 1])) {
 			result += '/';
 		}
 		result.append(part);
@@ -321,6 +327,8 @@ public:
 	[[method]] [[nodiscard]] String simplify_path() const {
 		const String slashed = replace("\\", "/");
 		const size_t root = path_root_length(slashed.view());
+		// `..` is dropped at a root ending in a separator; a relative path, drive-relative included, keeps it.
+		const bool rooted = root > 0 && is_path_separator(slashed[root - 1]);
 		std::string_view rest = slashed.view().substr(root);
 		std::vector<std::string_view> parts;
 		while (!rest.empty()) {
@@ -330,7 +338,7 @@ public:
 			if (part == ".." && !parts.empty() && parts.back() != "..") {
 				parts.pop_back();
 			}
-			else if (!part.empty() && part != "." && (part != ".." || root == 0)) {
+			else if (!part.empty() && part != "." && (part != ".." || !rooted)) {
 				parts.push_back(part);
 			}
 		}

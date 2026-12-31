@@ -1,10 +1,29 @@
 module;
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 module feather.core;
 
 import std.compat;
 
 namespace feather {
+
+#if EDITOR_BUILD
+// Windows console input arrives in the console's code page, not UTF-8.
+static String console_to_utf8(const std::string& input) {
+#ifdef _WIN32
+	const int size = static_cast<int>(input.size());
+	std::wstring wide(MultiByteToWideChar(GetConsoleCP(), 0, input.data(), size, nullptr, 0), L'\0');
+	MultiByteToWideChar(GetConsoleCP(), 0, input.data(), size, wide.data(), static_cast<int>(wide.size()));
+	const std::u8string utf8 = std::filesystem::path(wide).u8string();
+	return String(reinterpret_cast<const char*>(utf8.data()), utf8.size());
+#else
+	return input;
+#endif
+}
+#endif
 
 ProjectSettings::~ProjectSettings() {}
 
@@ -35,7 +54,9 @@ bool ProjectSettings::init(const String& project_path) {
 		_project_name = new_project_name_setting.get();
 		if (_project_name.empty()) {
 			std::cout << "Write a project name\n";
-			std::cin >> _project_name;
+			std::string input;
+			std::cin >> input;
+			_project_name = console_to_utf8(input);
 		}
 	}
 #endif

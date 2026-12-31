@@ -503,6 +503,8 @@ TEST(Framework_String, GetFileAndBaseDir) {
 	check("res://a/b", "res://a", "b");
 	check("res://", "res://", "");
 	check("C:/a", "C:/", "a");
+	check("//host/share", "//host/share", "");
+	check("//host/share/a", "//host/share/", "a");
 }
 
 TEST(Framework_String, ExtensionAndBasename) {
@@ -529,6 +531,8 @@ TEST(Framework_String, PathJoin) {
 	EXPECT_EQ(String("res://a/").path_join("b/c"), "res://a/b/c");
 	EXPECT_EQ(String("").path_join("b"), "b");
 	EXPECT_EQ(String("a").path_join(""), "a");
+	EXPECT_EQ(String("C:").path_join("a"), "C:a");
+	EXPECT_EQ(String("//host/share").path_join("a"), "//host/share/a");
 }
 
 TEST(Framework_String, SimplifyPath) {
@@ -546,4 +550,9 @@ TEST(Framework_String, SimplifyPath) {
 	check("res://", "res://");
 	check("C:\\a\\..", "C:/");
 	check("dossier/é/../ü", "dossier/ü");
+	check("C:../x", "C:../x");
+	check("C:a/..", "C:");
+	check("//host/share/..", "//host/share/");
+	check("//host/share/../a", "//host/share/a");
+	check("///a", "/a");
 }
