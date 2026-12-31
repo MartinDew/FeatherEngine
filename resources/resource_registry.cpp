@@ -46,31 +46,31 @@ void ResourceRegistry::_remove(Resource& resource) {
 	on_unload.execute(rid);
 }
 
-void ResourceRegistry::_set_path_rid_unchecked(const String& key, RID rid) {
+void ResourceRegistry::_set_path_rid_unchecked(const String& engine_path, RID rid) {
 	fassert(_mutex.is_locked(), "ResourceRegistry: _mutex must be locked by the caller");
-	if (auto it = _rid_by_path.find(key); it != _rid_by_path.end())
+	if (auto it = _rid_by_path.find(engine_path); it != _rid_by_path.end())
 		_path_by_rid.erase(it->second);
-	if (auto it = _path_by_rid.find(rid); it != _path_by_rid.end() && it->second != key) {
+	if (auto it = _path_by_rid.find(rid); it != _path_by_rid.end() && it->second != engine_path) {
 		_rid_by_path.erase(it->second);
 		// A resource still held from the old path has that file's data, so it can't stand in for this one.
 		if (auto held = _resources.find(rid); held != _resources.end())
 			held->second.is_reusable = false;
 	}
-	_rid_by_path[key] = rid;
-	_path_by_rid[rid] = key;
+	_rid_by_path[engine_path] = rid;
+	_path_by_rid[rid] = engine_path;
 }
 
-void ResourceRegistry::_set_path_rid(const String& key, RID rid) {
+void ResourceRegistry::_set_path_rid(const String& engine_path, RID rid) {
 	std::scoped_lock lock(_mutex);
-	_set_path_rid_unchecked(key, rid);
+	_set_path_rid_unchecked(engine_path, rid);
 }
 
-RID ResourceRegistry::_get_path_rid(const String& key) {
+RID ResourceRegistry::_get_path_rid(const String& engine_path) {
 	std::scoped_lock lock(_mutex);
-	if (auto it = _rid_by_path.find(key); it != _rid_by_path.end())
+	if (auto it = _rid_by_path.find(engine_path); it != _rid_by_path.end())
 		return it->second;
 	const RID rid = _generate_rid_unchecked();
-	_set_path_rid_unchecked(key, rid);
+	_set_path_rid_unchecked(engine_path, rid);
 	return rid;
 }
 
@@ -106,9 +106,9 @@ Ref<Resource> ResourceRegistry::get_by_rid(RID rid) {
 	return Ref<Resource>::adopt(it->second.resource);
 }
 
-Ref<Resource> ResourceRegistry::_get_by_path(const String& key) {
+Ref<Resource> ResourceRegistry::_get_by_path(const String& engine_path) {
 	std::scoped_lock lock(_mutex);
-	auto path = _rid_by_path.find(key);
+	auto path = _rid_by_path.find(engine_path);
 	if (path == _rid_by_path.end())
 		return {};
 	auto it = _resources.find(path->second);

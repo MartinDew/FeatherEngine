@@ -22,6 +22,9 @@ class FEATHER_RESOURCES_API ResourceRegistry {
 	spinlock _mutex;
 	std::mt19937_64 _random;
 	std::unordered_map<RID, Entry> _resources;
+	// An engine path is the one spelling FileSystem::to_engine_path gives a file, with symlinks resolved, such as
+	// res://textures/a.png. A file outside res://, user:// and engine:// has its absolute path instead.
+
 	// Both directions of file ownership, kept for the whole run so a file loaded again gets the same RID.
 	std::unordered_map<String, RID> _rid_by_path;
 	std::unordered_map<RID, String> _path_by_rid;
@@ -34,14 +37,14 @@ class FEATHER_RESOURCES_API ResourceRegistry {
 	// The unchecked functions don't lock: _mutex must already be locked by the caller.
 	// The RID is random and unused, and fits a positive int64_t, the only integer TOML can store.
 	RID _generate_rid_unchecked();
-	void _set_path_rid_unchecked(const String& key, RID rid);
+	void _set_path_rid_unchecked(const String& engine_path, RID rid);
 
-	// The RID of the file `key`, choosing one when it has none.
-	RID _get_path_rid(const String& key);
-	// Gives `rid` to the file `key`, taking it from any other file.
-	void _set_path_rid(const String& key, RID rid);
+	// The RID of the file at `engine_path`, choosing one when it has none.
+	RID _get_path_rid(const String& engine_path);
+	// Gives `rid` to the file at `engine_path`, taking it from any other file.
+	void _set_path_rid(const String& engine_path, RID rid);
 	void _set_resource_rid(Resource& resource, RID rid);
-	Ref<Resource> _get_by_path(const String& key);
+	Ref<Resource> _get_by_path(const String& engine_path);
 	// Makes later loads of the resource's file return it, unless another thread loaded the file first.
 	// Returns the resource those loads get.
 	Ref<Resource> _register_loaded_resource(Resource& resource);

@@ -34,13 +34,13 @@ std::expected<std::optional<RID>, String> ResourceLoader::_read_rid(const Path& 
 	return std::nullopt;
 }
 
-RID ResourceLoader::_get_file_rid(const String& key) {
-	// The key has symlinks resolved, so a link shares the import file of its target.
-	const Path path(key.view());
+RID ResourceLoader::_get_file_rid(const String& engine_path) {
+	// Symlinks are resolved in an engine path, so a link shares the import file of its target.
+	const Path path(engine_path.view());
 	auto& fs = *FileSystem::get();
 	auto& registry = *ResourceRegistry::get();
 	if (!fs.is_file(path))
-		return registry._get_path_rid(key);
+		return registry._get_path_rid(engine_path);
 
 	// Keeps another thread from reading an import file that is half written.
 	static std::mutex mutex;
@@ -50,19 +50,19 @@ RID ResourceLoader::_get_file_rid(const String& key) {
 	if (!read) {
 		// Left as it is: it may still hold the RID other files refer to, for example between merge conflict markers.
 		std::println(std::cerr, "warning: using a temporary RID, fix or delete the import file: {}", read.error());
-		return registry._get_path_rid(key);
+		return registry._get_path_rid(engine_path);
 	}
 
 	if (const std::optional<RID> saved = *read) {
 		const Path owner = registry.get_path(*saved);
 		// A copied sidecar repeats a RID, so the first file to claim it keeps it for as long as that file exists.
 		if (owner.empty() || owner == path || !fs.is_file(owner)) {
-			registry._set_path_rid(key, *saved);
+			registry._set_path_rid(engine_path, *saved);
 			return *saved;
 		}
 	}
 
-	const RID rid = registry._get_path_rid(key);
+	const RID rid = registry._get_path_rid(engine_path);
 	_write_rid(path, rid);
 	return rid;
 }
@@ -98,7 +98,7 @@ ResourceLoader::ResourceLoader() {
 // A file this thread is loading, listed for as long as the scope lives.
 class LoadingScope {
 	struct Entry {
-		String key;
+		String engine_path;
 		Resource* resource;
 	};
 	static std::vector<Entry>& _get_entries() {
@@ -107,13 +107,15 @@ class LoadingScope {
 	}
 
 public:
-	LoadingScope(const String& key, Resource& resource) { _get_entries().push_back({ key, &resource }); }
+	LoadingScope(const String& engine_path, Resource& resource) {
+		_get_entries().push_back({ engine_path, &resource });
+	}
 	~LoadingScope() { _get_entries().pop_back(); }
 	LoadingScope(const LoadingScope&) = delete;
 	LoadingScope& operator=(const LoadingScope&) = delete;
 
-	static Ref<Resource> find(const String& key) {
-		auto it = std::ranges::find(_get_entries(), key, &Entry::key);
+	static Ref<Resource> find(const String& engine_path) {
+		auto it = std::ranges::find(_get_entries(), engine_path, &Entry::engine_path);
 		return it == _get_entries().end() ? Ref<Resource>() : Ref<Resource>(it->resource);
 	}
 };
@@ -126,15 +128,15 @@ static String strip_extension(const Path& path) {
 Ref<Resource> ResourceLoader::load(const Path& path) {
 	auto extension = strip_extension(path);
 	auto disk_path = FileSystem::get()->to_disk_path(path);
-	const String key = FileSystem::get()->to_engine_path(disk_path).string();
+	const String engine_path = FileSystem::get()->to_engine_path(disk_path).string();
 	auto& self = *get();
 	auto& registry = *ResourceRegistry::get();
 
-	if (Ref<Resource> loaded = registry._get_by_path(key))
+	if (Ref<Resource> loaded = registry._get_by_path(engine_path))
 		return loaded;
 
 	// Asked for again while it loads, by a listener or an asset that refers back to it.
-	if (Ref<Resource> loading = LoadingScope::find(key))
+	if (Ref<Resource> loading = LoadingScope::find(engine_path))
 		return loading;
 
 	if (extension.empty()) {
@@ -148,9 +150,9 @@ Ref<Resource> ResourceLoader::load(const Path& path) {
 			Ref<Resource> res = loader->instantiate(disk_path);
 			if (!res)
 				return nullptr;
-			registry._set_resource_rid(*res, _get_file_rid(key));
+			registry._set_resource_rid(*res, _get_file_rid(engine_path));
 			{
-				LoadingScope scope(key, *res);
+				LoadingScope scope(engine_path, *res);
 				registry.on_preload.execute(res);
 				loader->load(res, disk_path);
 			}
@@ -220,8 +222,12 @@ void ResourceLoader::index_project() {
 					break;
 				++loaded;
 			}
-			else if (const String key = fs.to_engine_path(path).string(); !ResourceRegistry::get()->_get_by_path(key)) {
-				_get_file_rid(key);
+			else if (
+					const String engine_path = fs.to_engine_path(path).string();
+					!ResourceRegistry::get()->_get_by_path(engine_path)
+			)
+			{
+				_get_file_rid(engine_path);
 			}
 			++indexed;
 			break;
