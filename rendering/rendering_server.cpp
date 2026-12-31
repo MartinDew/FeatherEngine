@@ -139,8 +139,13 @@ void RenderingServer::stop() {
 }
 
 void RenderingServer::begin_scene_frame() {
+	// Destroyed after the lock is released: dropping the last Ref to a resource runs ResourceRegistry::on_unload, whose
+	// listeners may call back into this server.
+	RenderScene old_scene;
 	std::lock_guard lock(_write_lock);
-	_buffers[_write_idx.load(std::memory_order_relaxed)].clear();
+	RenderScene& scene = _buffers[_write_idx.load(std::memory_order_relaxed)];
+	old_scene = std::move(scene);
+	scene.clear();
 }
 
 void RenderingServer::set_camera_transform(const Transform& transform) {
@@ -197,8 +202,7 @@ void RenderingServer::_on_resource_loaded(const Ref<Resource>& resource) {
 }
 
 void RenderingServer::free(SID sid) {
-	// Unimplemented. It probably shouldn't be a RID you receive here but an id that was given by the server when the
-	// resource was created. (A handle of some sort)
+	// Unimplemented: the server gives out no SIDs yet.
 }
 
 void RenderingServer::compile_shader(const Ref<Shader>& shader) {

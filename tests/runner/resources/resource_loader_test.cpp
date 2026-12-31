@@ -340,6 +340,32 @@ TEST(Resources_ResourceLoader, LoadsAnUnloadedFileByRid) {
 	EXPECT_EQ(loader().load("res://by_rid.ftest"), resource);
 }
 
+TEST(Resources_ResourceLoader, ASymlinkSharesTheRidOfItsTarget) {
+	ProjectScope project;
+	// Directory order decides which of the two is indexed first, so each is created first once.
+	for (const bool link_first : { true, false }) {
+		const size_t id = link_first ? 7010 : 7020;
+		const std::string target = std::format("target_{}.ftest", id);
+		const std::string link = std::format("link_{}.ftest", id);
+		std::error_code ec;
+		if (link_first)
+			std::filesystem::create_symlink(project / target, project / link, ec);
+		write("res://" + target, "x");
+		if (!link_first)
+			std::filesystem::create_symlink(project / target, project / link, ec);
+		if (ec)
+			GTEST_SKIP() << "symlinks can't be created here: " << ec.message();
+		write("res://" + target + ".import", std::format("[resource]\nrid = {}\n", id));
+		write("res://" + link + ".import", std::format("[resource]\nrid = {}\n", id + 1));
+
+		loader().index_project();
+		const auto resource = loader().load(RID { id });
+		ASSERT_NE(resource, nullptr);
+		EXPECT_EQ(loader().load("res://" + link), resource);
+		EXPECT_EQ(read_saved_rid("res://" + target), id);
+	}
+}
+
 TEST(Resources_ResourceLoader, LoadByRidFindsAResourceMadeInCodeWhileItLives) {
 	auto texture = make_ref<Texture>();
 	const RID rid = texture->get_rid();

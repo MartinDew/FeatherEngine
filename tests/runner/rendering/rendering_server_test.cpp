@@ -139,6 +139,22 @@ TEST_F(Rendering_RenderingServer, FramesSwapBuffersAndStartClean) {
 	EXPECT_EQ(TestRecordingRenderer::render_count().load(), 3u);
 }
 
+TEST_F(Rendering_RenderingServer, AnUnloadListenerMayUseTheServerWhileAFrameBegins) {
+	server->init();
+	int calls = 0;
+	const auto id = ResourceRegistry::get()->on_unload.subscribe([&](RID) {
+		++calls;
+		server->add_light(Light {});
+	});
+	server->begin_scene_frame();
+	server->add_entity({ Transform(), std::make_shared<MeshData>(), make_ref<PBRMaterial>(), 1 });
+	EXPECT_EQ(calls, 0);
+	// Drops the last reference to the material.
+	server->begin_scene_frame();
+	ResourceRegistry::get()->on_unload.remove(id);
+	EXPECT_EQ(calls, 1);
+}
+
 TEST_F(Rendering_RenderingServer, EnvironmentAndProjectionReachTheRenderer) {
 	ASSERT_TRUE(test_settings::single_thread_setting.set(true, SettingSource::CommandLine));
 	server->init();

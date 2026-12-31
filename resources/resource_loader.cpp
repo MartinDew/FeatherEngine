@@ -34,7 +34,9 @@ std::expected<std::optional<RID>, String> ResourceLoader::_read_rid(const Path& 
 	return std::nullopt;
 }
 
-RID ResourceLoader::_get_file_rid(const Path& path, const String& key) {
+RID ResourceLoader::_get_file_rid(const String& key) {
+	// The key has symlinks resolved, so a link shares the import file of its target.
+	const Path path(key.view());
 	auto& fs = *FileSystem::get();
 	auto& registry = *ResourceRegistry::get();
 	if (!fs.is_file(path))
@@ -54,7 +56,7 @@ RID ResourceLoader::_get_file_rid(const Path& path, const String& key) {
 	if (const std::optional<RID> saved = *read) {
 		const Path owner = registry.get_path(*saved);
 		// A copied sidecar repeats a RID, so the first file to claim it keeps it for as long as that file exists.
-		if (owner.empty() || owner == Path(key.view()) || !fs.is_file(owner)) {
+		if (owner.empty() || owner == path || !fs.is_file(owner)) {
 			registry._set_path_rid(key, *saved);
 			return *saved;
 		}
@@ -146,7 +148,7 @@ Ref<Resource> ResourceLoader::load(const Path& path) {
 			Ref<Resource> res = loader->instantiate(disk_path);
 			if (!res)
 				return nullptr;
-			registry._set_resource_rid(*res, _get_file_rid(disk_path, key));
+			registry._set_resource_rid(*res, _get_file_rid(key));
 			{
 				LoadingScope scope(key, *res);
 				registry.on_preload.execute(res);
@@ -219,7 +221,7 @@ void ResourceLoader::index_project() {
 				++loaded;
 			}
 			else if (const String key = fs.to_engine_path(path).string(); !ResourceRegistry::get()->_get_by_path(key)) {
-				_get_file_rid(path, key);
+				_get_file_rid(key);
 			}
 			++indexed;
 			break;
