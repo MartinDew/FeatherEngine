@@ -12,11 +12,11 @@ import std.compat;
 import feather.framework;
 import feather.reflection;
 import feather.math;
-import :resource;
+import :render_resource;
 
 export namespace feather {
 
-class FEATHER_RESOURCES_API Mesh : public Resource {
+class FEATHER_RESOURCES_API Mesh : public RenderResource {
 	FCLASS();
 
 protected:

@@ -9,7 +9,7 @@ export module feather.resources:texture;
 
 import std.compat;
 import feather.framework;
-import :resource;
+import :render_resource;
 import feather.reflection;
 
 export namespace feather {
@@ -29,7 +29,7 @@ enum class TextureFormat : uint8_t {
 	RGBA32_FLOAT,
 };
 
-class FEATHER_RESOURCES_API Texture : public Resource {
+class FEATHER_RESOURCES_API Texture : public RenderResource {
 	FCLASS();
 
 protected:
