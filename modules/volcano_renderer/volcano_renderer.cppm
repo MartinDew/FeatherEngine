@@ -14,6 +14,7 @@ import :scene_definitions;
 import :environment;
 import :dirty_free_list;
 import :shadows;
+import :debug_manager;
 
 export namespace feather {
 
@@ -85,6 +86,7 @@ private:
 
 	Environment _environment;
 	Shadows _shadows;
+	DebugManager _debug_manager;
 
 	std::unordered_map<const Material*, u32> _registered_materials;
 	std::unordered_map<const MeshData*, u32> _registered_meshes;

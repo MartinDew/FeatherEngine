@@ -181,7 +181,7 @@ void Environment::_set_atmosphere_environment(RenderContext& rc, const RenderSce
 
 	RenderAtmosphere::GPU gpu_atmosphere{
 		.sun_color_and_intensity = _environment.atmosphere.sun_color_and_intensity,
-		.sun_direction = _environment.atmosphere.sun_direction,
+		.sun_direction = -_environment.atmosphere.sun_direction,
 		.ground_height = _environment.atmosphere.ground_height,
 		.atmosphere_center = _environment.atmosphere.atmosphere_center,
 		.top_atmosphere_height = _environment.atmosphere.top_atmosphere_height,

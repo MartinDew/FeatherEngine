@@ -22,7 +22,7 @@ FENUM()
 enum class LightType : uint8_t {
 	Directional,
 	Point,
-	Spot
+	Spot,
 };
 
 struct FEATHER_RENDERING_API Light {

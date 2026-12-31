@@ -4,10 +4,10 @@
 
 struct UniformStruct
 {
+	float4x4 view_proj_matrix;
 	uint scene_buffer_handle;
 	uint object_id;
 	uint mesh_id;
-	float4x4 view_proj_matrix;
 };
 
 VEX_UNIFORMS(UniformStruct, uniforms);

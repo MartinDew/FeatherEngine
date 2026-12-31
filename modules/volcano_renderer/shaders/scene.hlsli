@@ -6,6 +6,9 @@
 struct Scene
 {
     // SRVs
+    uint point_shadow_buffer_handle;
+    uint directional_shadow_buffer_handle;
+    uint spot_shadow_buffer_handle;
     uint lightBufferHandle;
     uint lightCount;
     uint materialsBufferHandle;

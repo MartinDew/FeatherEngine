@@ -78,7 +78,7 @@ public:
 
 		struct AtmosphereParameters
 		{
-			Vector3 sun_direction = Vector3{ 1, 1, 1 }.normalized();
+			Vector3 sun_direction = -Vector3::one.normalized();
 			Color sun_color_and_intensity = Color{ 1, 1, 1, 10 };
 
 			// y = 0 -> 1 meter of the ground of the planet

@@ -73,21 +73,32 @@ inline void _setup_demo_scene(WorldSim& _world_sim) {
 
 	Light l { .type = LightType::Directional,
 			  .position = Vector3::zero,
-			  .direction = Vector3::one,
+			  .direction = -Vector3::one,
 			  .color = Color(1.0f, 1.0f, 1.0f, 1.0f),
 			  .intensity = 10.0f,
 		      .range = 100,
 			  .cast_shadows = true };
 	w.entity(s, "Directional").emplace<Light>(std::move(l));
 
+	// Light point_light {
+	// 	      .type = LightType::Point,
+	// 		  .position = Vector3::forward * 5,
+	// 		  .direction = -Vector3::one,
+	// 		  .color = Color(1.0f, 0, 0, 1.0f),
+	// 		  .intensity = 100.0f,
+	// 		  .range = 25,
+	// 		  .cast_shadows = true };
+	// w.entity(s, "Point").emplace<Light>(std::move(point_light));
+
 	Light spot_light {
-		      .type = LightType::Spot,
-			  .position = Vector3::zero,
-			  .direction = Vector3{ 1, -1, 1 },
-			  .color = Color(1.0f, 0, 0, 1.0f),
-			  .intensity = 10.0f,
-			  .range = 100,
-			  .cast_shadows = true };
+		.type = LightType::Spot,
+		.position = Vector3::right * 5 + Vector3::up * 3,
+		.direction = -Vector3::one,
+		.color = Color(0, 1, .5, 1.0f),
+		.intensity = 200.0f,
+		.range = 35,
+		.spot_angle = 45,
+		.cast_shadows = true };
 	w.entity(s, "Spot").emplace<Light>(std::move(spot_light));
 
 	w.system<const MeshInstance, Transform>("Spin")

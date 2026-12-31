@@ -1,4 +1,4 @@
-﻿export module feather.volcano_renderer:primitive_draw_iterface;
+﻿export module feather.volcano_renderer:primitive_draw_interface;
 
 import std;
 import Vex;

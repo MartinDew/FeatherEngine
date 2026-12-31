@@ -9,7 +9,7 @@ import :resource_helpers;
 import :atmosphere;
 import :vex_helpers;
 import :environment;
-import :primitive_draw_iterface;
+import :primitive_draw_interface;
 import :compute_utils;
 
 namespace feather {
@@ -22,6 +22,15 @@ constexpr Setting<bool> gpu_validation_setting{"volcano_renderer/gpu_validation"
 constexpr std::array samplers{
 	vex::StaticTextureSampler::CreateSampler(vex::FilterMode::Linear, vex::AddressMode::Wrap),
 	vex::StaticTextureSampler::CreateSampler(vex::FilterMode::Point, vex::AddressMode::Clamp),
+	[] {
+		vex::StaticTextureSampler s;
+		s.minFilter = vex::FilterMode::Linear;
+		s.magFilter = vex::FilterMode::Linear;
+		s.addressU = vex::AddressMode::Clamp;
+		s.addressV = vex::AddressMode::Clamp;
+		s.compareOp = vex::CompareOp::GreaterEqual;
+		return s;
+	}(),
 };
 
 Matrix _transform_to_view_matrix(const Transform& transform)
@@ -211,6 +220,9 @@ void VolcanoRenderer::_upload_gpu_scene(RenderContext& rc, const RenderScene& re
 	const vex::BindlessHandle lights_handle = _update_lights(rc, render_scene);
 
 	RenderGPUScene::GPU gpu_scene{
+		.point_shadow_buffer_handle = vex_helpers::get_bindless_handle_checked(rc, _shadows.point_shadow_buffer.get_srv_checked()),
+		.directional_shadow_buffer_handle = vex_helpers::get_bindless_handle_checked(rc, _shadows.directional_shadow_buffer.get_srv_checked()),
+		.spot_shadow_buffer_handle = vex_helpers::get_bindless_handle_checked(rc, _shadows.spot_shadow_buffer.get_srv_checked()),
 		.light_buffer_handle = lights_handle,
 		.light_count = lights_buffer.get_element_count(),
 		.materials_buffer_handle = material_buffer_handle,
@@ -234,6 +246,8 @@ void VolcanoRenderer::_render_frame(RenderContext& rc, const RenderScene& render
 	_environment.render(rc);
 
 	_tonemap_pass(rc);
+
+	_debug_manager.draw(rc);
 }
 
 void VolcanoRenderer::_draw_entities(RenderContext& rc, const RenderScene& render_scene)
@@ -494,7 +508,7 @@ vex::BindlessHandle VolcanoRenderer::_update_lights(RenderContext& rc, const Ren
 		const Light& scene_light = scene_lights[light_id];
 		RenderLight& light = _lights[light_id];
 
-		light.direction = scene_light.direction.normalized();
+		light.direction = -scene_light.direction.normalized();
 		light.color_and_intensity = Color{ scene_light.color.r, scene_light.color.g, scene_light.color.b, scene_light.intensity };
 		light.position = scene_light.position;
 		light.angle = scene_light.spot_angle;
@@ -516,6 +530,8 @@ vex::BindlessHandle VolcanoRenderer::_update_lights(RenderContext& rc, const Ren
 			.direction = light.direction,
 			.type = static_cast<u32>(light.type),
 			.position = light.position,
+			.range = light.range,
+			.angle = light.angle,
 			.shadow_info_id = light.shadow_info_id,
 		};
 	});

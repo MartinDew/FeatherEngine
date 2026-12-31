@@ -38,7 +38,7 @@ struct RenderVertex
 struct RenderLight
 {
 	Color color_and_intensity;
-	Vector3 direction;
+	Vector3 direction; // direction to light
 	LightType type;
 	Vector3 position;
 	float range;
@@ -208,6 +208,10 @@ struct RenderGPUScene
 	struct GPU
 	{
 		// SRVs
+		vex::BindlessHandle point_shadow_buffer_handle;
+		vex::BindlessHandle directional_shadow_buffer_handle;
+		vex::BindlessHandle spot_shadow_buffer_handle;
+
 		vex::BindlessHandle light_buffer_handle;
 		u32 light_count;
 		vex::BindlessHandle materials_buffer_handle;

@@ -1,7 +1,7 @@
 ﻿module feather.volcano_renderer;
 
 import Vex;
-import :primitive_draw_iterface;
+import :primitive_draw_interface;
 
 namespace feather {
 namespace primitive_draw_interface

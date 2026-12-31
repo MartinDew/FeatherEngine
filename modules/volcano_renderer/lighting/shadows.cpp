@@ -1,23 +1,27 @@
 ﻿module;
 
-#pragma optimize("", off)
 #include <VexMacros.h>
 
 module feather.volcano_renderer;
 
-import :primitive_draw_iterface;
+import std;
+import :primitive_draw_interface;
 import feather.rendering;
 import :resource_helpers;
 
 namespace feather {
 
 namespace {
-Matrix _transform_to_view_matrix(const Transform& transform)
+
+template<class ShadowDataType>
+void _upload_gpu_list(RenderContext& rc, std::span<const ShadowDataType> cpu_info, BufferView<typename ShadowDataType::GPU>& out_buffer, const std::string& name, std::function<typename ShadowDataType::GPU(const ShadowDataType&)> cpu_to_gpu)
 {
-	const Quaternion inv_rot = transform.rotation.conjugate();
-	const Vector3 inv_pos = inv_rot * -transform.position;
-	return Matrix::from_transform(inv_pos, inv_rot, Vector3::one);
+	std::vector<typename ShadowDataType::GPU> gpu_info;
+	gpu_info.reserve(cpu_info.size());
+	std::ranges::transform(cpu_info, std::back_inserter(gpu_info), cpu_to_gpu);
+	buffer_helpers::cache_upload_buffer(rc, *out_buffer, vex::BufferDesc::CreateGenericBufferDesc(name, byte_utils::size_of(gpu_info)), byte_utils::as_bytes(gpu_info));
 }
+
 }
 
 void Shadows::_draw_entities_shadow(RenderContext& rc, const RenderScene& render_scene, const vex::DepthStencilBinding& dsv, const Matrix& view_proj_matrix)
@@ -34,10 +38,10 @@ void Shadows::_draw_entities_shadow(RenderContext& rc, const RenderScene& render
 
 		struct PassUniforms
 		{
+			Matrix view_proj_matrix;
 			vex::BindlessHandle scene_buffer_handle;
 			u32 object_id;
 			u32 mesh_id;
-			Matrix view_proj_matrix;
 		};
 
 		const u32 mesh_id = rc.r._registered_meshes.at(entity.triangle_mesh.get());
@@ -54,10 +58,10 @@ void Shadows::_draw_entities_shadow(RenderContext& rc, const RenderScene& render
 			},
 			primitive_draw_interface::ElementRange{ .start_element = mesh.start_element, .element_count = mesh.element_count },
 			vex::ConstantBinding{PassUniforms{
+				.view_proj_matrix = view_proj_matrix,
 				.scene_buffer_handle = rc.gfx.GetBindlessHandle(rc.r.scene_buffer.get_cbv()),
 				.object_id = object_id,
 				.mesh_id = mesh_id,
-				.view_proj_matrix = view_proj_matrix
 			}},
 			{}
 		);
@@ -81,7 +85,7 @@ void Shadows::register_lights(RenderContext& rc, std::span<RenderLight*> lights)
 	}
 
 	_register_point_lights(rc, point_lights);
-	_register_directional_lights(rc, directional_lights);
+	_update_directional_lights(rc, directional_lights);
 	_register_spot_lights(rc, spot_lights);
 }
 
@@ -123,10 +127,15 @@ void Shadows::_register_point_lights(RenderContext& rc, std::span<RenderLight*> 
 		shadow_id++;
 	}
 
-	buffer_helpers::cache_upload_buffer(rc, *point_shadow_buffer, vex::BufferDesc::CreateGenericBufferDesc("Point Shadow Maps", byte_utils::size_of(point_shadows)), byte_utils::as_bytes(point_shadows));
+	_upload_gpu_list<PointShadowData>(rc, point_shadows, point_shadow_buffer, "Point Shadow Infos", [&](const PointShadowData& shadow_info) {
+		return PointShadowData::GPU{
+			.shadow_map = rc.gfx.GetBindlessHandle(shadow_info.shadow_map.get_srv()),
+			.faces = shadow_info.faces,
+		};
+	});
 }
 
-void Shadows::_register_directional_lights(RenderContext& rc, std::span<RenderLight*> lights)
+void Shadows::_update_directional_lights(RenderContext& rc, std::span<RenderLight*> lights)
 {
 	if (lights.empty())
 		return;
@@ -141,8 +150,9 @@ void Shadows::_register_directional_lights(RenderContext& rc, std::span<RenderLi
 	for (auto* light : lights)
 	{
 		DirectionalShadowData& shadow = directional_shadows[shadow_id];
+		shadow.max_range = light->range;
 
-		static constexpr float cascade_ratios[cascade_count + 1] = { 0, 0.125, 0.25, 0.5, 1 };
+		static constexpr float cascade_ratios[cascade_count + 1] = { 0, 0.1, 0.3, 0.55, 1 };
 		for (int cascade_id = 0; cascade_id < cascade_count; ++cascade_id)
 		{
 			const float near = std::max(light->range * cascade_ratios[cascade_id], 0.01f);
@@ -151,13 +161,15 @@ void Shadows::_register_directional_lights(RenderContext& rc, std::span<RenderLi
 
 			Vector3 cascade_center = cam_transform.position + cam_transform.get_forward_vector() * (near + (far - near) / 2.0f);
 
-			Matrix light_view = Matrix::look_at(cascade_center, cascade_center + light->direction, Vector3::up);
+			Matrix light_view = Matrix::look_at(cascade_center, cascade_center - light->direction, Vector3::up);
 			Matrix view_to_light = cam_inv_view * light_view;
 
 			float max_x = 0;
 			float min_x = std::numeric_limits<float>::max();
 			float max_y = 0;
 			float min_y = std::numeric_limits<float>::max();
+			float max_z = 0;
+			float min_z = std::numeric_limits<float>::max();
 
 			std::array<Vector3, 8> corners = cam_proj.get_frustum_corners();
 			for (auto& corner : corners)
@@ -167,18 +179,39 @@ void Shadows::_register_directional_lights(RenderContext& rc, std::span<RenderLi
 				min_x = std::min(light_space_point.x, min_x);
 				max_y = std::max(light_space_point.y, max_y);
 				min_y = std::min(light_space_point.y, min_y);
+				max_z = std::max(light_space_point.z, max_z);
+				min_z = std::min(light_space_point.z, min_z);
 			}
 
-			Matrix light_proj = Matrix::orthographic_off_center(min_x, max_x, min_y, max_y, -10000, 10000);
+			Projection light_proj = Projection::create_orthographic_off_center(min_x, max_x, min_y, max_y, min_z - 100, max_z + 100);
 
-			// TODO: fix light proj matrices. Something is fucked with them
-			shadow.cascades[cascade_id].view_proj_matrix = light_view * light_proj;
-			shadow.cascades[cascade_id].inv_view_proj_matrix = shadow.cascades[cascade_id].view_proj_matrix.inverse();
+#if 0 // debug directional shadow projections
+			Matrix inv_light_view = light_view.inverse();
+			std::array<Vector3, 8> dir_corners = light_proj.get_frustum_corners();
+			for (int i = 0; i < 4; ++i)
+			{
+				Vector3 world_pt_1 = inv_light_view.transform_point(dir_corners[i]);
+				Vector3 world_pt_2 = inv_light_view.transform_point(dir_corners[(i + 1) % 4]);
+				DebugManager::get()->add_debug_line(world_pt_1, world_pt_2, { .color = Color::green });
+
+				Vector3 world_pt_3 = inv_light_view.transform_point(dir_corners[4 + i]);
+				Vector3 world_pt_4 = inv_light_view.transform_point(dir_corners[4 + (i + 1) % 4]);
+				DebugManager::get()->add_debug_line(world_pt_3, world_pt_4, { .color = Color::red });
+
+				Vector3 world_pt_5 = inv_light_view.transform_point(dir_corners[i]);
+				Vector3 world_pt_6 = inv_light_view.transform_point(dir_corners[i + 4]);
+				DebugManager::get()->add_debug_line(world_pt_5, world_pt_6, { .color = Color::blue });
+			}
+#endif
+
+			shadow.cascades[cascade_id].view_proj_matrix = light_view * light_proj.get_matrix();
+			shadow.cascades[cascade_id].start_distance = near;
+			shadow.cascades[cascade_id].end_distance = far;
 		}
 
 		texture_helpers::cache_texture(rc.gfx, *shadow.shadow_map, vex::TextureDesc::CreateTexture2DArrayDesc(
 			std::format("directional shadow map {}", shadow_id),
-			vex::TextureFormat::D32_FLOAT, 1028, 1028, cascade_count, 1,
+			vex::TextureFormat::D32_FLOAT, 2048, 2048, cascade_count, 1,
 			vex::TextureUsage::DepthStencil | vex::TextureUsage::ShaderRead,
 			vex::TextureClearValue{ .depth = 1 }
 		));
@@ -186,7 +219,14 @@ void Shadows::_register_directional_lights(RenderContext& rc, std::span<RenderLi
 		shadow_id++;
 	}
 
-	buffer_helpers::cache_upload_buffer(rc, *directional_shadow_buffer, vex::BufferDesc::CreateGenericBufferDesc("Directional Shadow Maps", byte_utils::size_of(directional_shadows)), byte_utils::as_bytes(directional_shadows));
+	_upload_gpu_list<DirectionalShadowData>(rc, directional_shadows, directional_shadow_buffer, "Directional Shadow Infos", [&](const DirectionalShadowData& shadow_info) {
+		return DirectionalShadowData::GPU{
+			.shadow_map = rc.gfx.GetBindlessHandle(shadow_info.shadow_map.get_srv()),
+			.cascades = shadow_info.cascades,
+			.view_pos = cam_transform.position,
+			.view_direction = cam_transform.get_forward_vector() * shadow_info.max_range
+		};
+	});
 }
 
 void Shadows::_register_spot_lights(RenderContext& rc, std::span<RenderLight*> lights)
@@ -201,8 +241,8 @@ void Shadows::_register_spot_lights(RenderContext& rc, std::span<RenderLight*> l
 	{
 		SpotShadowData& shadow = spot_shadows[shadow_id];
 
-		const Matrix light_view = Matrix::look_at(light->position, light->position + light->direction, Vector3::up);
-		const Matrix light_proj = Projection::create_perspective_fov(light->angle, 1, 0.001, light->range).get_matrix();
+		const Matrix light_view = Matrix::look_at(light->position, light->position - light->direction, Vector3::up);
+		const Matrix light_proj = Projection::create_perspective_fov(light->angle * 2, 1, 0.001, light->range).get_matrix();
 
 		shadow.projection.view_proj_matrix = light_view * light_proj;
 		shadow.projection.inv_view_proj_matrix = shadow.projection.view_proj_matrix.inverse();
@@ -217,7 +257,12 @@ void Shadows::_register_spot_lights(RenderContext& rc, std::span<RenderLight*> l
 		shadow_id++;
 	}
 
-	buffer_helpers::cache_upload_buffer(rc, *directional_shadow_buffer, vex::BufferDesc::CreateGenericBufferDesc("Directional Shadow Maps", byte_utils::size_of(directional_shadows)), byte_utils::as_bytes(directional_shadows));
+	_upload_gpu_list<SpotShadowData>(rc, spot_shadows, spot_shadow_buffer, "Spot Shadow Infos", [&](const SpotShadowData& shadow_info) {
+		return SpotShadowData::GPU{
+			.shadow_map = rc.gfx.GetBindlessHandle(shadow_info.shadow_map.get_srv()),
+			.projection = shadow_info.projection,
+		};
+	});
 }
 
 void Shadows::draw_shadow_maps(RenderContext& rc, const RenderScene& render_scene)
@@ -233,6 +278,7 @@ void Shadows::draw_shadow_maps(RenderContext& rc, const RenderScene& render_scen
 			{
 				_draw_entities_shadow(rc, render_scene, point_shadow.shadow_map.get_dsv(face_id), point_shadow.faces[face_id].view_proj_matrix);
 			}
+			rc.ctx.Barrier(point_shadow.shadow_map->Get(), vex::RHIBarrierAccess::ShaderRead);
 		}
 	}
 
@@ -245,6 +291,7 @@ void Shadows::draw_shadow_maps(RenderContext& rc, const RenderScene& render_scen
 			{
 				_draw_entities_shadow(rc, render_scene, dir_shadow.shadow_map.get_dsv(cascade_id), dir_shadow.cascades[cascade_id].view_proj_matrix);
 			}
+			rc.ctx.Barrier(dir_shadow.shadow_map->Get(), vex::RHIBarrierAccess::ShaderRead);
 		}
 	}
 
@@ -254,6 +301,7 @@ void Shadows::draw_shadow_maps(RenderContext& rc, const RenderScene& render_scen
 		{
 			rc.ctx.ClearTexture(spot_shadow.shadow_map->Get());
 			_draw_entities_shadow(rc, render_scene, spot_shadow.shadow_map.get_dsv(), spot_shadow.projection.view_proj_matrix);
+			rc.ctx.Barrier(spot_shadow.shadow_map->Get(), vex::RHIBarrierAccess::ShaderRead);
 		}
 	}
 }

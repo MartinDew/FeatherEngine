@@ -18,7 +18,7 @@ class Shadows
 	Transform _camera_transform;
 
 	void _register_point_lights(RenderContext& rc, std::span<RenderLight*> lights);
-	void _register_directional_lights(RenderContext& rc, std::span<RenderLight*> lights);
+	void _update_directional_lights(RenderContext& rc, std::span<RenderLight*> lights);
 	void _register_spot_lights(RenderContext& rc, std::span<RenderLight*> lights);
 
 	void _draw_entities_shadow(RenderContext& rc, const RenderScene& render_scene, const vex::DepthStencilBinding& dsv, const Matrix& view_proj_matrix);
@@ -37,25 +37,50 @@ public:
 	struct PointShadowData
 	{
 		UniqueTextureView shadow_map;
-		ShadowProjection faces[6];
+		std::array<ShadowProjection, 6> faces;
+
+		struct GPU {
+			vex::BindlessHandle shadow_map;
+			std::array<ShadowProjection, 6> faces;
+		};
 	};
-	BufferView<PointShadowData> point_shadow_buffer;
+	BufferView<PointShadowData::GPU> point_shadow_buffer;
 	std::vector<PointShadowData> point_shadows;
+
+	struct CascadeData
+	{
+		Matrix view_proj_matrix;
+		float start_distance;
+		float end_distance;
+	};
 
 	struct DirectionalShadowData
 	{
 		UniqueTextureView shadow_map;
-		ShadowProjection cascades[cascade_count];
+		std::array<CascadeData, cascade_count> cascades;
+		float max_range;
+
+		struct GPU{
+			vex::BindlessHandle shadow_map;
+			std::array<CascadeData, cascade_count> cascades;
+			Vector3 view_pos;
+			Vector3 view_direction;
+		};
 	};
-	BufferView<DirectionalShadowData> directional_shadow_buffer;
+	BufferView<DirectionalShadowData::GPU> directional_shadow_buffer;
 	std::vector<DirectionalShadowData> directional_shadows;
 
 	struct SpotShadowData
 	{
 		UniqueTextureView shadow_map;
 		ShadowProjection projection;
+
+		struct GPU {
+			vex::BindlessHandle shadow_map;
+			ShadowProjection projection;
+		};
 	};
-	BufferView<SpotShadowData> spot_shadow_buffer;
+	BufferView<SpotShadowData::GPU> spot_shadow_buffer;
 	std::vector<SpotShadowData> spot_shadows;
 };
 

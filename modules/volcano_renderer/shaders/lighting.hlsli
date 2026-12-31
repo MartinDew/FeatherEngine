@@ -6,6 +6,7 @@
 #include <scene.hlsli>
 #include <SH.hlsli>
 #include <sky/atmosphere_helpers.hlsli>
+#include <shadows/shadows.hlsli>
 
 struct LightingInput
 {
@@ -84,28 +85,71 @@ LightingResult EvaluateEnvironment(PixelMaterialData input, EnvironmentData envD
     return result;
 }
 
-LightingResult EvaluateDirectionalLight(PixelMaterialData input, Light dirLight, float3 viewDirection)
+float3 get_attenuated_light_color(Light light, float3 P)
+{
+    float d = distance(light.position, P);
+    float r = light.range;
+
+    float s = d / r;
+    float window = clamp(1.0 - s*s*s*s, 0.0, 1.0);
+    float att = (window * window) / (d * d + 1.0);
+    return light.colorAndIntensity.rgb * light.colorAndIntensity.w * att;
+}
+
+LightingResult evaluate_brdf(PixelMaterialData input, float3 L, float3 V)
+{
+    float3 H = normalize(L + V);
+    float NoV = clamp(dot(input.normal, V), 1e-5, 1);
+    float NoH = max(dot(input.normal, H), 0);
+    float NoL = max(dot(input.normal, L), 0);
+    float VoH = max(dot(V, H), 0);
+
+    LightingResult result;
+    result.diffuse = max(BRDF_Diffuse(input.diffuse.rgb) * NoL, 0);
+    result.specular = max(BRDF_Spec(NoH, NoV, NoL, VoH, input.F0, input.roughness) * NoL, 0);
+    return result;
+}
+
+LightingResult evaluate_directional_light(PixelMaterialData input, Light light, float3 V)
+{
+    float3 lightColor = light.colorAndIntensity.rgb * light.colorAndIntensity.w;
+
+    LightingResult result = evaluate_brdf(input, light.direction, V);
+    result.diffuse *= lightColor;
+    result.specular *= lightColor;
+    return result;
+}
+
+LightingResult evaluate_point_light(PixelMaterialData input, Light light, float3 P, float3 V)
 {
     LightingResult result = (LightingResult)0;
 
-	float intensity = dirLight.colorAndIntensity.a;
-    if (intensity < 0)
-    {
+    float3 light_color = get_attenuated_light_color(light, P);
+    if (!any(light_color))
         return result;
-    }
 
-    float3 L = normalize(dirLight.direction);
-    float3 H = normalize(L + viewDirection);
-    float NoV = clamp(dot(input.normal, viewDirection), 1e-5, 1);
-    float NoH = max(dot(input.normal, H), 0);
-    float NoL = max(dot(input.normal, L), 0);
-    float VoH = max(dot(viewDirection, H), 0);
+    result = evaluate_brdf(input, light.direction, V);
+    result.diffuse *= light_color;
+    result.specular *= light_color;
+    return result;
+}
 
-    // include sun transmittance if using atmosphere
-    float3 lightColor = dirLight.colorAndIntensity.rgb * intensity;
+LightingResult evaluate_spot_light(PixelMaterialData input, Light light, float3 P, float3 V)
+{
+    LightingResult result = (LightingResult)0;
 
-    result.diffuse = BRDF_Diffuse(input.diffuse.rgb) * NoL * lightColor;
-    result.specular = BRDF_Spec(NoH, NoV, NoL, VoH, input.F0, input.roughness) * NoL * lightColor;
+    float3 L = normalize(light.position - P);
+    float theta = dot(L, light.direction);
+    if (theta < cos(radians(light.angle))) // hard cuttoff
+        return result;
+
+    float3 light_color = get_attenuated_light_color(light, P);
+    if (!any(light_color))
+        return result;
+
+    result = evaluate_brdf(input, light.direction, V);
+    result.diffuse *= light_color;
+    result.specular *= light_color;
     return result;
 }
 
@@ -117,14 +161,13 @@ LightingResult EvaluateSunLight(EnvironmentData envData, PixelMaterialData matDa
     light.colorAndIntensity = atmosphereBuffer.sunColorAndIntensity;
     light.direction = atmosphereBuffer.sunDirection;
 
-    float3 transmittance = 0;
-    if (RaySphereIntersectNearest(P, light.direction, atmosphereBuffer.atmosphereCenter, atmosphereBuffer.groundHeight) < 0)
+    if (RaySphereIntersectNearest(P, light.direction, atmosphereBuffer.atmosphereCenter, atmosphereBuffer.groundHeight) > 0)
     {
-        transmittance = GetSunTransmittance(atmosphereBuffer, P);
+        float3 transmittance = GetSunTransmittance(atmosphereBuffer, P);
+        light.colorAndIntensity.rgb *= transmittance;
     }
-    light.colorAndIntensity.rgb *= transmittance;
 
-    return EvaluateDirectionalLight(matData, light, V);
+    return evaluate_directional_light(matData, light, V);
 }
 
 PixelMaterialData GetPixelMaterialData(
@@ -208,33 +251,53 @@ float3 EvaluateFullLighting(FullLightingParams params)
         }
     }
 
-    if (params.envData.atmosphereBufferHandle != GInvalidBindlessHandle)
-    {
-        LightingResult lighting = EvaluateSunLight(params.envData, params.matData, params.P, params.V);
-        totalLighting.diffuse += max(lighting.diffuse, 0);
-        totalLighting.specular += max(lighting.specular, 0);
-    }
+//     if (params.envData.atmosphereBufferHandle != GInvalidBindlessHandle)
+//     {
+//         LightingResult lighting = EvaluateSunLight(params.envData, params.matData, params.P, params.V);
+//         totalLighting.diffuse += lighting.diffuse;
+//         totalLighting.specular += lighting.specular;
+//     }
 
 	StructuredBuffer<Light> lightsBuffer = GetBindlessResource(params.scene.lightBufferHandle);
 	for (uint i = 0; i < params.scene.lightCount; i++)
     {
 		Light light = lightsBuffer[i];
+		if (light.colorAndIntensity.w < 0)
+		    continue;
+
 		if (light.type == DIRECTIONAL_LIGHT_TYPE)
 		{
-            #if HWRT_ENABLE && RAY_TRACED_SHADOWS
-		    RayQueryResult shadowHit;
-            bool inShadow = QueryScene(params.rtScene, params.P, light.direction, shadowHit);
-            #else
-            bool inShadow = false;
-            #endif
-
-		    if (!inShadow)
+            StructuredBuffer<DirectionalShadowData> shadow_maps = GetBindlessResource(params.scene.directional_shadow_buffer_handle);
+		    const float shadow = compute_directional_shadow(params.P, params.matData.normal, shadow_maps[light.shadow_info_id]);
+		    if (shadow > 0)
 		    {
-       	    	LightingResult lighting = EvaluateDirectionalLight(params.matData, light, params.V);
-            	totalLighting.diffuse += max(lighting.diffuse, 0) * !inShadow;
-            	totalLighting.specular += max(lighting.specular, 0) * !inShadow;
+                LightingResult lighting = evaluate_directional_light(params.matData, light, params.V);
+                totalLighting.diffuse += lighting.diffuse * shadow;
+                totalLighting.specular += lighting.specular * shadow;
 		    }
 		}
+		else if (light.type == POINT_LIGHT_TYPE)
+		{
+		    StructuredBuffer<PointShadowData> shadow_maps = GetBindlessResource(params.scene.point_shadow_buffer_handle);
+		    const float shadow = compute_point_shadow(params.P, params.matData.normal, shadow_maps[light.shadow_info_id]);
+		    if (shadow > 0)
+		    {
+		        LightingResult lighting = evaluate_point_light(params.matData, light, params.P, params.V);
+                totalLighting.diffuse += lighting.diffuse * shadow;
+                totalLighting.specular += lighting.specular * shadow;
+		    }
+		}
+		else if (light.type == SPOT_LIGHT_TYPE)
+        {
+            StructuredBuffer<SpotShadowData> shadow_maps = GetBindlessResource(params.scene.spot_shadow_buffer_handle);
+            const float shadow = compute_spot_shadow(params.P, params.matData.normal, shadow_maps[light.shadow_info_id]);
+            if (shadow > 0)
+            {
+                LightingResult lighting = evaluate_spot_light(params.matData, light, params.P, params.V);
+                totalLighting.diffuse += lighting.diffuse * shadow;
+                totalLighting.specular += lighting.specular * shadow;
+            }
+        }
     }
 
     return (totalLighting.diffuse + totalLighting.specular) * params.matData.ambientOcclusion + params.matData.emissive;
