@@ -1,6 +1,6 @@
 # Resources
 
-A resource is an asset the engine loads and caches by path: meshes, textures, materials, shaders and extension libraries. Each has a `RID`, the path it came from, and a loaded flag.
+A resource is an asset the engine loads from a file and shares between everything that asks for it: meshes, textures, materials, shaders and extension libraries. Each has a `RID`, the path it came from, and a loaded flag.
 
 ## Lifetime
 
@@ -21,14 +21,14 @@ It announces what happens to resources through three `ThreadSafeDelegate`s:
 | Delegate | Fires | Receives |
 |---|---|---|
 | `on_preload` | when `ResourceLoader` has created the resource, before it is filled | the resource, with its path and RID but no data |
-| `on_load` | when the format loader has run and the resource is cached by path | the resource |
+| `on_load` | when the format loader has run and later loads of the file return the resource | the resource |
 | `on_unload` | when no resource has the RID any more, including one made in code | the RID; the resource is gone |
 
 A callback runs on the thread that caused the event. For `on_unload` that is whichever thread dropped the last `Ref`. A format loader can't report failure, so `on_load` means that it ran, not that the data is there. Subscribers remove themselves before they are destroyed, as `RenderingServer` does.
 
 ## Loading
 
-`ResourceLoader::load` takes a path or a `RID`. A `RID` is known once `index_project()` has run or its file has been loaded; a resource made in code is found only while something holds it. The loader finds the format loader for a file by its extension. A resource is loaded the first time it is requested, and later requests return the same one without running the format loader again, for as long as something references it. Once nothing does, it is freed, and the next request reads it from disk again. When the project starts, `index_project()` walks `res://`, gives every resource file its RID, and loads the files whose loader asks for immediate loading, which is how extensions get in before anything else runs; the loader keeps those alive for the whole run. The cache key is the path from `FileSystem::to_engine_path`, so every spelling of a file finds the same resource.
+`ResourceLoader::load` takes a path or a `RID`. A `RID` is known once `index_project()` has run or its file has been loaded; a resource made in code is found only while something holds it. The loader finds the format loader for a file by its extension. A resource is loaded the first time it is requested, and later requests return the same one without running the format loader again, for as long as something references it. Once nothing does, it is freed, and the next request reads it from disk again. When the project starts, `index_project()` walks `res://`, gives every resource file its RID, and loads the files whose loader asks for immediate loading, which is how extensions get in before anything else runs; the loader keeps those alive for the whole run. Files are told apart by their path from `FileSystem::to_engine_path`, so every spelling of a file finds the same resource.
 
 Loaders are reflected classes derived from `ResourceFormatLoader`. The loader creates one of each as it is registered, so adding a loader, from the engine or from a project library, is just registering the class.
 

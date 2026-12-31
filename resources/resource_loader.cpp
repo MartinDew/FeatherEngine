@@ -130,8 +130,8 @@ Ref<Resource> ResourceLoader::load(const Path& path) {
 	auto& self = *get();
 	auto& registry = *ResourceRegistry::get();
 
-	if (Ref<Resource> cached = registry._get_by_path(key))
-		return cached;
+	if (Ref<Resource> loaded = registry._get_by_path(key))
+		return loaded;
 
 	// Asked for again while it loads, by a listener or an asset that refers back to it.
 	if (Ref<Resource> loading = LoadingScope::find(key))
@@ -154,10 +154,10 @@ Ref<Resource> ResourceLoader::load(const Path& path) {
 				registry.on_preload.execute(res);
 				loader->load(res, disk_path);
 			}
-			// Cached only once loaded, so a concurrent load never finds a half-filled resource.
-			Ref<Resource> cached = registry._cache(*res);
-			if (cached != res)
-				return cached;
+			// Registered only once loaded, so a concurrent load never finds a half-filled resource.
+			Ref<Resource> registered = registry._register_loaded_resource(*res);
+			if (registered != res)
+				return registered;
 			if (loader->requires_immediate_load())
 				self._pinned.push_back(res);
 			registry.on_load.execute(res);

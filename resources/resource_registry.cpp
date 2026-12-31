@@ -16,7 +16,7 @@ ResourceRegistry* ResourceRegistry::get() {
 	return instance;
 }
 
-RID ResourceRegistry::_generate_rid() {
+RID ResourceRegistry::_generate_rid(const Lock&) {
 	while (true) {
 		const RID rid { static_cast<size_t>(_random() >> 1) };
 		if (rid.is_valid() && !_resources.contains(rid) && !_path_by_rid.contains(rid))
@@ -25,8 +25,8 @@ RID ResourceRegistry::_generate_rid() {
 }
 
 RID ResourceRegistry::_add(Resource& resource) {
-	std::scoped_lock lock(_mutex);
-	const RID rid = _generate_rid();
+	Lock lock(_mutex);
+	const RID rid = _generate_rid(lock);
 	_resources[rid] = Entry { .resource = &resource };
 	return rid;
 }
@@ -34,7 +34,7 @@ RID ResourceRegistry::_add(Resource& resource) {
 void ResourceRegistry::_remove(Resource& resource) {
 	const RID rid = resource._rid;
 	{
-		std::scoped_lock lock(_mutex);
+		Lock lock(_mutex);
 		auto it = _resources.find(rid);
 		// Two resources share a RID when their file is loaded again, from the same place or after a move, before the
 		// first is removed; the RID stays in use.
@@ -45,43 +45,43 @@ void ResourceRegistry::_remove(Resource& resource) {
 	on_unload.execute(rid);
 }
 
-void ResourceRegistry::_set_path_rid_locked(const String& key, RID rid) {
+void ResourceRegistry::_link_path_to_rid(const Lock&, const String& key, RID rid) {
 	if (auto it = _rid_by_path.find(key); it != _rid_by_path.end())
 		_path_by_rid.erase(it->second);
 	if (auto it = _path_by_rid.find(rid); it != _path_by_rid.end() && it->second != key) {
 		_rid_by_path.erase(it->second);
 		// A resource still held from the old path has that file's data, so it can't stand in for this one.
 		if (auto held = _resources.find(rid); held != _resources.end())
-			held->second.is_cached = false;
+			held->second.is_reusable = false;
 	}
 	_rid_by_path[key] = rid;
 	_path_by_rid[rid] = key;
 }
 
 void ResourceRegistry::_set_path_rid(const String& key, RID rid) {
-	std::scoped_lock lock(_mutex);
-	_set_path_rid_locked(key, rid);
+	Lock lock(_mutex);
+	_link_path_to_rid(lock, key, rid);
 }
 
 RID ResourceRegistry::_get_path_rid(const String& key) {
-	std::scoped_lock lock(_mutex);
+	Lock lock(_mutex);
 	if (auto it = _rid_by_path.find(key); it != _rid_by_path.end())
 		return it->second;
-	const RID rid = _generate_rid();
-	_set_path_rid_locked(key, rid);
+	const RID rid = _generate_rid(lock);
+	_link_path_to_rid(lock, key, rid);
 	return rid;
 }
 
 void ResourceRegistry::_set_resource_rid(Resource& resource, RID rid) {
 	// Declared before the lock: releasing it may free the resource, which locks the registry.
 	Ref<Resource> current;
-	std::scoped_lock lock(_mutex);
+	Lock lock(_mutex);
 	if (resource._rid == rid)
 		return;
 	_resources.erase(resource._rid);
 	resource._rid = rid;
 	Entry& entry = _resources[rid];
-	// A live resource keeps the entry; _cache() decides between the two once this one is loaded.
+	// A live resource keeps the entry; _register_loaded_resource() picks one of the two once this one is loaded.
 	if (entry.resource && entry.resource->try_reference())
 		current = Ref<Resource>::adopt(entry.resource);
 	else
@@ -89,7 +89,7 @@ void ResourceRegistry::_set_resource_rid(Resource& resource, RID rid) {
 }
 
 Path ResourceRegistry::get_path(RID rid) {
-	std::scoped_lock lock(_mutex);
+	Lock lock(_mutex);
 	auto it = _path_by_rid.find(rid);
 	return it == _path_by_rid.end() ? Path() : Path(it->second.view());
 }
@@ -97,7 +97,7 @@ Path ResourceRegistry::get_path(RID rid) {
 // A resource stays in the map until ~Resource removes it, so a lookup can find one that is being destroyed;
 // try_reference refuses it because its count is already 0.
 Ref<Resource> ResourceRegistry::get_by_rid(RID rid) {
-	std::scoped_lock lock(_mutex);
+	Lock lock(_mutex);
 	auto it = _resources.find(rid);
 	if (it == _resources.end() || !it->second.resource->try_reference())
 		return {};
@@ -105,22 +105,22 @@ Ref<Resource> ResourceRegistry::get_by_rid(RID rid) {
 }
 
 Ref<Resource> ResourceRegistry::_get_by_path(const String& key) {
-	std::scoped_lock lock(_mutex);
+	Lock lock(_mutex);
 	auto path = _rid_by_path.find(key);
 	if (path == _rid_by_path.end())
 		return {};
 	auto it = _resources.find(path->second);
-	if (it == _resources.end() || !it->second.is_cached || !it->second.resource->try_reference())
+	if (it == _resources.end() || !it->second.is_reusable || !it->second.resource->try_reference())
 		return {};
 	return Ref<Resource>::adopt(it->second.resource);
 }
 
-Ref<Resource> ResourceRegistry::_cache(Resource& resource) {
-	std::scoped_lock lock(_mutex);
+Ref<Resource> ResourceRegistry::_register_loaded_resource(Resource& resource) {
+	Lock lock(_mutex);
 	Entry& entry = _resources[resource._rid];
-	if (entry.is_cached && entry.resource->try_reference())
+	if (entry.is_reusable && entry.resource->try_reference())
 		return Ref<Resource>::adopt(entry.resource);
-	entry = Entry { .resource = &resource, .is_cached = true };
+	entry = Entry { .resource = &resource, .is_reusable = true };
 	return Ref<Resource>(&resource);
 }
 

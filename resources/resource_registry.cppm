@@ -15,8 +15,8 @@ class FEATHER_RESOURCES_API ResourceRegistry {
 
 	struct Entry {
 		Resource* resource = nullptr;
-		// Set once its file is loaded, which is when a load of its path can return it.
-		bool is_cached = false;
+		// Set once its file is loaded: later loads of that file return this resource.
+		bool is_reusable = false;
 	};
 
 	std::mutex _mutex;
@@ -26,13 +26,17 @@ class FEATHER_RESOURCES_API ResourceRegistry {
 	std::unordered_map<String, RID> _rid_by_path;
 	std::unordered_map<RID, String> _path_by_rid;
 
+	using Lock = std::scoped_lock<std::mutex>;
+
 	ResourceRegistry();
 
 	RID _add(Resource& resource);
 	void _remove(Resource& resource);
-	// Random and unused. Fits a positive int64_t, the only integer TOML can store.
-	RID _generate_rid();
-	void _set_path_rid_locked(const String& key, RID rid);
+
+	// These take the caller's lock on _mutex, which has to cover the caller's own reads and writes too.
+	// A generated RID is random and unused. It fits a positive int64_t, the only integer TOML can store.
+	RID _generate_rid(const Lock&);
+	void _link_path_to_rid(const Lock&, const String& key, RID rid);
 
 	// The RID of the file `key`, choosing one when it has none.
 	RID _get_path_rid(const String& key);
@@ -40,14 +44,15 @@ class FEATHER_RESOURCES_API ResourceRegistry {
 	void _set_path_rid(const String& key, RID rid);
 	void _set_resource_rid(Resource& resource, RID rid);
 	Ref<Resource> _get_by_path(const String& key);
-	// Caches `resource` for its RID's file unless another one already is, and returns whichever is cached.
-	Ref<Resource> _cache(Resource& resource);
+	// Makes later loads of the resource's file return it, unless another thread loaded the file first.
+	// Returns the resource those loads get.
+	Ref<Resource> _register_loaded_resource(Resource& resource);
 
 public:
 	// ResourceLoader is about to fill the resource: it has its path and RID but no data.
 	ThreadSafeDelegate<Ref<Resource>> on_preload;
-	// ResourceLoader ran the format loader on the resource and cached it. A format loader can't report failure, so
-	// the data may still be missing.
+	// ResourceLoader ran the format loader on the resource, and later loads of its file return it. A format loader
+	// can't report failure, so the data may still be missing.
 	ThreadSafeDelegate<Ref<Resource>> on_load;
 	// No resource has this RID any more: the last one was freed, whether it was loaded or made in code.
 	ThreadSafeDelegate<RID> on_unload;
