@@ -71,12 +71,6 @@ vex::PlatformWindowHandle VexRenderer::_create_vex_window(Window& window) {
 	return vex_window;
 }
 
-// Vex opens shader files itself, so it gets the path in the encoding the C runtime expects.
-static std::string _to_native_string(const String& path) {
-	const std::u8string_view utf8(reinterpret_cast<const char8_t*>(path.data()), path.size());
-	return std::filesystem::path(utf8).string();
-}
-
 static String _engine_shader_path() {
 	return FileSystem::get()->to_disk_path("engine://shaders");
 }
@@ -223,7 +217,7 @@ VexRenderer::VexRenderer()
 	// (needed for Slang import resolution even when compiling from embedded source)
 	_shader_compiler = vex::ShaderCompiler(
 			vex::sc::ShaderCompilerSettings {
-					.shaderIncludeDirectories = { _to_native_string(_engine_shader_path()) },
+					.shaderIncludeDirectories = { std::string(_engine_shader_path()) },
 			}
 	);
 	_compile_engine_shaders();
@@ -303,7 +297,7 @@ void VexRenderer::_compile_engine_shaders() {
 	auto get_filepath = [&](const char* filename) -> std::string {
 		const String real_path = shader_path.path_join(filename);
 		if (FileSystem::get()->exists(real_path)) {
-			return _to_native_string(real_path);
+			return real_path;
 		}
 		return std::string("engine://shaders/") + filename;
 	};

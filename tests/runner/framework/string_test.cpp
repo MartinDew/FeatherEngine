@@ -556,3 +556,9 @@ TEST(Framework_String, SimplifyPath) {
 	check("//host/share/../a", "//host/share/a");
 	check("///a", "/a");
 }
+
+TEST(Framework_String, ConvertsImplicitlyToStdString) {
+	const String text = "dir/file.txt";
+	const std::string native = text;
+	EXPECT_EQ(native, "dir/file.txt");
+}

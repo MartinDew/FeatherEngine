@@ -85,6 +85,10 @@ public:
 	[[nodiscard]] const char* data() const noexcept { return c_str(); }
 	[[nodiscard]] std::string_view view() const noexcept { return { c_str(), size() }; }
 	operator std::string_view() const noexcept { return view(); }
+	// The native narrow encoding, for APIs that open files from a std::string; to_std_string() keeps UTF-8.
+	operator std::string() const {
+		return std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(data()), size())).string();
+	}
 	[[nodiscard]] std::string to_std_string() const { return std::string(view()); }
 
 	// Reads never clone a shared buffer, so there is no mutable operator[]; set() is the write.
@@ -444,4 +448,14 @@ struct std::formatter<feather::String, char> : std::formatter<std::string_view> 
 	inline auto format(const feather::String& s, std::format_context& ctx) const {
 		return std::formatter<std::string_view>::format(s.view(), ctx);
 	}
+};
+
+// With implicit conversions both ways neither type wins by itself, which std::ranges comparisons need.
+template <template <class> class TQual, template <class> class UQual>
+struct std::basic_common_reference<feather::String, std::string, TQual, UQual> {
+	using type = feather::String;
+};
+template <template <class> class TQual, template <class> class UQual>
+struct std::basic_common_reference<std::string, feather::String, TQual, UQual> {
+	using type = feather::String;
 };

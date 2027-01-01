@@ -19,11 +19,11 @@ FileSystem::FileSystem() {}
 namespace {
 
 // std::filesystem reads a plain char string in the ANSI code page on Windows, so both ways go through UTF-8.
-std::filesystem::path to_native(const String& path) {
+std::filesystem::path to_std_path(const String& path) {
 	return std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(path.data()), path.size()));
 }
 
-String from_native(const std::filesystem::path& path) {
+String from_std_path(const std::filesystem::path& path) {
 	const std::u8string utf8 = path.generic_u8string();
 	return String(reinterpret_cast<const char*>(utf8.data()), utf8.size());
 }
@@ -63,7 +63,7 @@ String checked_folder_name(const String& name, std::string_view label, std::stri
 // Absolute, with symlinks and `..` resolved as far as the path exists; empty on failure.
 std::filesystem::path resolve(const String& path) {
 	std::error_code ec;
-	std::filesystem::path absolute = std::filesystem::absolute(to_native(path), ec);
+	std::filesystem::path absolute = std::filesystem::absolute(to_std_path(path), ec);
 	if (ec)
 		return {};
 	std::filesystem::path resolved = std::filesystem::weakly_canonical(absolute, ec);
@@ -89,26 +89,26 @@ String FileSystem::to_disk_path(const String& path) const {
 		replace_scheme(new_path, "user://", get_user_data_path().to_std_string());
 	}
 
-	return from_native(to_native(new_path));
+	return from_std_path(to_std_path(new_path));
 }
 
 bool FileSystem::exists(const String& path) const {
 	std::error_code ec;
-	return std::filesystem::exists(to_native(to_disk_path(path)), ec);
+	return std::filesystem::exists(to_std_path(to_disk_path(path)), ec);
 }
 
 bool FileSystem::is_file(const String& path) const {
 	std::error_code ec;
-	return std::filesystem::is_regular_file(to_native(to_disk_path(path)), ec);
+	return std::filesystem::is_regular_file(to_std_path(to_disk_path(path)), ec);
 }
 
 bool FileSystem::is_directory(const String& path) const {
 	std::error_code ec;
-	return std::filesystem::is_directory(to_native(to_disk_path(path)), ec);
+	return std::filesystem::is_directory(to_std_path(to_disk_path(path)), ec);
 }
 
 std::optional<ByteArray> FileSystem::read_bytes(const String& path) const {
-	const std::filesystem::path disk_path = to_native(to_disk_path(path));
+	const std::filesystem::path disk_path = to_std_path(to_disk_path(path));
 	std::error_code ec;
 	if (!std::filesystem::is_regular_file(disk_path, ec))
 		return std::nullopt;
@@ -136,7 +136,7 @@ std::optional<String> FileSystem::read_text(const String& path) const {
 }
 
 bool FileSystem::write_bytes(const String& path, std::span<const std::byte> data) const {
-	std::ofstream file(to_native(to_disk_path(path)), std::ios::binary | std::ios::trunc);
+	std::ofstream file(to_std_path(to_disk_path(path)), std::ios::binary | std::ios::trunc);
 	if (!file)
 		return false;
 	file.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
@@ -153,7 +153,7 @@ bool FileSystem::write_text(const String& path, std::string_view text) const {
 
 std::optional<uintmax_t> FileSystem::file_size(const String& path) const {
 	std::error_code ec;
-	auto size = std::filesystem::file_size(to_native(to_disk_path(path)), ec);
+	auto size = std::filesystem::file_size(to_std_path(to_disk_path(path)), ec);
 	if (ec)
 		return std::nullopt;
 	return size;
@@ -161,7 +161,7 @@ std::optional<uintmax_t> FileSystem::file_size(const String& path) const {
 
 std::optional<int64_t> FileSystem::last_write_time(const String& path) const {
 	std::error_code ec;
-	auto time = std::filesystem::last_write_time(to_native(to_disk_path(path)), ec);
+	auto time = std::filesystem::last_write_time(to_std_path(to_disk_path(path)), ec);
 	if (ec)
 		return std::nullopt;
 	auto system_time = std::chrono::clock_cast<std::chrono::system_clock>(time);
@@ -170,13 +170,13 @@ std::optional<int64_t> FileSystem::last_write_time(const String& path) const {
 
 bool FileSystem::create_directories(const String& path) const {
 	std::error_code ec;
-	std::filesystem::create_directories(to_native(to_disk_path(path)), ec);
+	std::filesystem::create_directories(to_std_path(to_disk_path(path)), ec);
 	return !ec;
 }
 
 bool FileSystem::remove(const String& path) const {
 	std::error_code ec;
-	std::filesystem::remove(to_native(to_disk_path(path)), ec);
+	std::filesystem::remove(to_std_path(to_disk_path(path)), ec);
 	return !ec;
 }
 
@@ -185,19 +185,19 @@ bool FileSystem::copy(const String& from, const String& to, bool overwrite) cons
 	auto options = std::filesystem::copy_options::recursive;
 	options |= overwrite ? std::filesystem::copy_options::overwrite_existing
 						 : std::filesystem::copy_options::skip_existing;
-	std::filesystem::copy(to_native(to_disk_path(from)), to_native(to_disk_path(to)), options, ec);
+	std::filesystem::copy(to_std_path(to_disk_path(from)), to_std_path(to_disk_path(to)), options, ec);
 	return !ec;
 }
 
 bool FileSystem::rename(const String& from, const String& to) const {
 	std::error_code ec;
-	std::filesystem::rename(to_native(to_disk_path(from)), to_native(to_disk_path(to)), ec);
+	std::filesystem::rename(to_std_path(to_disk_path(from)), to_std_path(to_disk_path(to)), ec);
 	return !ec;
 }
 
 bool FileSystem::remove_all(const String& path) const {
 	std::error_code ec;
-	std::filesystem::remove_all(to_native(to_disk_path(path)), ec);
+	std::filesystem::remove_all(to_std_path(to_disk_path(path)), ec);
 	return !ec;
 }
 
@@ -248,9 +248,9 @@ String FileSystem::to_engine_path(const String& path) const {
 		if (root.empty() || !is_under(resolved, root))
 			continue;
 		const std::filesystem::path relative = resolved.lexically_relative(root);
-		return String(scheme) + (relative == "." ? String() : from_native(relative));
+		return String(scheme) + (relative == "." ? String() : from_std_path(relative));
 	}
-	return from_native(resolved);
+	return from_std_path(resolved);
 }
 
 bool FileSystem::is_within_project(const String& path) const {
@@ -262,15 +262,15 @@ bool FileSystem::is_within_project(const String& path) const {
 std::vector<String> FileSystem::list_directory(const String& path, bool recursive) const {
 	std::vector<String> result;
 	std::error_code ec;
-	const std::filesystem::path root = to_native(to_disk_path(path));
+	const std::filesystem::path root = to_std_path(to_disk_path(path));
 
 	if (recursive) {
 		for (std::filesystem::recursive_directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec))
-			result.push_back(from_native(it->path()));
+			result.push_back(from_std_path(it->path()));
 	}
 	else {
 		for (std::filesystem::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec))
-			result.push_back(from_native(it->path()));
+			result.push_back(from_std_path(it->path()));
 	}
 	return result;
 }
@@ -285,24 +285,24 @@ String FileSystem::get_home() {
 		home = pw ? pw->pw_dir : nullptr;
 	}
 #endif
-	return home ? from_native(to_native(home)) : get_current_path();
+	return home ? from_std_path(to_std_path(home)) : get_current_path();
 }
 
 String FileSystem::get_current_path() {
-	return from_native(std::filesystem::current_path());
+	return from_std_path(std::filesystem::current_path());
 }
 
 String FileSystem::get_absolute_path(const String& path) const {
 	std::error_code ec;
-	const std::filesystem::path absolute = std::filesystem::absolute(to_native(to_disk_path(path)), ec);
-	return ec ? path : from_native(absolute.lexically_normal());
+	const std::filesystem::path absolute = std::filesystem::absolute(to_std_path(to_disk_path(path)), ec);
+	return ec ? path : from_std_path(absolute.lexically_normal());
 }
 
 String FileSystem::get_pref(std::string_view organization, std::string_view application) {
 	char* pref = SDL_GetPrefPath(std::string(organization).c_str(), std::string(application).c_str());
 	if (!pref)
 		return {};
-	String result = from_native(to_native(pref));
+	String result = from_std_path(to_std_path(pref));
 	SDL_free(pref);
 	return result;
 }
