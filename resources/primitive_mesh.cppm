@@ -15,11 +15,10 @@ import :mesh;
 
 export namespace feather {
 
-class FEATHER_RESOURCES_API PrimitiveMesh : public Mesh
-{
+class FEATHER_RESOURCES_API PrimitiveMesh : public Mesh {
 	FCLASS(abstract);
-public:
 
+public:
 	PrimitiveMesh();
 	~PrimitiveMesh() override;
 };

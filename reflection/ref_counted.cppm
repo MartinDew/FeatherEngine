@@ -24,6 +24,7 @@ protected:
 	RefCounted& operator=(const RefCounted&) { return *this; }
 
 	virtual void _before_destroy() {};
+
 public:
 	using Type = RefCounted;
 	using Super = Reflected;

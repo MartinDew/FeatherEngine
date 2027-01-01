@@ -34,6 +34,7 @@ protected:
 	Resource& operator=(const Resource&) = delete;
 
 	void _before_destroy() override;
+
 public:
 	~Resource() override;
 

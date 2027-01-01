@@ -8,6 +8,11 @@ import std.compat;
 
 namespace feather {
 
+namespace {
+
+//// Primitive Mesh ////
+static std::map<StaticString, PrimitiveMesh*> _primitive_mesh_registry;
+
 //// Box Mesh ////
 
 static constexpr float DX = 1;
@@ -83,9 +88,14 @@ static std::shared_ptr<MeshData> box_mesh = std::make_shared<MeshData>(
 		std::vector<uint32_t> { cube_indices.begin(), cube_indices.end() }
 );
 
+} //namespace
+
 PrimitiveMesh::PrimitiveMesh()
 {
-	
+	// if (auto entry = _primitive_mesh_registry.find(get_class_name()); entry != _primitive_mesh_registry.end())
+	// {
+	// 	*this = entry->second;
+	// }
 }
 
 PrimitiveMesh::~PrimitiveMesh() = default;
