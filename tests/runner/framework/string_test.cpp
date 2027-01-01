@@ -467,3 +467,98 @@ TEST(Framework_String, ResizeToTheSameSizeStaysShared) {
 	EXPECT_TRUE(original.is_shared());
 	EXPECT_EQ(copy.view(), "shared");
 }
+
+TEST(Framework_String, IsPath) {
+	for (const char* path : { "res://a.png", "res://", "dir/a", "dir\\a", "/", "C:\\a", ".", ".." }) {
+		EXPECT_TRUE(String(path).is_path()) << path;
+	}
+	for (const char* text : { "", "hello", "a.png", ".hidden", "C:", "..." }) {
+		EXPECT_FALSE(String(text).is_path()) << text;
+	}
+}
+
+TEST(Framework_String, IsAbsolutePath) {
+	for (const char* path : { "/a", "res://a", "user://", "C:/a", "C:\\a", "\\\\host\\share" }) {
+		EXPECT_TRUE(String(path).is_absolute_path()) << path;
+	}
+	for (const char* path : { "", "a", "a/b", "./a", "C:", "C:a", "a/res://b" }) {
+		EXPECT_FALSE(String(path).is_absolute_path()) << path;
+	}
+}
+
+TEST(Framework_String, GetFileAndBaseDir) {
+	const auto check = [](const char* path, std::string_view dir, std::string_view file) {
+		EXPECT_EQ(String(path).get_base_dir(), dir) << path;
+		EXPECT_EQ(String(path).get_file(), file) << path;
+	};
+	check("", "", "");
+	check("a", "", "a");
+	check("a/b.txt", "a", "b.txt");
+	check("a\\b", "a", "b");
+	check("a//b", "a", "b");
+	check("a/b/", "a/b", "");
+	check("/a", "/", "a");
+	check("/", "/", "");
+	check("res://a", "res://", "a");
+	check("res://a/b", "res://a", "b");
+	check("res://", "res://", "");
+	check("C:/a", "C:/", "a");
+	check("//host/share", "//host/share", "");
+	check("//host/share/a", "//host/share/", "a");
+}
+
+TEST(Framework_String, ExtensionAndBasename) {
+	const auto check = [](const char* path, std::string_view basename, std::string_view extension) {
+		EXPECT_EQ(String(path).get_basename(), basename) << path;
+		EXPECT_EQ(String(path).get_extension(), extension) << path;
+	};
+	check("a.png", "a", "png");
+	check("res://d/a.tar.gz", "res://d/a.tar", "gz");
+	check("a.import", "a", "import");
+	check("d.x/a", "d.x/a", "");
+	check(".hidden", ".hidden", "");
+	check("d/.hidden.txt", "d/.hidden", "txt");
+	check("a.", "a", "");
+	check("..", "..", "");
+	check("", "", "");
+}
+
+TEST(Framework_String, PathJoin) {
+	EXPECT_EQ(String("a").path_join("b"), "a/b");
+	EXPECT_EQ(String("a//").path_join("//b"), "a/b");
+	EXPECT_EQ(String("/").path_join("b"), "/b");
+	EXPECT_EQ(String("res://").path_join("b"), "res://b");
+	EXPECT_EQ(String("res://a/").path_join("b/c"), "res://a/b/c");
+	EXPECT_EQ(String("").path_join("b"), "b");
+	EXPECT_EQ(String("a").path_join(""), "a");
+	EXPECT_EQ(String("C:").path_join("a"), "C:a");
+	EXPECT_EQ(String("//host/share").path_join("a"), "//host/share/a");
+}
+
+TEST(Framework_String, SimplifyPath) {
+	const auto check = [](const char* path, std::string_view expected) {
+		EXPECT_EQ(String(path).simplify_path(), expected) << path;
+	};
+	check("", "");
+	check("a//./b/", "a/b");
+	check("a\\b\\..\\c", "a/c");
+	check("a/..", ".");
+	check("../../a", "../../a");
+	check("a/../../b", "../b");
+	check("/../a", "/a");
+	check("res://../a/./b", "res://a/b");
+	check("res://", "res://");
+	check("C:\\a\\..", "C:/");
+	check("dossier/é/../ü", "dossier/ü");
+	check("C:../x", "C:../x");
+	check("C:a/..", "C:");
+	check("//host/share/..", "//host/share/");
+	check("//host/share/../a", "//host/share/a");
+	check("///a", "/a");
+}
+
+TEST(Framework_String, ConvertsImplicitlyToStdString) {
+	const String text = "dir/file.txt";
+	const std::string native = text;
+	EXPECT_EQ(native, "dir/file.txt");
+}

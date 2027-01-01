@@ -28,6 +28,29 @@ constexpr bool is_ascii_space(char c) noexcept {
 	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v';
 }
 
+constexpr bool is_path_separator(char c) noexcept {
+	return c == '/' || c == '\\';
+}
+
+// Length of the part of a path that has no parent: `scheme://`, a drive, a UNC prefix or a leading separator.
+constexpr size_t path_root_length(std::string_view path) noexcept {
+	const size_t scheme = path.find("://");
+	if (scheme != std::string_view::npos && scheme > 1 && path.find_first_of("/\\") == scheme + 1) {
+		return scheme + 3;
+	}
+	if (path.size() >= 2 && path[1] == ':' && ascii_to_lower(path[0]) >= 'a' && ascii_to_lower(path[0]) <= 'z') {
+		return path.size() > 2 && is_path_separator(path[2]) ? 3 : 2;
+	}
+	// A UNC root is `//host/share`, with the separator after it when there is one.
+	if (path.size() > 2 && is_path_separator(path[0]) && is_path_separator(path[1]) && !is_path_separator(path[2])) {
+		const size_t host_end = path.find_first_of("/\\", 2);
+		const size_t share_end =
+				host_end == std::string_view::npos ? host_end : path.find_first_of("/\\", host_end + 1);
+		return share_end == std::string_view::npos ? path.size() : share_end + 1;
+	}
+	return !path.empty() && is_path_separator(path[0]) ? 1 : 0;
+}
+
 } // namespace feather
 
 export namespace feather {
@@ -62,6 +85,10 @@ public:
 	[[nodiscard]] const char* data() const noexcept { return c_str(); }
 	[[nodiscard]] std::string_view view() const noexcept { return { c_str(), size() }; }
 	operator std::string_view() const noexcept { return view(); }
+	// The native narrow encoding, for APIs that open files from a std::string; to_std_string() keeps UTF-8.
+	operator std::string() const {
+		return std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(data()), size())).string();
+	}
 	[[nodiscard]] std::string to_std_string() const { return std::string(view()); }
 
 	// Reads never clone a shared buffer, so there is no mutable operator[]; set() is the write.
@@ -239,6 +266,96 @@ public:
 		return text.size() == other.size() ? 0 : (text.size() < other.size() ? -1 : 1);
 	}
 
+	// The path methods take `/` and `\` as separators and treat `scheme://` as a root; none of them touch the disk.
+	[[method]] [[nodiscard]] bool is_path() const noexcept {
+		return view().find_first_of("/\\") != npos || view() == "." || view() == "..";
+	}
+
+	[[method]] [[nodiscard]] bool is_absolute_path() const noexcept {
+		const size_t root = path_root_length(view());
+		// A UNC root can end in the share name, so its leading separator counts too.
+		return root > 0 && (is_path_separator(view()[root - 1]) || is_path_separator(view()[0]));
+	}
+
+	// The last component; empty for a root or a path ending in a separator.
+	[[method]] [[nodiscard]] String get_file() const { return substr(_get_file_start()); }
+
+	// Everything above the last component, keeping the root; empty for a bare name.
+	[[method]] [[nodiscard]] String get_base_dir() const {
+		const size_t root = path_root_length(view());
+		size_t end = _get_file_start();
+		while (end > root && is_path_separator(view()[end - 1])) {
+			--end;
+		}
+		return String(view().substr(0, end));
+	}
+
+	// Without the dot. A leading dot names a hidden file, not an extension.
+	[[method]] [[nodiscard]] String get_extension() const {
+		const size_t dot = _find_extension_dot();
+		return dot == npos ? String() : substr(dot + 1);
+	}
+
+	// The whole path without its extension.
+	[[method]] [[nodiscard]] String get_basename() const {
+		const size_t dot = _find_extension_dot();
+		return dot == npos ? *this : substr(0, dot);
+	}
+
+	// Joins with exactly one separator; an absolute `part` is appended too, it never replaces the path.
+	[[method]] [[nodiscard]] String path_join(std::string_view part) const {
+		if (empty()) {
+			return String(part);
+		}
+		if (part.empty()) {
+			return *this;
+		}
+		const size_t root = path_root_length(view());
+		size_t end = size();
+		while (end > root && is_path_separator(view()[end - 1])) {
+			--end;
+		}
+		while (!part.empty() && is_path_separator(part.front())) {
+			part.remove_prefix(1);
+		}
+		String result(view().substr(0, end));
+		const bool bare_drive = root == 2 && end == 2 && result[1] == ':';
+		if (!bare_drive && !is_path_separator(result[result.size() - 1])) {
+			result += '/';
+		}
+		result.append(part);
+		return result;
+	}
+
+	// Forward slashes, no empty or `.` components, and `..` resolved without climbing above the root.
+	[[method]] [[nodiscard]] String simplify_path() const {
+		const String slashed = replace("\\", "/");
+		const size_t root = path_root_length(slashed.view());
+		// `..` is dropped at a root ending in a separator; a relative path, drive-relative included, keeps it.
+		const bool rooted = root > 0 && is_path_separator(slashed[root - 1]);
+		std::string_view rest = slashed.view().substr(root);
+		std::vector<std::string_view> parts;
+		while (!rest.empty()) {
+			const size_t at = rest.find('/');
+			const std::string_view part = rest.substr(0, at);
+			rest.remove_prefix(at == npos ? rest.size() : at + 1);
+			if (part == ".." && !parts.empty() && parts.back() != "..") {
+				parts.pop_back();
+			}
+			else if (!part.empty() && part != "." && (part != ".." || !rooted)) {
+				parts.push_back(part);
+			}
+		}
+		String result(slashed.view().substr(0, root));
+		for (size_t i = 0; i < parts.size(); ++i) {
+			if (i > 0) {
+				result += '/';
+			}
+			result.append(parts[i]);
+		}
+		return result.empty() && !empty() ? String(".") : result;
+	}
+
 	template <class... TArgs>
 	[[nodiscard]] static String format(std::format_string<TArgs...> fmt, TArgs&&... args) {
 		return String(std::vformat(fmt.get(), std::make_format_args(args...)));
@@ -289,6 +406,20 @@ public:
 	}
 
 private:
+	size_t _get_file_start() const noexcept {
+		const size_t root = path_root_length(view());
+		const size_t separator = view().find_last_of("/\\");
+		return separator == npos || separator < root ? root : separator + 1;
+	}
+
+	// The position of the extension's dot in the whole path, or npos without one.
+	size_t _find_extension_dot() const noexcept {
+		const size_t start = _get_file_start();
+		const std::string_view file = view().substr(start);
+		const size_t dot = file.rfind('.');
+		return dot == npos || dot == 0 || file == ".." ? npos : start + dot;
+	}
+
 	String _map_ascii(char (*map)(char) noexcept) const {
 		String result;
 		result._chars = CowVector<char>(_chars.begin(), _chars.end());
@@ -317,4 +448,14 @@ struct std::formatter<feather::String, char> : std::formatter<std::string_view> 
 	inline auto format(const feather::String& s, std::format_context& ctx) const {
 		return std::formatter<std::string_view>::format(s.view(), ctx);
 	}
+};
+
+// With implicit conversions both ways neither type wins by itself, which std::ranges comparisons need.
+template <template <class> class TQual, template <class> class UQual>
+struct std::basic_common_reference<feather::String, std::string, TQual, UQual> {
+	using type = feather::String;
+};
+template <template <class> class TQual, template <class> class UQual>
+struct std::basic_common_reference<std::string, feather::String, TQual, UQual> {
+	using type = feather::String;
 };

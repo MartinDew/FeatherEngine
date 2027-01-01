@@ -19,13 +19,13 @@ std::shared_ptr<ResourceFormatLoader> find_registered(std::string_view class_nam
 	);
 }
 
-void write(const Path& path, std::string_view text) {
+void write(const String& path, std::string_view text) {
 	ASSERT_TRUE(FileSystem::get()->write_text(path, text));
 }
 
 // 0 when the file has no saved RID.
-size_t read_saved_rid(const Path& path) {
-	const auto text = FileSystem::get()->read_text(path.string() + ".import");
+size_t read_saved_rid(const String& path) {
+	const auto text = FileSystem::get()->read_text(path + ".import");
 	if (!text)
 		return 0;
 	const auto entries = TomlSerializer::parse(*text, "test");
@@ -42,8 +42,8 @@ public:
 	bool recognize_extension(std::string_view extension) const override { return extension == "freg"; }
 
 protected:
-	Ref<Resource> instantiate(const Path& path) override { return make_ref<TestResource>(); }
-	void load(const Ref<Resource>& resource, const Path& path) override {
+	Ref<Resource> instantiate(const String& path) override { return make_ref<TestResource>(); }
+	void load(const Ref<Resource>& resource, const String& path) override {
 		// Enough to make the loader list reallocate.
 		for (int i = 0; i < 64; ++i) {
 			registered.push_back(std::make_shared<TestManualFormatLoader>(i));
@@ -94,7 +94,7 @@ TEST(Resources_ResourceLoader, EverySpellingOfAPathSharesOneResource) {
 	ASSERT_TRUE(FileSystem::get()->create_directories("res://spelling"));
 	ASSERT_TRUE(FileSystem::get()->write_text("res://spelling/one.ftest", "x"));
 	const auto by_scheme = loader().load("res://spelling/one.ftest");
-	const auto by_absolute = loader().load(project / "spelling" / "one.ftest");
+	const auto by_absolute = loader().load(project / "spelling/one.ftest");
 	const auto by_dotdot = loader().load("res://spelling/../spelling/one.ftest");
 	ASSERT_NE(by_scheme, nullptr);
 	EXPECT_EQ(by_scheme, by_absolute);
@@ -299,7 +299,7 @@ TEST(Resources_ResourceLoader, AMovedFileKeepsItsRid) {
 	const auto moved = loader().load("res://move_to.ftest");
 	ASSERT_NE(moved, nullptr);
 	EXPECT_EQ(moved->get_rid(), rid);
-	EXPECT_EQ(ResourceRegistry::get()->get_path(rid), Path("res://move_to.ftest"));
+	EXPECT_EQ(ResourceRegistry::get()->get_path(rid), "res://move_to.ftest");
 }
 
 TEST(Resources_ResourceLoader, AFileMovedWhileHeldIsLoadedFromItsNewPath) {
@@ -315,7 +315,7 @@ TEST(Resources_ResourceLoader, AFileMovedWhileHeldIsLoadedFromItsNewPath) {
 	const auto moved = loader().load<TestResource>("res://held_to.ftest");
 	ASSERT_NE(moved, nullptr);
 	EXPECT_EQ(moved->get_text(), "new");
-	EXPECT_EQ(moved->get_path().filename(), Path("held_to.ftest"));
+	EXPECT_EQ(moved->get_path().get_file(), "held_to.ftest");
 	EXPECT_EQ(moved->get_rid(), rid);
 	EXPECT_EQ(held->get_text(), "old");
 
@@ -349,10 +349,10 @@ TEST(Resources_ResourceLoader, ASymlinkSharesTheRidOfItsTarget) {
 		const std::string link = std::format("link_{}.ftest", id);
 		std::error_code ec;
 		if (link_first)
-			std::filesystem::create_symlink(project / target, project / link, ec);
+			std::filesystem::create_symlink(to_fs(project / target), to_fs(project / link), ec);
 		write("res://" + target, "x");
 		if (!link_first)
-			std::filesystem::create_symlink(project / target, project / link, ec);
+			std::filesystem::create_symlink(to_fs(project / target), to_fs(project / link), ec);
 		if (ec)
 			GTEST_SKIP() << "symlinks can't be created here: " << ec.message();
 		write("res://" + target + ".import", std::format("[resource]\nrid = {}\n", id));
@@ -392,11 +392,11 @@ TEST(Resources_ResourceLoader, IndexProjectGivesUnloadedFilesTheirRid) {
 	loader().index_project();
 
 	auto& registry = *ResourceRegistry::get();
-	EXPECT_EQ(registry.get_path(RID { 7003 }), Path("res://indexed_old.ftest"));
+	EXPECT_EQ(registry.get_path(RID { 7003 }), "res://indexed_old.ftest");
 	EXPECT_EQ(registry.get_by_rid(RID { 7003 }), nullptr);
 	const RID created { read_saved_rid("res://indexed_new.ftest") };
 	EXPECT_TRUE(created.is_valid());
-	EXPECT_EQ(registry.get_path(created), Path("res://indexed_new.ftest"));
+	EXPECT_EQ(registry.get_path(created), "res://indexed_new.ftest");
 	EXPECT_FALSE(FileSystem::get()->exists("res://not_a_resource.zzz_unknown.import"));
 
 	const auto resource = loader().load(registry.get_path(created));

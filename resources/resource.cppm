@@ -23,7 +23,7 @@ class FEATHER_RESOURCES_API Resource : public RefCounted {
 	RID _rid;
 
 	[[name(path), get(public, ref), set(public, ref)]]
-	Path _cached_path;
+	String _cached_path;
 
 	[[get(public), set(protected)]]
 	bool _should_be_loaded;
@@ -36,8 +36,8 @@ protected:
 public:
 	~Resource() override;
 
-	inline const Path& get_path() const { return _cached_path; }
-	inline void set_path(const Path& path) { _cached_path = path; }
+	inline const String& get_path() const { return _cached_path; }
+	inline void set_path(const String& path) { _cached_path = path; }
 
 	// Resources may give specific ids
 	[[method]]

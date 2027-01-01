@@ -47,13 +47,23 @@ static void print_settings(const EngineSettings& settings) {
 	}
 }
 
+// argv is in the ANSI code page on Windows; everything read from it is UTF-8 from here on.
+static std::string argument_to_utf8(const char* argument) {
+#ifdef _WIN32
+	const std::u8string utf8 = std::filesystem::path(argument).u8string();
+	return std::string(utf8.begin(), utf8.end());
+#else
+	return argument;
+#endif
+}
+
 LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 	EngineSettings& settings = *EngineSettings::get();
 
 	args::ArgumentParser parser { "Feather Engine" };
 	args::HelpFlag help { parser, "help", "Display this help menu", { 'h', "help" } };
 	args::Positional<std::string> project_path {
-		parser, "project path", "The path to the project directory", _project_path.string()
+		parser, "project path", "The path to the project directory", _project_path.to_std_string()
 	};
 	args::ValueFlagList<std::string> overrides {
 		parser, "key=value", "Set any setting by name; see --list-settings", { "set" }
@@ -117,9 +127,11 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 	// Flags for settings no one registered (yet) are skipped; one that takes a separate value leaves it behind.
 	std::vector<std::string> kept;
 	for (int i = 1; i < argc; ++i) {
-		const std::string_view arg = argv[i];
+		const std::string utf8_argument = argument_to_utf8(argv[i]);
+		const std::string_view arg = utf8_argument;
 		if (arg == "--") {
-			kept.insert(kept.end(), argv + i, argv + argc);
+			for (int rest = i; rest < argc; ++rest)
+				kept.push_back(argument_to_utf8(argv[rest]));
 			break;
 		}
 		const bool is_long = arg.starts_with("--");
@@ -185,7 +197,7 @@ LaunchSettings::ParseResult LaunchSettings::parse(int argc, char* argv[]) {
 	return ParseResult::Ok;
 }
 
-const Path& LaunchSettings::get_project_path() const {
+const String& LaunchSettings::get_project_path() const {
 	return _project_path;
 }
 

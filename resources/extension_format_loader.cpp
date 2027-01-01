@@ -8,9 +8,9 @@ bool ExtensionFormatLoader::recognize_extension(std::string_view extension) cons
 	return extension == "dll" || extension == "so" || extension == "dylib";
 }
 
-Ref<Resource> ExtensionFormatLoader::instantiate(const Path& path) {
+Ref<Resource> ExtensionFormatLoader::instantiate(const String& path) {
 	SharedLibrary lib;
-	if (!lib.load(path.string())) {
+	if (!lib.load(path)) {
 		std::cerr << "ExtensionFormatLoader: Failed to load library: " << path << ": "
 				  << SharedLibrary::get_last_error() << std::endl;
 		return nullptr;
@@ -33,12 +33,12 @@ Ref<Resource> ExtensionFormatLoader::instantiate(const Path& path) {
 	return ext;
 }
 
-void ExtensionFormatLoader::load(const Ref<Resource>& resource, const Path& path) {
+void ExtensionFormatLoader::load(const Ref<Resource>& resource, const String& path) {
 	auto ext = resource.ref_cast<Extension>();
 	Callable entry_fn = ext->_library_handle->get_symbol(ext->get_entry_point());
 	if (entry_fn.is_valid()) {
 		entry_fn.call();
-		std::println(std::cout, "ExtensionFormatLoader: Loaded extension '{}' from {}", ext->get_name(), path.string());
+		std::println(std::cout, "ExtensionFormatLoader: Loaded extension '{}' from {}", ext->get_name(), path);
 	}
 	else {
 		std::cerr << "ExtensionFormatLoader: Entry point '" << ext->get_entry_point()

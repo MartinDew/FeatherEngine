@@ -16,7 +16,7 @@ std::string_view SettingInfo::get_key() const {
 	return slash == String::npos ? name.view() : name.view().substr(slash + 1);
 }
 
-// Parses `text` as a BOOL (true/false/1/0/on/off/yes/no), INT, FLOAT, STRING or PATH; other types are an error.
+// Parses `text` as a BOOL (true/false/1/0/on/off/yes/no), INT, FLOAT or STRING; other types are an error.
 static std::expected<Variant, String> _setting_string_to_variant(VariantType type, std::string_view text) {
 	const auto parse_number = [text]<class T>(T& out) -> bool {
 		const char* end = text.data() + text.size();
@@ -47,8 +47,6 @@ static std::expected<Variant, String> _setting_string_to_variant(VariantType typ
 	}
 	case VariantType::STRING:
 		return Variant(String(text));
-	case VariantType::PATH:
-		return Variant(Path(text));
 	default:
 		return std::unexpected(std::format("{} values can't be parsed from text", Variant::get_type_name(type)));
 	}

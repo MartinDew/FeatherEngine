@@ -19,7 +19,7 @@ class FEATHER_CORE_API ProjectSettings final : public Reflected, public Singleto
 	FCLASS();
 
 	[[get(public), set(public)]]
-	Path _project_path;
+	String _project_path;
 	String _project_name;
 
 	[[method]]
@@ -36,9 +36,9 @@ public:
 
 	ProjectSettings();
 	~ProjectSettings();
-	bool init(const Path& project_path);
+	bool init(const String& project_path);
 
-	inline Path get_project_path() const { return _project_path; }
+	inline String get_project_path() const { return _project_path; }
 	// The .fproj file's stem.
 	String get_project_name() const;
 #if EDITOR_BUILD

@@ -38,10 +38,10 @@ TEST(Core_ProjectSettings, OrganizationSetting) {
 
 TEST(Core_ProjectSettings, InitAcceptsRelativePathsAsAbsolute) {
 	ProjectScope project;
-	const Path previous = std::filesystem::current_path();
-	std::filesystem::current_path(project.get_path().parent_path());
-	ASSERT_TRUE(ProjectSettings::get()->init(project.get_path().filename()));
-	EXPECT_TRUE(ProjectSettings::get()->get_project_path().is_absolute());
+	const std::filesystem::path previous = std::filesystem::current_path();
+	std::filesystem::current_path(to_fs(project.get_path().get_base_dir()));
+	ASSERT_TRUE(ProjectSettings::get()->init(project.get_path().get_file()));
+	EXPECT_TRUE(ProjectSettings::get()->get_project_path().is_absolute_path());
 	EXPECT_EQ(ProjectSettings::get()->get_project_path(), project.get_path());
 	std::filesystem::current_path(previous);
 }
@@ -63,16 +63,16 @@ TEST(Core_ProjectSettings, InitFailsWithoutFproj) {
 TEST(Core_ProjectSettings, FprojFileMustBeAFileWithTheExtension) {
 	ProjectSettingsScope project_settings;
 	TempDir dir;
-	std::filesystem::create_directories(dir / "dir.fproj");
-	std::ofstream(dir / "notes.txt") << "x";
+	std::filesystem::create_directories(to_fs(dir / "dir.fproj"));
+	std::ofstream(to_fs(dir / "notes.txt")) << "x";
 	EXPECT_FALSE(ProjectSettings::get()->init(dir.get_path()));
 }
 
 TEST(Core_ProjectSettings, InitConvertsSchemePaths) {
 	ProjectScope project;
 	ASSERT_TRUE(FileSystem::get()->create_directories("res://nested"));
-	std::ofstream(project / "nested" / "inner.fproj") << "{}";
+	std::ofstream(to_fs(project / "nested/inner.fproj")) << "{}";
 	ASSERT_TRUE(ProjectSettings::get()->init("res://nested"));
 	EXPECT_EQ(ProjectSettings::get()->get_project_name(), "inner");
-	EXPECT_EQ(ProjectSettings::get()->get_project_path(), project.get_path() / "nested");
+	EXPECT_EQ(ProjectSettings::get()->get_project_path(), project / "nested");
 }

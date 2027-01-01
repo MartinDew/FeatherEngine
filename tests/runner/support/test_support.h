@@ -2,28 +2,39 @@
 
 // Include after the module imports: the helpers rely on `std` and `feather` being importable names.
 
+// Test paths are feather Strings; std::filesystem calls go through these.
+inline std::filesystem::path to_fs(const feather::String& path) {
+	return std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(path.data()), path.size()));
+}
+
+inline feather::String from_fs(const std::filesystem::path& path) {
+	const std::u8string utf8 = path.generic_u8string();
+	return feather::String(reinterpret_cast<const char*>(utf8.data()), utf8.size());
+}
+
 // A directory made unique per instance and removed with it.
 class TempDir {
-	std::filesystem::path _path;
+	feather::String _path;
 
 public:
 	TempDir() {
 		static std::atomic<int> counter { 0 };
 		const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
-		_path = std::filesystem::temp_directory_path() / std::format("feather_test_{}_{}", stamp, counter.fetch_add(1));
-		std::filesystem::remove_all(_path);
-		std::filesystem::create_directories(_path);
-		_path = std::filesystem::canonical(_path);
+		const std::filesystem::path path =
+				std::filesystem::temp_directory_path() / std::format("feather_test_{}_{}", stamp, counter.fetch_add(1));
+		std::filesystem::remove_all(path);
+		std::filesystem::create_directories(path);
+		_path = from_fs(std::filesystem::canonical(path));
 	}
 	~TempDir() {
 		std::error_code ec;
-		std::filesystem::remove_all(_path, ec);
+		std::filesystem::remove_all(to_fs(_path), ec);
 	}
 	TempDir(const TempDir&) = delete;
 	TempDir& operator=(const TempDir&) = delete;
 
-	const std::filesystem::path& get_path() const { return _path; }
-	std::filesystem::path operator/(const std::filesystem::path& child) const { return _path / child; }
+	const feather::String& get_path() const { return _path; }
+	feather::String operator/(std::string_view child) const { return _path.path_join(child); }
 };
 
 // Whether a value for `name` from `source` is still waiting for its setting to register.
@@ -61,14 +72,14 @@ class ProjectScope : ProjectSettingsScope {
 
 public:
 	explicit ProjectScope(const std::string& name = "sample") {
-		std::ofstream(_dir / (name + ".fproj")) << "{}\n";
+		std::ofstream(to_fs(_dir / (name + ".fproj"))) << "{}\n";
 		feather::ProjectSettings::get()->init(_dir.get_path());
 	}
 	ProjectScope(const ProjectScope&) = delete;
 	ProjectScope& operator=(const ProjectScope&) = delete;
 
-	const std::filesystem::path& get_path() const { return _dir.get_path(); }
-	std::filesystem::path operator/(const std::filesystem::path& child) const { return _dir / child; }
+	const feather::String& get_path() const { return _dir.get_path(); }
+	feather::String operator/(std::string_view child) const { return _dir / child; }
 };
 
 // Gives user:// a throwaway directory named for this test run and deletes it again, restoring
@@ -77,7 +88,7 @@ class UserDirScope {
 	static constexpr std::string_view organization_name = "application/organization";
 	static constexpr std::string_view application_name = "application/name";
 
-	feather::Path _path;
+	feather::String _path;
 	std::optional<feather::Variant> _previous_organization;
 	std::optional<feather::Variant> _previous_application;
 
@@ -116,7 +127,7 @@ public:
 	}
 	~UserDirScope() {
 		// The preferences path ends in a separator, so the run directory is the path without it.
-		const std::filesystem::path run = _path.has_filename() ? _path : _path.parent_path();
+		const std::filesystem::path run = to_fs(_path.get_file().is_empty() ? _path.get_base_dir() : _path);
 		std::error_code ec;
 		std::filesystem::remove_all(run, ec);
 		// Only an empty directory goes: the organization directory is shared by every scope.
@@ -127,7 +138,7 @@ public:
 	UserDirScope(const UserDirScope&) = delete;
 	UserDirScope& operator=(const UserDirScope&) = delete;
 
-	const feather::Path& get_path() const { return _path; }
+	const feather::String& get_path() const { return _path; }
 };
 
 // The engine's own constants are data members of exported classes, which a shared build can't import,

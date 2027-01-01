@@ -18,15 +18,15 @@ bool MeshFormatLoader::recognize_extension(std::string_view extension) const {
 
 MeshFormatLoader::~MeshFormatLoader() = default;
 
-Ref<Resource> MeshFormatLoader::instantiate(const Path& path) {
+Ref<Resource> MeshFormatLoader::instantiate(const String& path) {
 	auto mesh = make_ref<ComplexMesh>();
-	mesh->set_path(path.string());
+	mesh->set_path(path);
 	return mesh;
 }
 
-void MeshFormatLoader::load(const Ref<Resource>& resource, const Path& path) {
+void MeshFormatLoader::load(const Ref<Resource>& resource, const String& path) {
 	const aiScene* scene = _importer->ReadFile(
-			path.string(),
+			path.c_str(),
 			aiProcess_Triangulate | aiProcess_GenSmoothNormals | aiProcess_FlipUVs | aiProcess_CalcTangentSpace
 	);
 

@@ -24,8 +24,8 @@ class FEATHER_RESOURCES_API MeshFormatLoader : public ResourceFormatLoader {
 	std::unique_ptr<Assimp::Importer> _importer;
 
 protected:
-	Ref<Resource> instantiate(const Path& path) override;
-	void load(const Ref<Resource>& resource, const Path& path) override;
+	Ref<Resource> instantiate(const String& path) override;
+	void load(const Ref<Resource>& resource, const String& path) override;
 
 public:
 	MeshFormatLoader();

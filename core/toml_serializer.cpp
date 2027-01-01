@@ -105,9 +105,6 @@ std::expected<void, String> append_toml(const Variant& value, toml::array& out) 
 	case VariantType::STRING:
 		out.push_back(value.as<String>().value().view());
 		break;
-	case VariantType::PATH:
-		out.push_back(String(value.as<Path>().value().generic_string()).view());
-		break;
 	case VariantType::VECTOR2: {
 		const Vector2 v = value.as<Vector2>().value();
 		append_floats({ v.x, v.y });

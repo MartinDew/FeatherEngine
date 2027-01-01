@@ -1,34 +1,50 @@
 module;
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 module feather.core;
 
 import std.compat;
 
 namespace feather {
 
+#if EDITOR_BUILD
+// Windows console input arrives in the console's code page, not UTF-8.
+static String console_to_utf8(const std::string& input) {
+#ifdef _WIN32
+	const int size = static_cast<int>(input.size());
+	std::wstring wide(MultiByteToWideChar(GetConsoleCP(), 0, input.data(), size, nullptr, 0), L'\0');
+	MultiByteToWideChar(GetConsoleCP(), 0, input.data(), size, wide.data(), static_cast<int>(wide.size()));
+	const std::u8string utf8 = std::filesystem::path(wide).u8string();
+	return String(reinterpret_cast<const char*>(utf8.data()), utf8.size());
+#else
+	return input;
+#endif
+}
+#endif
+
 ProjectSettings::~ProjectSettings() {}
 
 ProjectSettings::ProjectSettings() : _project_path(FileSystem::get_current_path()) {}
 
-bool ProjectSettings::init(const Path& project_path) {
+bool ProjectSettings::init(const String& project_path) {
 	auto& fs = *FileSystem::get();
 
 	// Absolute, so res:// paths and the resource cache keys built from them survive a working-directory change.
-	std::error_code ec;
-	_project_path = std::filesystem::absolute(fs.to_disk_path(project_path), ec).lexically_normal();
-	if (ec)
-		_project_path = project_path;
+	_project_path = fs.get_absolute_path(project_path);
 
 	// Ensure the project path exists
 	if (!fs.exists(_project_path)) {
-		std::cerr << "Project path does not exist: " << _project_path.string() << std::endl;
+		std::cerr << "Project path does not exist: " << _project_path << std::endl;
 		return false;
 	}
 
 	// Search for .fproj file
-	for (const Path& entry : fs.list_directory(_project_path)) {
-		if (fs.is_file(entry) && entry.extension() == ".fproj") {
-			_project_name = entry.stem().string();
+	for (const String& entry : fs.list_directory(_project_path)) {
+		if (fs.is_file(entry) && entry.get_extension() == "fproj") {
+			_project_name = entry.get_file().get_basename();
 			break;
 		}
 	}
@@ -38,13 +54,15 @@ bool ProjectSettings::init(const Path& project_path) {
 		_project_name = new_project_name_setting.get();
 		if (_project_name.empty()) {
 			std::cout << "Write a project name\n";
-			std::cin >> _project_name;
+			std::string input;
+			std::cin >> input;
+			_project_name = console_to_utf8(input);
 		}
 	}
 #endif
 
 	if (_project_name.empty()) {
-		std::cerr << "No .fproj file found in project directory: " << _project_path.string() << std::endl;
+		std::cerr << "No .fproj file found in project directory: " << _project_path << std::endl;
 		return false;
 	}
 

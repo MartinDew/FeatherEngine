@@ -184,7 +184,6 @@ TEST(Core_EngineSettings, SetFromStringParsesEachType) {
 	ScopedSetting i(make_info("test/i", Variant(int64_t(0))));
 	ScopedSetting f(make_info("test/f", Variant(real_t(0))));
 	ScopedSetting str(make_info("test/s", Variant(std::string())));
-	ScopedSetting p(make_info("test/p", Variant(Path())));
 	auto& s = settings();
 
 	for (const char* truthy : { "true", "TRUE", "1", "on", "Yes" }) {
@@ -211,9 +210,6 @@ TEST(Core_EngineSettings, SetFromStringParsesEachType) {
 
 	ASSERT_TRUE(s.set_setting_from_string("test/s", "hello world", SettingSource::CommandLine));
 	EXPECT_EQ(s.get_setting_value<std::string>("test/s"), "hello world");
-
-	ASSERT_TRUE(s.set_setting_from_string("test/p", "/tmp/x", SettingSource::CommandLine));
-	EXPECT_EQ(s.get_setting_value<Path>("test/p"), Path("/tmp/x"));
 }
 
 TEST(Core_EngineSettings, SetFromStringRejectsUnparsableTypes) {
