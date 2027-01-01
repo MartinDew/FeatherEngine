@@ -53,19 +53,4 @@ public:
 	void set_mesh_data(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices);
 };
 
-class FEATHER_RESOURCES_API PrimitiveMesh : public Mesh
-{
-	FCLASS(abstract);
-public:
-
-	~PrimitiveMesh() override;
-};
-
-class FEATHER_RESOURCES_API BoxMesh : public Mesh {
-	FCLASS();
-
-public:
-	BoxMesh();
-};
-
 } // namespace feather

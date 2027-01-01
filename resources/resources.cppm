@@ -9,6 +9,7 @@ export import :material;
 export import :material_format_loader;
 export import :mesh;
 export import :mesh_format_loader;
+export import :primitive_mesh;
 export import :resource;
 export import :resource_format_loader;
 export import :resource_loader;
