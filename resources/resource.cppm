@@ -8,15 +8,17 @@ module;
 
 export module feather.resources:resource;
 
-import std;
+import std.compat;
 import feather.framework;
 import feather.reflection;
 
 export namespace feather {
 
+class ResourceRegistry;
+
 class FEATHER_RESOURCES_API Resource : public RefCounted {
 	FCLASS();
-	friend class ResourceLoader;
+	friend class ResourceRegistry;
 
 	RID _rid;
 
@@ -27,9 +29,13 @@ class FEATHER_RESOURCES_API Resource : public RefCounted {
 	bool _should_be_loaded;
 
 protected:
-	Resource() = default;
+	Resource();
+	Resource(const Resource&) = delete;
+	Resource& operator=(const Resource&) = delete;
 
 public:
+	~Resource() override;
+
 	inline const Path& get_path() const { return _cached_path; }
 	inline void set_path(const Path& path) { _cached_path = path; }
 

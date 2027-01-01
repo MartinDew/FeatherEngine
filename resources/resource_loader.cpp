@@ -11,16 +11,18 @@ static Path import_path(Path path) {
 	return path;
 }
 
-std::optional<RID> ResourceLoader::_read_rid(const Path& path) {
-	auto text = FileSystem::get()->read_text(import_path(path));
-	if (!text)
-		return std::nullopt;
-
-	auto entries = TomlSerializer::parse(*text, import_path(path).string());
-	if (!entries) {
-		std::println(std::cerr, "warning: ignoring import file: {}", entries.error());
+std::expected<std::optional<RID>, String> ResourceLoader::_read_rid(const Path& path) {
+	const Path import_file = import_path(path);
+	auto text = FileSystem::get()->read_text(import_file);
+	if (!text) {
+		if (FileSystem::get()->exists(import_file))
+			return std::unexpected(String::format("{}: can't be read", import_file.string()));
 		return std::nullopt;
 	}
+
+	auto entries = TomlSerializer::parse(*text, import_file.string());
+	if (!entries)
+		return std::unexpected(entries.error());
 
 	for (const auto& [name, value] : *entries) {
 		if (name != "resource/rid")
@@ -32,39 +34,46 @@ std::optional<RID> ResourceLoader::_read_rid(const Path& path) {
 	return std::nullopt;
 }
 
-// Keeps generate_rid() from handing out an ID that a file already owns.
-void ResourceLoader::_reserve_rid(RID rid) {
-	auto& counter = get()->m_counter;
-	size_t next = counter.load(std::memory_order_relaxed);
-	while (next <= rid.id && !counter.compare_exchange_weak(next, rid.id + 1, std::memory_order_relaxed)) {
+RID ResourceLoader::_get_file_rid(const String& engine_path) {
+	// Symlinks are resolved in an engine path, so a link shares the import file of its target.
+	const Path path(engine_path.view());
+	auto& fs = *FileSystem::get();
+	auto& registry = *ResourceRegistry::get();
+	if (!fs.is_file(path))
+		return registry._get_path_rid(engine_path);
+
+	// Keeps another thread from reading an import file that is half written.
+	static std::mutex mutex;
+	std::scoped_lock lock(mutex);
+
+	const auto read = _read_rid(path);
+	if (!read) {
+		// Left as it is: it may still hold the RID other files refer to, for example between merge conflict markers.
+		std::println(std::cerr, "warning: using a temporary RID, fix or delete the import file: {}", read.error());
+		return registry._get_path_rid(engine_path);
 	}
-}
 
-// Reuses the ID saved beside the file, or generates one and saves it.
-void ResourceLoader::_assign_rid(const Path& path, const Ref<Resource>& res) {
-	const bool on_disk = !path.empty() && FileSystem::get()->is_file(path);
-
-	// A copied sidecar repeats an ID, so only the first resource to claim it keeps it.
-	if (on_disk) {
-		if (auto saved = _read_rid(path); saved && !get()->_cache.contains(*saved)) {
-			res->_rid = *saved;
-			_reserve_rid(*saved);
-			return;
+	if (const std::optional<RID> saved = *read) {
+		const Path owner = registry.get_path(*saved);
+		// A copied sidecar repeats a RID, so the first file to claim it keeps it for as long as that file exists.
+		if (owner.empty() || owner == path || !fs.is_file(owner)) {
+			registry._set_path_rid(engine_path, *saved);
+			return *saved;
 		}
 	}
 
-	res->_rid = generate_rid();
-	if (on_disk)
-		_write_rid(path, res);
+	const RID rid = registry._get_path_rid(engine_path);
+	_write_rid(path, rid);
+	return rid;
 }
 
-void ResourceLoader::_write_rid(Path path, const Ref<Resource>& res) {
+void ResourceLoader::_write_rid(const Path& path, RID rid) {
 	if (Engine::is_demo())
 		return;
 
 	auto& fs = *FileSystem::get();
 
-	fassert(res->_rid.is_valid(), "Resource must have a valid RID to write it to disk");
+	fassert(rid.is_valid(), "Resource must have a valid RID to write it to disk");
 	fassert(!path.empty(), "Path must not be empty");
 
 	// engine:// files and symlinks leading out of the project are never tagged.
@@ -72,9 +81,8 @@ void ResourceLoader::_write_rid(Path path, const Ref<Resource>& res) {
 		return;
 
 	TomlBuilder builder;
-	builder.add_entry("resource/rid", Variant { res->_rid.id });
-	String content = builder.build();
-	fs.write_text(import_path(path), content);
+	builder.add_entry("resource/rid", Variant { rid.id });
+	fs.write_text(import_path(path), builder.build());
 }
 
 ResourceLoader::ResourceLoader() {
@@ -87,14 +95,30 @@ ResourceLoader::ResourceLoader() {
 	});
 };
 
-RID ResourceLoader::generate_rid() {
-	return RID { get()->m_counter.fetch_add(1, std::memory_order_relaxed) };
-}
+// A file this thread is loading, listed for as long as the scope lives.
+class LoadingScope {
+	struct Entry {
+		String engine_path;
+		Resource* resource;
+	};
+	static std::vector<Entry>& _get_entries() {
+		thread_local std::vector<Entry> entries;
+		return entries;
+	}
 
-void ResourceLoader::register_resource(Ref<Resource> res) {
-	_assign_rid(res->get_path(), res);
-	get()->_cache[res->_rid] = res;
-}
+public:
+	LoadingScope(const String& engine_path, Resource& resource) {
+		_get_entries().push_back({ engine_path, &resource });
+	}
+	~LoadingScope() { _get_entries().pop_back(); }
+	LoadingScope(const LoadingScope&) = delete;
+	LoadingScope& operator=(const LoadingScope&) = delete;
+
+	static Ref<Resource> find(const String& engine_path) {
+		auto it = std::ranges::find(_get_entries(), engine_path, &Entry::engine_path);
+		return it == _get_entries().end() ? Ref<Resource>() : Ref<Resource>(it->resource);
+	}
+};
 
 static String strip_extension(const Path& path) {
 	const std::string ext = path.extension().string();
@@ -104,41 +128,59 @@ static String strip_extension(const Path& path) {
 Ref<Resource> ResourceLoader::load(const Path& path) {
 	auto extension = strip_extension(path);
 	auto disk_path = FileSystem::get()->to_disk_path(path);
-	const String key = FileSystem::get()->to_engine_path(disk_path).string();
+	const String engine_path = FileSystem::get()->to_engine_path(disk_path).string();
+	auto& registry = *ResourceRegistry::get();
 
-	auto it = get()->_path_cache.find(key);
-	if (it != get()->_path_cache.end()) {
-		auto res = it->second;
-		if (!res->is_loaded()) {
-			for (const auto& loader : get()->_format_loaders) {
-				if (loader->recognize_extension(extension)) {
-					loader->load(res, disk_path);
-					break;
-				}
-			}
-		}
-		return res;
-	}
+	if (Ref<Resource> loaded = registry._get_by_path(engine_path))
+		return loaded;
+
+	// Asked for again while it loads, by a listener or an asset that refers back to it.
+	if (Ref<Resource> loading = LoadingScope::find(engine_path))
+		return loading;
 
 	if (extension.empty()) {
 		std::cerr << "ResourceLoader: Cannot load resource without extension: " << path << std::endl;
 		return nullptr;
 	}
 
-	for (const auto& loader : get()->_format_loaders) {
+	// Copied, not referenced: loading an extension can register more loaders, which reallocates the list.
+	for (const std::shared_ptr<ResourceFormatLoader> loader : _format_loaders) {
 		if (loader->recognize_extension(extension)) {
-			auto res = loader->instantiate(disk_path);
+			Ref<Resource> res = loader->instantiate(disk_path);
 			if (!res)
 				return nullptr;
-			_assign_rid(disk_path, res);
-			get()->_cache[res->_rid] = res;
-			get()->_path_cache[key] = res;
-			loader->load(res, disk_path);
+			registry._set_resource_rid(*res, _get_file_rid(engine_path));
+			{
+				LoadingScope scope(engine_path, *res);
+				registry.on_preload.execute(res);
+				loader->load(res, disk_path);
+			}
+			// Registered only once loaded, so a concurrent load never finds a half-filled resource.
+			Ref<Resource> registered = registry._register_loaded_resource(*res);
+			if (registered != res)
+				return registered;
+			if (loader->requires_immediate_load())
+				_pinned.push_back(res);
+			registry.on_load.execute(res);
 			return res;
 		}
 	}
 
 	std::cerr << "ResourceLoader: No loader for extension '" << extension << "' for resource: " << path << std::endl;
+	return nullptr;
+}
+
+Ref<Resource> ResourceLoader::load(RID rid) {
+	auto& registry = *ResourceRegistry::get();
+	// By path first: get_by_rid can return a resource that another thread is still loading.
+	if (const Path path = registry.get_path(rid); !path.empty())
+		return load(path);
+
+	// Resources made in code have no file to load.
+	if (Ref<Resource> resource = registry.get_by_rid(rid))
+		return resource;
+
+	std::cerr << "ResourceLoader: No resource has RID " << rid.id << std::endl;
 	return nullptr;
 }
 
@@ -160,48 +202,37 @@ void ResourceLoader::index_project() {
 	if (!fs.is_directory(project_root))
 		return;
 
-	size_t count = 0;
-	const std::vector<Path> files = fs.list_directory(project_root, true);
+	size_t indexed = 0;
+	size_t loaded = 0;
 
-	// Saved IDs are reserved first, so a new file listed earlier can't take one.
-	for (Path path : files) {
-		if (path.extension() != ".import")
-			continue;
-		if (auto saved = _read_rid(path.replace_extension()))
-			_reserve_rid(*saved);
-	}
-
-	for (const Path& path : files) {
+	for (const Path& path : fs.list_directory(project_root, true)) {
 		if (!fs.is_file(path))
 			continue;
 
-		const String key = fs.to_engine_path(path).string();
-		if (_path_cache.contains(key))
-			continue;
-
-		auto extension = strip_extension(path);
-
+		const auto extension = strip_extension(path);
 		for (const auto& loader : _format_loaders) {
 			if (!loader->recognize_extension(extension))
 				continue;
 
-			auto res = loader->instantiate(path);
-			if (!res)
-				break; // loader explicitly declined (e.g. DLL without _load_extension)
-
-			_assign_rid(path, res);
-			_cache[res->_rid] = res;
-			_path_cache[key] = res;
-			++count;
-
+			// Extensions load now, which also settles whether the library is one; the rest load when requested.
 			if (loader->requires_immediate_load()) {
-				loader->load(res, path);
+				if (!load(path))
+					break;
+				++loaded;
 			}
+			else if (
+					const String engine_path = fs.to_engine_path(path).string();
+					!ResourceRegistry::get()->_get_by_path(engine_path)
+			)
+			{
+				_get_file_rid(engine_path);
+			}
+			++indexed;
 			break;
 		}
 	}
 
-	std::println(std::cout, "ResourceLoader: Indexed {} project resources.", count);
+	std::println(std::cout, "ResourceLoader: Indexed {} project resources, loaded {}.", indexed, loaded);
 }
 
 } // namespace feather

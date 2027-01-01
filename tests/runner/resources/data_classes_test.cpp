@@ -19,7 +19,7 @@ TEST(Resources_Resource, PathAndRid) {
 	EXPECT_TRUE(resource->get_path().empty());
 	resource->set_path("res://a.ftest");
 	EXPECT_EQ(resource->get_path(), Path("res://a.ftest"));
-	EXPECT_FALSE(resource->get_rid().is_valid());
+	EXPECT_TRUE(resource->get_rid().is_valid());
 	EXPECT_FALSE(resource->is_loaded());
 	resource->set_text("x");
 	EXPECT_TRUE(resource->is_loaded());

@@ -47,7 +47,7 @@ All disk access goes through `FileSystem`. A path may start with a scheme, which
 | `engine://` | The directory holding the executable. |
 | `user://` | The per-game data directory, named by organization and application. |
 
-`to_disk_path` resolves a scheme path to a real one. `to_engine_path` goes the other way, and gives every spelling of one file the same string, which makes it a safe cache key. The resource cache uses it for that.
+`to_disk_path` resolves a scheme path to a real one. `to_engine_path` goes the other way, and gives every spelling of one file the same string, which makes it a safe lookup key. The resource registry uses it for that.
 
 ## JobScheduler
 

@@ -40,9 +40,21 @@ void RenderingServer::_render_function() {
 	}
 }
 
-RenderingServer::RenderingServer() = default;
+RenderingServer::RenderingServer() {
+	_load_listener = ResourceRegistry::get()->on_load.subscribe([this](const Ref<Resource>& resource) {
+		_on_resource_loaded(resource);
+	});
+	_unload_listener = ResourceRegistry::get()->on_unload.subscribe([this](RID rid) {
+		// The handle this server gave the resource. It doesn't give any yet, so there is never one to free.
+		const SID sid;
+		if (sid.is_valid())
+			free(sid);
+	});
+}
 
 RenderingServer::~RenderingServer() {
+	ResourceRegistry::get()->on_load.remove(_load_listener);
+	ResourceRegistry::get()->on_unload.remove(_unload_listener);
 	_render_thread.request_stop();
 	_wait_cv.notify_all();
 }
@@ -127,8 +139,13 @@ void RenderingServer::stop() {
 }
 
 void RenderingServer::begin_scene_frame() {
+	// Destroyed after the lock is released: dropping the last Ref to a resource runs ResourceRegistry::on_unload, whose
+	// listeners may call back into this server.
+	RenderScene old_scene;
 	std::lock_guard lock(_write_lock);
-	_buffers[_write_idx.load(std::memory_order_relaxed)].clear();
+	RenderScene& scene = _buffers[_write_idx.load(std::memory_order_relaxed)];
+	old_scene = std::move(scene);
+	scene.clear();
 }
 
 void RenderingServer::set_camera_transform(const Transform& transform) {
@@ -177,6 +194,15 @@ void RenderingServer::commit_scene_frame() {
 void RenderingServer::use_renderer(std::string_view name) {
 	_renderer = ClassDB::create_object<Renderer>(name);
 	fassert(_renderer.get(), std::format("Failed to create renderer of type {}", name));
+}
+
+void RenderingServer::_on_resource_loaded(const Ref<Resource>& resource) {
+	// Unimplemented. This is where the server will give the resource an SID. Runs on whichever thread loaded the
+	// resource.
+}
+
+void RenderingServer::free(SID sid) {
+	// Unimplemented: the server gives out no SIDs yet.
 }
 
 void RenderingServer::compile_shader(const Ref<Shader>& shader) {

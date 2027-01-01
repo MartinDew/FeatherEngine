@@ -19,33 +19,40 @@ std::shared_ptr<ResourceFormatLoader> find_registered(std::string_view class_nam
 	);
 }
 
-} // namespace
-
-TEST(Resources_ResourceLoader, GenerateRidIsUniqueAndValid) {
-	std::set<size_t> seen;
-	for (int i = 0; i < 100; ++i) {
-		const RID rid = ResourceLoader::generate_rid();
-		EXPECT_TRUE(rid.is_valid());
-		EXPECT_TRUE(seen.insert(rid.id).second);
-	}
+void write(const Path& path, std::string_view text) {
+	ASSERT_TRUE(FileSystem::get()->write_text(path, text));
 }
 
-TEST(Resources_ResourceLoader, GenerateRidIsUniqueAcrossThreads) {
-	std::vector<std::vector<size_t>> per_thread(4);
-	{
-		std::vector<std::jthread> threads;
-		for (auto& ids : per_thread) {
-			threads.emplace_back([&ids] {
-				for (int i = 0; i < 200; ++i)
-					ids.push_back(ResourceLoader::generate_rid().id);
-			});
+// 0 when the file has no saved RID.
+size_t read_saved_rid(const Path& path) {
+	const auto text = FileSystem::get()->read_text(path.string() + ".import");
+	if (!text)
+		return 0;
+	const auto entries = TomlSerializer::parse(*text, "test");
+	if (!entries || entries->size() != 1 || entries->front().first != "resource/rid")
+		return 0;
+	return static_cast<size_t>(entries->front().second.as<int64_t>().value_or(0));
+}
+
+// Registers other loaders while it loads, as an extension's entry point can.
+class RegisteringFormatLoader : public ResourceFormatLoader {
+public:
+	std::vector<std::shared_ptr<ResourceFormatLoader>> registered;
+
+	bool recognize_extension(std::string_view extension) const override { return extension == "freg"; }
+
+protected:
+	Ref<Resource> instantiate(const Path& path) override { return make_ref<TestResource>(); }
+	void load(const Ref<Resource>& resource, const Path& path) override {
+		// Enough to make the loader list reallocate.
+		for (int i = 0; i < 64; ++i) {
+			registered.push_back(std::make_shared<TestManualFormatLoader>(i));
+			loader().add_resource_format_loader(registered.back());
 		}
 	}
-	std::set<size_t> all;
-	for (const auto& ids : per_thread)
-		all.insert(ids.begin(), ids.end());
-	EXPECT_EQ(all.size(), 800u);
-}
+};
+
+} // namespace
 
 TEST(Resources_ResourceLoader, FormatLoadersRegisterThemselvesThroughClassDB) {
 	const int before = TestFormatLoader::instantiate_count();
@@ -122,15 +129,21 @@ TEST(Resources_ResourceLoader, UnknownExtensionFailsToLoad) {
 	EXPECT_NE(testing::internal::GetCapturedStderr().find("No loader"), std::string::npos);
 }
 
-TEST(Resources_ResourceLoader, RegisterResourceAssignsARid) {
-	auto texture = make_ref<Texture>();
-	EXPECT_FALSE(texture->get_rid().is_valid());
-	ResourceLoader::register_resource(texture);
-	EXPECT_TRUE(texture->get_rid().is_valid());
-
-	auto other = make_ref<Texture>();
-	ResourceLoader::register_resource(other);
-	EXPECT_NE(texture->get_rid(), other->get_rid());
+TEST(Resources_ResourceLoader, CacheDoesNotKeepResourcesAlive) {
+	ProjectScope project;
+	ASSERT_TRUE(FileSystem::get()->write_text("res://dropped.ftest", "x"));
+	const int instantiated = TestFormatLoader::instantiate_count();
+	RID rid;
+	{
+		const auto first = loader().load("res://dropped.ftest");
+		ASSERT_NE(first, nullptr);
+		rid = first->get_rid();
+	}
+	EXPECT_EQ(ResourceRegistry::get()->get_by_rid(rid), nullptr);
+	const auto second = loader().load("res://dropped.ftest");
+	ASSERT_NE(second, nullptr);
+	EXPECT_EQ(second->get_rid(), rid);
+	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 2);
 }
 
 TEST(Resources_ResourceLoader, AddAndRemoveFormatLoader) {
@@ -155,6 +168,18 @@ TEST(Resources_ResourceLoader, AddAndRemoveFormatLoader) {
 	EXPECT_EQ(loader().load("res://manual_one.fman"), resource);
 }
 
+TEST(Resources_ResourceLoader, LoadingMayRegisterMoreFormatLoaders) {
+	ProjectScope project;
+	write("res://registers.freg", "x");
+	auto registering = std::make_shared<RegisteringFormatLoader>();
+	loader().add_resource_format_loader(registering);
+	EXPECT_NE(loader().load("res://registers.freg"), nullptr);
+	EXPECT_EQ(registering->registered.size(), 64u);
+	for (const auto& registered : registering->registered)
+		loader().remove_resource_format_loader(registered);
+	loader().remove_resource_format_loader(registering);
+}
+
 TEST(Resources_ResourceLoader, RemovingAnUnknownLoaderIsHarmless) {
 	loader().remove_resource_format_loader(std::make_shared<TestManualFormatLoader>(1));
 	loader().remove_resource_format_loader(nullptr);
@@ -174,41 +199,209 @@ TEST(Resources_ResourceLoader, FirstMatchingLoaderWins) {
 	loader().remove_resource_format_loader(second);
 }
 
-TEST(Resources_ResourceLoader, IndexProjectInstantiatesWithoutLoading) {
+TEST(Resources_ResourceLoader, IndexProjectLeavesOrdinaryResourcesUnloaded) {
 	ProjectScope project;
 	ASSERT_TRUE(FileSystem::get()->create_directories("res://index/deeper"));
 	ASSERT_TRUE(FileSystem::get()->write_text("res://index/a.ftest", "a"));
 	ASSERT_TRUE(FileSystem::get()->write_text("res://index/deeper/b.ftest", "b"));
-	ASSERT_TRUE(FileSystem::get()->write_text("res://index/ignored.zzz_unknown", "c"));
 	const int instantiated = TestFormatLoader::instantiate_count();
-	const int loaded = TestFormatLoader::load_count();
 
 	loader().index_project();
-	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 2);
-	EXPECT_EQ(TestFormatLoader::load_count(), loaded);
+	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated);
 
-	// A second pass finds everything indexed already.
-	loader().index_project();
-	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 2);
-
-	// Loading an indexed resource fills it in place instead of making another.
 	const auto resource = loader().load<TestResource>("res://index/a.ftest");
 	ASSERT_NE(resource, nullptr);
 	EXPECT_EQ(resource->get_text(), "a");
-	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 2);
-	EXPECT_EQ(TestFormatLoader::load_count(), loaded + 1);
-	EXPECT_EQ(loader().load("res://index/a.ftest"), resource);
-	EXPECT_EQ(TestFormatLoader::load_count(), loaded + 1);
+	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated + 1);
 }
 
-TEST(Resources_ResourceLoader, IndexProjectSkipsFilesAlreadyLoaded) {
+TEST(Resources_ResourceLoader, LoadingSavesTheRidBesideTheFile) {
 	ProjectScope project;
-	ASSERT_TRUE(FileSystem::get()->write_text("res://preloaded.ftest", "x"));
-	const auto resource = loader().load("res://preloaded.ftest");
-	const int instantiated = TestFormatLoader::instantiate_count();
+	write("res://saved_new.ftest", "x");
+	const auto resource = loader().load("res://saved_new.ftest");
+	ASSERT_NE(resource, nullptr);
+	EXPECT_EQ(read_saved_rid("res://saved_new.ftest"), resource->get_rid().id);
+	EXPECT_LE(resource->get_rid().id, static_cast<size_t>(std::numeric_limits<int64_t>::max()));
+}
+
+TEST(Resources_ResourceLoader, LoadingUsesTheSavedRid) {
+	ProjectScope project;
+	write("res://saved_old.ftest", "x");
+	write("res://saved_old.ftest.import", "[resource]\nrid = 7001\n");
+	const auto resource = loader().load("res://saved_old.ftest");
+	ASSERT_NE(resource, nullptr);
+	EXPECT_EQ(resource->get_rid(), RID { 7001 });
+	EXPECT_EQ(ResourceRegistry::get()->get_by_rid(RID { 7001 }), resource);
+}
+
+TEST(Resources_ResourceLoader, AnImportFileThatCantBeParsedIsKept) {
+	ProjectScope project;
+	const std::string_view conflict = "<<<<<<< HEAD\n[resource]\nrid = 7005\n=======\nrid = 7006\n>>>>>>> other\n";
+	write("res://conflict.ftest", "x");
+	write("res://conflict.ftest.import", conflict);
+	testing::internal::CaptureStderr();
 	loader().index_project();
-	EXPECT_EQ(TestFormatLoader::instantiate_count(), instantiated);
-	EXPECT_EQ(loader().load("res://preloaded.ftest"), resource);
+	RID temporary;
+	{
+		const auto resource = loader().load("res://conflict.ftest");
+		EXPECT_NE(testing::internal::GetCapturedStderr().find("conflict.ftest.import"), std::string::npos);
+		ASSERT_NE(resource, nullptr);
+		temporary = resource->get_rid();
+		EXPECT_TRUE(temporary.is_valid());
+	}
+	EXPECT_EQ(FileSystem::get()->read_text("res://conflict.ftest.import"), String(conflict));
+
+	// The saved RID is used as soon as the file is fixed.
+	write("res://conflict.ftest.import", "[resource]\nrid = 7005\n");
+	const auto fixed = loader().load("res://conflict.ftest");
+	ASSERT_NE(fixed, nullptr);
+	EXPECT_NE(temporary, RID { 7005 });
+	EXPECT_EQ(fixed->get_rid(), RID { 7005 });
+}
+
+TEST(Resources_ResourceLoader, AnUnusableImportFileIsReplaced) {
+	ProjectScope project;
+	write("res://saved_bad.ftest", "x");
+	write("res://saved_bad.ftest.import", "[resource]\nrid = -4\n");
+	const auto resource = loader().load("res://saved_bad.ftest");
+	ASSERT_NE(resource, nullptr);
+	EXPECT_TRUE(resource->get_rid().is_valid());
+	EXPECT_EQ(read_saved_rid("res://saved_bad.ftest"), resource->get_rid().id);
+}
+
+TEST(Resources_ResourceLoader, ACopiedImportFileGetsItsOwnRid) {
+	ProjectScope project;
+	write("res://copy_a.ftest", "a");
+	write("res://copy_b.ftest", "b");
+	write("res://copy_a.ftest.import", "[resource]\nrid = 7002\n");
+	write("res://copy_b.ftest.import", "[resource]\nrid = 7002\n");
+	RID first_rid;
+	{
+		const auto first = loader().load("res://copy_a.ftest");
+		ASSERT_NE(first, nullptr);
+		first_rid = first->get_rid();
+	}
+	// The first file owns the RID even though nothing holds its resource any more.
+	const auto second = loader().load<TestResource>("res://copy_b.ftest");
+	ASSERT_NE(second, nullptr);
+	EXPECT_EQ(first_rid, RID { 7002 });
+	EXPECT_NE(second->get_rid(), first_rid);
+	EXPECT_EQ(second->get_text(), "b");
+	EXPECT_EQ(read_saved_rid("res://copy_b.ftest"), second->get_rid().id);
+}
+
+TEST(Resources_ResourceLoader, AMovedFileKeepsItsRid) {
+	ProjectScope project;
+	write("res://move_from.ftest", "x");
+	const RID rid = loader().load("res://move_from.ftest")->get_rid();
+	ASSERT_TRUE(FileSystem::get()->rename("res://move_from.ftest", "res://move_to.ftest"));
+	ASSERT_TRUE(FileSystem::get()->rename("res://move_from.ftest.import", "res://move_to.ftest.import"));
+	const auto moved = loader().load("res://move_to.ftest");
+	ASSERT_NE(moved, nullptr);
+	EXPECT_EQ(moved->get_rid(), rid);
+	EXPECT_EQ(ResourceRegistry::get()->get_path(rid), Path("res://move_to.ftest"));
+}
+
+TEST(Resources_ResourceLoader, AFileMovedWhileHeldIsLoadedFromItsNewPath) {
+	ProjectScope project;
+	write("res://held_from.ftest", "old");
+	auto held = loader().load<TestResource>("res://held_from.ftest");
+	ASSERT_NE(held, nullptr);
+	const RID rid = held->get_rid();
+	ASSERT_TRUE(FileSystem::get()->rename("res://held_from.ftest", "res://held_to.ftest"));
+	ASSERT_TRUE(FileSystem::get()->rename("res://held_from.ftest.import", "res://held_to.ftest.import"));
+	write("res://held_to.ftest", "new");
+
+	const auto moved = loader().load<TestResource>("res://held_to.ftest");
+	ASSERT_NE(moved, nullptr);
+	EXPECT_EQ(moved->get_text(), "new");
+	EXPECT_EQ(moved->get_path().filename(), Path("held_to.ftest"));
+	EXPECT_EQ(moved->get_rid(), rid);
+	EXPECT_EQ(held->get_text(), "old");
+
+	// Freeing the old resource leaves the RID with the new one.
+	held.reset();
+	EXPECT_EQ(ResourceRegistry::get()->get_by_rid(rid), moved);
+	EXPECT_EQ(loader().load(rid), moved);
+}
+
+TEST(Resources_ResourceLoader, LoadsAnUnloadedFileByRid) {
+	ProjectScope project;
+	write("res://by_rid.ftest", "payload");
+	write("res://by_rid.ftest.import", "[resource]\nrid = 7004\n");
+	loader().index_project();
+	ASSERT_EQ(ResourceRegistry::get()->get_by_rid(RID { 7004 }), nullptr);
+
+	const auto resource = loader().load<TestResource>(RID { 7004 });
+	ASSERT_NE(resource, nullptr);
+	EXPECT_EQ(resource->get_text(), "payload");
+	EXPECT_EQ(resource->get_rid(), RID { 7004 });
+	EXPECT_EQ(loader().load(RID { 7004 }), resource);
+	EXPECT_EQ(loader().load("res://by_rid.ftest"), resource);
+}
+
+TEST(Resources_ResourceLoader, ASymlinkSharesTheRidOfItsTarget) {
+	ProjectScope project;
+	// Directory order decides which of the two is indexed first, so each is created first once.
+	for (const bool link_first : { true, false }) {
+		const size_t id = link_first ? 7010 : 7020;
+		const std::string target = std::format("target_{}.ftest", id);
+		const std::string link = std::format("link_{}.ftest", id);
+		std::error_code ec;
+		if (link_first)
+			std::filesystem::create_symlink(project / target, project / link, ec);
+		write("res://" + target, "x");
+		if (!link_first)
+			std::filesystem::create_symlink(project / target, project / link, ec);
+		if (ec)
+			GTEST_SKIP() << "symlinks can't be created here: " << ec.message();
+		write("res://" + target + ".import", std::format("[resource]\nrid = {}\n", id));
+		write("res://" + link + ".import", std::format("[resource]\nrid = {}\n", id + 1));
+
+		loader().index_project();
+		const auto resource = loader().load(RID { id });
+		ASSERT_NE(resource, nullptr);
+		EXPECT_EQ(loader().load("res://" + link), resource);
+		EXPECT_EQ(read_saved_rid("res://" + target), id);
+	}
+}
+
+TEST(Resources_ResourceLoader, LoadByRidFindsAResourceMadeInCodeWhileItLives) {
+	auto texture = make_ref<Texture>();
+	const RID rid = texture->get_rid();
+	EXPECT_EQ(loader().load(rid), texture);
+	EXPECT_EQ(loader().load<TestResource>(rid), nullptr);
+	texture.reset();
+	testing::internal::CaptureStderr();
+	EXPECT_EQ(loader().load(rid), nullptr);
+	EXPECT_NE(testing::internal::GetCapturedStderr().find("No resource has RID"), std::string::npos);
+}
+
+TEST(Resources_ResourceLoader, LoadByInvalidRidFails) {
+	testing::internal::CaptureStderr();
+	EXPECT_EQ(loader().load(RID::invalid()), nullptr);
+	EXPECT_NE(testing::internal::GetCapturedStderr().find("No resource has RID"), std::string::npos);
+}
+
+TEST(Resources_ResourceLoader, IndexProjectGivesUnloadedFilesTheirRid) {
+	ProjectScope project;
+	write("res://indexed_new.ftest", "new");
+	write("res://indexed_old.ftest", "old");
+	write("res://indexed_old.ftest.import", "[resource]\nrid = 7003\n");
+	write("res://not_a_resource.zzz_unknown", "x");
+	loader().index_project();
+
+	auto& registry = *ResourceRegistry::get();
+	EXPECT_EQ(registry.get_path(RID { 7003 }), Path("res://indexed_old.ftest"));
+	EXPECT_EQ(registry.get_by_rid(RID { 7003 }), nullptr);
+	const RID created { read_saved_rid("res://indexed_new.ftest") };
+	EXPECT_TRUE(created.is_valid());
+	EXPECT_EQ(registry.get_path(created), Path("res://indexed_new.ftest"));
+	EXPECT_FALSE(FileSystem::get()->exists("res://not_a_resource.zzz_unknown.import"));
+
+	const auto resource = loader().load(registry.get_path(created));
+	ASSERT_NE(resource, nullptr);
+	EXPECT_EQ(resource->get_rid(), created);
 }
 
 TEST(Resources_ResourceLoader, IndexProjectOnMissingProjectDirectoryDoesNothing) {

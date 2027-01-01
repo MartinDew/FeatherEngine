@@ -49,5 +49,8 @@ struct FEATHER_FRAMEWORK_API spinlock {
 	}
 
 	inline void unlock() noexcept { lock_.store(false, std::memory_order_release); }
+
+	// True when any thread holds the lock, not only the calling one, so it suits assertions and nothing more.
+	inline bool is_locked() const noexcept { return lock_.load(std::memory_order_relaxed); }
 };
 }

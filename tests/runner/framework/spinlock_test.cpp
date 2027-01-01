@@ -20,6 +20,15 @@ TEST(Framework_Spinlock, TryLockFailsWhileHeld) {
 	lock.unlock();
 }
 
+TEST(Framework_Spinlock, ReportsWhetherItIsLocked) {
+	spinlock lock;
+	EXPECT_FALSE(lock.is_locked());
+	lock.lock();
+	EXPECT_TRUE(lock.is_locked());
+	lock.unlock();
+	EXPECT_FALSE(lock.is_locked());
+}
+
 TEST(Framework_Spinlock, WorksWithStdLockGuard) {
 	spinlock lock;
 	{
