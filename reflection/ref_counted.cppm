@@ -22,7 +22,7 @@ protected:
 	// A copy is a new object with its own count.
 	RefCounted(const RefCounted&) : Reflected(), _refs { 0 } {}
 	RefCounted& operator=(const RefCounted&) { return *this; }
-
+	virtual void _post_create() {};
 	virtual void _before_destroy() {};
 
 public:

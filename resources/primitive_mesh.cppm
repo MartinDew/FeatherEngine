@@ -18,12 +18,18 @@ export namespace feather {
 class FEATHER_RESOURCES_API PrimitiveMesh : public Mesh {
 	FCLASS(abstract);
 
+protected:
+	explicit PrimitiveMesh(const std::shared_ptr<MeshData>& mesh_data);
+
+	void _post_create() override;
+
 public:
-	PrimitiveMesh();
 	~PrimitiveMesh() override;
+
+	bool is_loaded() override { return true; };
 };
 
-class FEATHER_RESOURCES_API BoxMesh : public Mesh {
+class FEATHER_RESOURCES_API BoxMesh : public PrimitiveMesh {
 	FCLASS();
 
 public:

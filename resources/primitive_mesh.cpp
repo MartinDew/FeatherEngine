@@ -11,7 +11,7 @@ namespace feather {
 namespace {
 
 //// Primitive Mesh ////
-static std::map<StaticString, PrimitiveMesh*> _primitive_mesh_registry;
+static std::map<StaticString, RID> _primitive_mesh_registry;
 
 //// Box Mesh ////
 
@@ -90,12 +90,17 @@ static std::shared_ptr<MeshData> box_mesh = std::make_shared<MeshData>(
 
 } //namespace
 
-PrimitiveMesh::PrimitiveMesh()
-{
-	// if (auto entry = _primitive_mesh_registry.find(get_class_name()); entry != _primitive_mesh_registry.end())
-	// {
-	// 	*this = entry->second;
-	// }
+PrimitiveMesh::PrimitiveMesh(const std::shared_ptr<MeshData>& mesh_data) : Super(mesh_data) {}
+
+// A primitive is complete once constructed, so its first Ref announces it as loaded.
+void PrimitiveMesh::_post_create() {
+	Super::_post_create();
+
+	if (auto it = _primitive_mesh_registry.find(get_class_name()); it != _primitive_mesh_registry.end()) {
+		_rid = it->second;
+	}
+
+	ResourceRegistry::get()->on_load.execute(Ref<Resource>(this));
 }
 
 PrimitiveMesh::~PrimitiveMesh() = default;
