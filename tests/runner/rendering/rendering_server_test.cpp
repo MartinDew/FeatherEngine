@@ -142,7 +142,7 @@ TEST_F(Rendering_RenderingServer, FramesSwapBuffersAndStartClean) {
 TEST_F(Rendering_RenderingServer, AnUnloadListenerMayUseTheServerWhileAFrameBegins) {
 	server->init();
 	int calls = 0;
-	const auto id = ResourceRegistry::get()->on_unload.subscribe([&](RID) {
+	const auto id = ResourceRegistry::get()->on_unload_rid.subscribe([&](RID) {
 		++calls;
 		server->add_light(Light {});
 	});
@@ -151,7 +151,7 @@ TEST_F(Rendering_RenderingServer, AnUnloadListenerMayUseTheServerWhileAFrameBegi
 	EXPECT_EQ(calls, 0);
 	// Drops the last reference to the material.
 	server->begin_scene_frame();
-	ResourceRegistry::get()->on_unload.remove(id);
+	ResourceRegistry::get()->on_unload_rid.remove(id);
 	EXPECT_EQ(calls, 1);
 }
 

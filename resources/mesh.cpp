@@ -149,10 +149,7 @@ static std::shared_ptr<MeshData> box_mesh = std::make_shared<MeshData>(
 		std::vector<uint32_t> { cube_indices.begin(), cube_indices.end() }
 );
 
-PrimitiveMesh::~PrimitiveMesh()
-{
-	ResourceRegistry::get()->on_unload_rid.execute(get_rid());
-}
+PrimitiveMesh::~PrimitiveMesh() = default;
 
 BoxMesh::BoxMesh() : Super(box_mesh) {}
 

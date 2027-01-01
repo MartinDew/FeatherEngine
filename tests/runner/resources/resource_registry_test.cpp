@@ -44,7 +44,7 @@ struct EventLog {
 										  events.push_back(resource->is_loaded() ? "load" : "load without data");
 										  rids.push_back(resource->get_rid());
 									  } };
-	Subscription<RID> unload { registry().on_unload, [this](RID rid) {
+	Subscription<RID> unload { registry().on_unload_rid, [this](RID rid) {
 								  events.push_back("unload");
 								  rids.push_back(rid);
 							  } };
@@ -91,7 +91,7 @@ TEST(Resources_ResourceRegistry, VariantNeverFreesAnObjectNoRefHolds) {
 
 TEST(Resources_ResourceRegistry, OnUnloadReportsEachFreedResourceOnce) {
 	std::vector<RID> freed;
-	Subscription subscription(registry().on_unload, [&freed](RID rid) { freed.push_back(rid); });
+	Subscription subscription(registry().on_unload_rid, [&freed](RID rid) { freed.push_back(rid); });
 	RID first;
 	{
 		auto texture = make_ref<Texture>();
@@ -111,10 +111,10 @@ TEST(Resources_ResourceRegistry, OnUnloadCallbackMayUseTheRegistryAndUnsubscribe
 	int calls = 0;
 	bool found_after_free = true;
 	ThreadSafeDelegate<RID>::id_t id = -1;
-	id = registry().on_unload.subscribe([&](RID rid) {
+	id = registry().on_unload_rid.subscribe([&](RID rid) {
 		++calls;
 		found_after_free = registry().get_by_rid(rid) != nullptr;
-		registry().on_unload.remove(id);
+		registry().on_unload_rid.remove(id);
 	});
 	{
 		auto texture = make_ref<Texture>();
@@ -128,7 +128,7 @@ TEST(Resources_ResourceRegistry, OnUnloadCallbackMayUseTheRegistryAndUnsubscribe
 
 TEST(Resources_ResourceRegistry, OnUnloadIsNotifiedForResourcesFreedOnOtherThreads) {
 	std::atomic<int> freed { 0 };
-	Subscription subscription(registry().on_unload, [&freed](RID) { ++freed; });
+	Subscription subscription(registry().on_unload_rid, [&freed](RID) { ++freed; });
 	{
 		std::vector<std::jthread> threads;
 		for (int i = 0; i < 4; ++i)
@@ -144,7 +144,7 @@ TEST(Resources_ResourceRegistry, UnregisteringWaitsForACallbackAlreadyRunning) {
 	std::atomic<bool> in_callback { false };
 	std::atomic<bool> release { false };
 	std::atomic<bool> finished { false };
-	auto subscription = std::make_unique<Subscription<RID>>(registry().on_unload, [&](RID) {
+	auto subscription = std::make_unique<Subscription<RID>>(registry().on_unload_rid, [&](RID) {
 		in_callback = true;
 		while (!release)
 			std::this_thread::yield();
