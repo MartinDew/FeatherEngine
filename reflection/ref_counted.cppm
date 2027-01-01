@@ -22,6 +22,7 @@ protected:
 	// A copy is a new object with its own count.
 	RefCounted(const RefCounted&) : Reflected(), _refs { 0 } {}
 	RefCounted& operator=(const RefCounted&) { return *this; }
+	// Run on the complete object: on its first reference, and after its last one is dropped but before the destructor.
 	virtual void _post_create() {};
 	virtual void _before_destroy() {};
 

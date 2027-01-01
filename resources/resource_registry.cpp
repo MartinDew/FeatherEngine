@@ -101,7 +101,7 @@ String ResourceRegistry::get_path(RID rid) {
 	return it == _path_by_rid.end() ? String() : it->second;
 }
 
-// A resource stays in the map until ~Resource removes it, so a lookup can find one that is being destroyed;
+// A resource stays in the map until _remove() runs, so a lookup can find one that is being destroyed;
 // try_reference refuses it because its count is already 0.
 Ref<Resource> ResourceRegistry::get_by_rid(RID rid) {
 	std::scoped_lock lock(_mutex);

@@ -14,6 +14,21 @@ protected:
 	int destroyed() const { return TestCounted::destroyed_count() - destroyed_before; }
 };
 
+using Events = std::vector<std::string>;
+
+// Records its hooks and its destructor, in order.
+class HookedCounted : public RefCounted {
+	Events& _events;
+
+protected:
+	void _post_create() override { _events.push_back("post create"); }
+	void _before_destroy() override { _events.push_back("before destroy"); }
+
+public:
+	explicit HookedCounted(Events& events) : _events { events } {}
+	~HookedCounted() override { _events.push_back("destroyed"); }
+};
+
 } // namespace
 
 TEST_F(RefCounted_Fixture, LastRefFreesTheObject) {
@@ -28,6 +43,26 @@ TEST_F(RefCounted_Fixture, LastRefFreesTheObject) {
 	first.reset();
 	EXPECT_EQ(destroyed(), 1);
 	EXPECT_FALSE(first);
+}
+
+TEST_F(RefCounted_Fixture, HooksRunOnTheFirstAndLastReferenceOnly) {
+	Events events;
+	auto first = make_ref<HookedCounted>(events);
+	EXPECT_EQ(events, (Events { "post create" }));
+	{
+		Ref<HookedCounted> second = first;
+	}
+	EXPECT_EQ(events, (Events { "post create" }));
+	first.reset();
+	EXPECT_EQ(events, (Events { "post create", "before destroy", "destroyed" }));
+}
+
+TEST_F(RefCounted_Fixture, HooksNeverRunForAnObjectNoRefHolds) {
+	Events events;
+	{
+		HookedCounted on_stack { events };
+	}
+	EXPECT_EQ(events, (Events { "destroyed" }));
 }
 
 TEST_F(RefCounted_Fixture, MovingARefKeepsTheCount) {

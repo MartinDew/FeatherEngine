@@ -107,6 +107,47 @@ TEST(Resources_ResourceRegistry, OnUnloadReportsEachFreedResourceOnce) {
 	EXPECT_EQ(freed.size(), 1u);
 }
 
+TEST(Resources_ResourceRegistry, OnUnloadReportsEachValidSidOnce) {
+	std::vector<SID> freed;
+	Subscription subscription(registry().on_unload, [&freed](SID sid) { freed.push_back(sid); });
+	{
+		auto texture = make_ref<Texture>();
+		EXPECT_FALSE(texture->get_sid().is_valid());
+		texture->set_sid(SID { 41 });
+		EXPECT_EQ(texture->get_sid(), SID { 41 });
+		auto without_sid = make_ref<Texture>();
+		EXPECT_TRUE(freed.empty());
+	}
+	EXPECT_EQ(freed, (std::vector<SID> { SID { 41 } }));
+}
+
+TEST(Resources_ResourceRegistry, ResourcesSharingARidEachReportTheirSid) {
+	ProjectScope project;
+	ASSERT_TRUE(FileSystem::get()->write_text("res://sid_from.mat", "{}"));
+	auto held = ResourceLoader::get()->load<Material>("res://sid_from.mat");
+	ASSERT_NE(held, nullptr);
+	ASSERT_TRUE(FileSystem::get()->rename("res://sid_from.mat", "res://sid_to.mat"));
+	ASSERT_TRUE(FileSystem::get()->rename("res://sid_from.mat.import", "res://sid_to.mat.import"));
+	auto moved = ResourceLoader::get()->load<Material>("res://sid_to.mat");
+	ASSERT_NE(moved, nullptr);
+	ASSERT_NE(moved, held);
+	const RID rid = held->get_rid();
+	ASSERT_EQ(moved->get_rid(), rid);
+	held->set_sid(SID { 51 });
+	moved->set_sid(SID { 52 });
+
+	std::vector<SID> sids;
+	std::vector<RID> rids;
+	Subscription sid_subscription(registry().on_unload, [&sids](SID sid) { sids.push_back(sid); });
+	Subscription rid_subscription(registry().on_unload_rid, [&rids](RID freed) { rids.push_back(freed); });
+	held.reset();
+	EXPECT_EQ(sids, (std::vector<SID> { SID { 51 } }));
+	EXPECT_TRUE(rids.empty());
+	moved.reset();
+	EXPECT_EQ(sids, (std::vector<SID> { SID { 51 }, SID { 52 } }));
+	EXPECT_EQ(rids, (std::vector<RID> { rid }));
+}
+
 TEST(Resources_ResourceRegistry, OnUnloadCallbackMayUseTheRegistryAndUnsubscribe) {
 	int calls = 0;
 	bool found_after_free = true;
@@ -225,6 +266,17 @@ TEST(Resources_ResourceRegistry, AResourceMadeInCodeOnlyFiresUnload) {
 		auto texture = make_ref<Texture>();
 	}
 	EXPECT_EQ(log.events, (Events { "unload" }));
+}
+
+TEST(Resources_ResourceRegistry, APrimitiveMeshFiresLoadOnItsFirstRefOnly) {
+	EventLog log;
+	auto box = make_ref<BoxMesh>();
+	EXPECT_EQ(log.events, (Events { "load" }));
+	Ref<Mesh> copy = box;
+	EXPECT_EQ(log.events, (Events { "load" }));
+	box.reset();
+	copy.reset();
+	EXPECT_EQ(log.events, (Events { "load", "unload" }));
 }
 
 TEST(Resources_ResourceRegistry, AFailedLoadFiresNothing) {

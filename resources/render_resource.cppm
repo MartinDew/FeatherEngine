@@ -19,13 +19,14 @@ class FEATHER_RESOURCES_API RenderResource : public Resource {
 	FCLASS(abstract);
 
 protected:
-	SID _render_handle;
+	std::atomic<SID> _render_handle { SID::invalid() };
 
 public:
-	// Set by the rendering layer, which owns the server handle
-	void set_sid(SID sid) { _render_handle = sid; }
+	// Set by the rendering layer, which owns the server handle, on the thread that loaded the resource. Other threads
+	// can already hold the resource by then, and read an invalid SID until it is set.
+	void set_sid(SID sid) { _render_handle.store(sid, std::memory_order_release); }
 
-	SID get_sid() const override { return _render_handle; };
+	SID get_sid() const override { return _render_handle.load(std::memory_order_acquire); };
 };
 
 } // namespace feather
