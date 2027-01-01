@@ -55,8 +55,10 @@ public:
 	// ResourceLoader ran the format loader on the resource, and later loads of its file return it. A format loader
 	// can't report failure, so the data may still be missing.
 	ThreadSafeDelegate<Ref<Resource>> on_load;
-	// No resource has this RID any more: the last one was freed, whether it was loaded or made in code.
-	ThreadSafeDelegate<RID> on_unload;
+	// No resource has this SID any more: the last one was freed, whether it was loaded or made in code.
+	ThreadSafeDelegate<SID> on_unload;
+	// An on unload alternative that takes the RID depend on implementation
+	ThreadSafeDelegate<RID> on_unload_rid;
 
 	ResourceRegistry(const ResourceRegistry&) = delete;
 	ResourceRegistry& operator=(const ResourceRegistry&) = delete;

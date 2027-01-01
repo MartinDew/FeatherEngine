@@ -34,6 +34,7 @@ RID ResourceRegistry::_add(Resource& resource) {
 
 void ResourceRegistry::_remove(Resource& resource) {
 	const RID rid = resource._rid;
+	const SID sid = resource.get_sid();
 	{
 		std::scoped_lock lock(_mutex);
 		auto it = _resources.find(rid);
@@ -43,7 +44,9 @@ void ResourceRegistry::_remove(Resource& resource) {
 			return;
 		_resources.erase(it);
 	}
-	on_unload.execute(rid);
+
+	on_unload.execute(sid);
+	on_unload_rid.execute(rid);
 }
 
 void ResourceRegistry::_set_path_rid_unchecked(const String& engine_path, RID rid) {

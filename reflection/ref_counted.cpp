@@ -19,7 +19,10 @@ bool RefCounted::try_reference() noexcept {
 
 void RefCounted::unreference() noexcept {
 	if (_refs.fetch_sub(1, std::memory_order_acq_rel) == 1)
+	{
+		_before_destroy();
 		delete this;
+	}
 }
 
 } // namespace feather

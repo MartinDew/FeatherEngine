@@ -44,7 +44,7 @@ RenderingServer::RenderingServer() {
 	_load_listener = ResourceRegistry::get()->on_load.subscribe([this](const Ref<Resource>& resource) {
 		_on_resource_loaded(resource);
 	});
-	_unload_listener = ResourceRegistry::get()->on_unload.subscribe([this](RID rid) {
+	_unload_listener = ResourceRegistry::get()->on_unload_rid.subscribe([this](RID rid) {
 		// The handle this server gave the resource. It doesn't give any yet, so there is never one to free.
 		const SID sid;
 		if (sid.is_valid())
@@ -54,7 +54,7 @@ RenderingServer::RenderingServer() {
 
 RenderingServer::~RenderingServer() {
 	ResourceRegistry::get()->on_load.remove(_load_listener);
-	ResourceRegistry::get()->on_unload.remove(_unload_listener);
+	ResourceRegistry::get()->on_unload_rid.remove(_unload_listener);
 	_render_thread.request_stop();
 	_wait_cv.notify_all();
 }

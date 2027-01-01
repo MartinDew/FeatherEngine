@@ -20,12 +20,12 @@ class FEATHER_RESOURCES_API RenderResource : public Resource
 {
     FCLASS();
 
+    friend class RenderingServer;
+    friend class Renderer;
+protected:
     SID _render_handle;
 
 public:
-
-    // Set by the rendering layer, which owns the server handle
-    void set_sid(SID sid) { _render_handle = sid; }
 
     SID get_sid() const override
     {
