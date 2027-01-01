@@ -16,7 +16,7 @@ import :resource;
 export namespace feather {
 
 class FEATHER_RESOURCES_API RenderResource : public Resource {
-	FCLASS();
+	FCLASS(abstract);
 
 protected:
 	SID _render_handle;
