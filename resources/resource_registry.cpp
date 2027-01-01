@@ -45,8 +45,10 @@ void ResourceRegistry::_remove(Resource& resource) {
 		_resources.erase(it);
 	}
 
-	on_unload.execute(sid);
-	on_unload_rid.execute(rid);
+	if (sid.is_valid())
+		on_unload.execute(sid);
+	if (rid.is_valid())
+		on_unload_rid.execute(rid);
 }
 
 void ResourceRegistry::_set_path_rid_unchecked(const String& engine_path, RID rid) {

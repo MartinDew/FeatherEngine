@@ -27,6 +27,7 @@ class FEATHER_RENDERING_API RenderingServer : public Singleton<RenderingServer> 
 
 	std::unique_ptr<Renderer> _renderer = nullptr;
 	ThreadSafeDelegate<Ref<Resource>>::id_t _load_listener = -1;
+	ThreadSafeDelegate<SID>::id_t _unload_sid_listener = -1;
 	ThreadSafeDelegate<RID>::id_t _unload_listener = -1;
 
 	void _on_resource_loaded(const Ref<Resource>& resource);
