@@ -10,9 +10,6 @@ namespace feather {
 
 namespace {
 
-//// Primitive Mesh ////
-static std::map<StaticString, RID> _primitive_mesh_registry;
-
 //// Box Mesh ////
 
 static constexpr float DX = 1;

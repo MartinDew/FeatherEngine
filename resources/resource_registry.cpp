@@ -34,7 +34,9 @@ RID ResourceRegistry::_add(Resource& resource) {
 
 void ResourceRegistry::_remove(Resource& resource) {
 	const RID rid = resource._rid;
-	const SID sid = resource.get_sid();
+	// Resources that share a RID still have their own SID. ~Resource sees an invalid one, so each is reported once.
+	if (const SID sid = resource.get_sid(); sid.is_valid())
+		on_unload.execute(sid);
 	{
 		std::scoped_lock lock(_mutex);
 		auto it = _resources.find(rid);
@@ -45,8 +47,6 @@ void ResourceRegistry::_remove(Resource& resource) {
 		_resources.erase(it);
 	}
 
-	if (sid.is_valid())
-		on_unload.execute(sid);
 	if (rid.is_valid())
 		on_unload_rid.execute(rid);
 }
