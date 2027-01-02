@@ -18,20 +18,21 @@ bool MeshFormatLoader::recognize_extension(std::string_view extension) const {
 
 MeshFormatLoader::~MeshFormatLoader() = default;
 
-std::expected<Ref<Resource>, String> MeshFormatLoader::instantiate(const String& path) {
+Ref<Resource> MeshFormatLoader::instantiate(const String& path) {
 	auto mesh = make_ref<ComplexMesh>();
 	mesh->set_path(path);
 	return mesh;
 }
 
-std::expected<void, String> MeshFormatLoader::load(const Ref<Resource>& resource, const String& path) {
+bool MeshFormatLoader::load(const Ref<Resource>& resource, const String& path) {
 	const aiScene* scene = _importer->ReadFile(
 			path.c_str(),
 			aiProcess_Triangulate | aiProcess_GenSmoothNormals | aiProcess_FlipUVs | aiProcess_CalcTangentSpace
 	);
 
 	if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode) {
-		return std::unexpected(String::format("Assimp error: {}", _importer->GetErrorString()));
+		std::cerr << "Assimp error: " << _importer->GetErrorString() << std::endl;
+		return false;
 	}
 
 	std::vector<Vertex> vertices;
@@ -65,7 +66,7 @@ std::expected<void, String> MeshFormatLoader::load(const Ref<Resource>& resource
 	}
 
 	resource.ref_cast<ComplexMesh>()->set_mesh_data(vertices, indices);
-	return {};
+	return true;
 }
 
 } // namespace feather

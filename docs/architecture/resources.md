@@ -33,14 +33,14 @@ A callback runs on the thread that caused the event. For `on_unload` and `on_unl
 
 Loaders are reflected classes derived from `ResourceFormatLoader`. The loader creates one of each as it is registered, so adding a loader, from the engine or from a project library, is just registering the class.
 
-A format loader works in two steps, and either can return an error message:
+A format loader works in two steps, and either can fail:
 
 | Function | Does | Returns |
 |---|---|---|
-| `instantiate` | creates the resource with its path set | the resource, null when the file isn't one, or an error |
-| `load` | fills the resource from the file | nothing, or an error |
+| `instantiate` | creates the resource with its path set | the resource, or null when it can't be created or the file isn't one |
+| `load` | fills the resource from the file | whether it worked |
 
-On an error, `ResourceLoader` logs the path and the message, drops the resource and returns null. A null from `instantiate` is not logged: that is how a shared library that isn't a Feather extension is skipped. Failures aren't remembered, so requesting the file again tries again. Images can't be loaded yet: the texture loader always returns an error.
+The format loader logs the reason, since only it knows why. When either step fails, `ResourceLoader::load` drops the resource and returns null. It logs the path when `load` fails, but not when `instantiate` returns null: that is how a shared library that isn't a Feather extension is skipped. Failures aren't remembered, so requesting the file again tries again. Images can't be loaded yet: the texture loader always fails.
 
 ## Project extensions
 

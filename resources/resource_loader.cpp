@@ -118,10 +118,6 @@ public:
 	}
 };
 
-static void log_load_failure(const String& path, const String& reason) {
-	std::println(std::cerr, "ResourceLoader: Failed to load '{}': {}", path, reason);
-}
-
 Ref<Resource> ResourceLoader::load(const String& path) {
 	auto extension = path.get_extension();
 	auto disk_path = FileSystem::get()->to_disk_path(path);
@@ -143,20 +139,15 @@ Ref<Resource> ResourceLoader::load(const String& path) {
 	// Copied, not referenced: loading an extension can register more loaders, which reallocates the list.
 	for (const std::shared_ptr<ResourceFormatLoader> loader : _format_loaders) {
 		if (loader->recognize_extension(extension)) {
-			auto instantiated = loader->instantiate(disk_path);
-			if (!instantiated) {
-				log_load_failure(path, instantiated.error());
-				return nullptr;
-			}
-			Ref<Resource> res = std::move(*instantiated);
+			Ref<Resource> res = loader->instantiate(disk_path);
 			if (!res)
 				return nullptr;
 			registry._set_resource_rid(*res, _get_file_rid(engine_path));
 			{
 				LoadingScope scope(engine_path, *res);
 				registry.on_preload.execute(res);
-				if (auto filled = loader->load(res, disk_path); !filled) {
-					log_load_failure(path, filled.error());
+				if (!loader->load(res, disk_path)) {
+					std::println(std::cerr, "ResourceLoader: Failed to load '{}'", path);
 					return nullptr;
 				}
 			}

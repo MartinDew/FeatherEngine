@@ -8,22 +8,25 @@ bool ExtensionFormatLoader::recognize_extension(std::string_view extension) cons
 	return extension == "dll" || extension == "so" || extension == "dylib";
 }
 
-std::expected<Ref<Resource>, String> ExtensionFormatLoader::instantiate(const String& path) {
+Ref<Resource> ExtensionFormatLoader::instantiate(const String& path) {
 	SharedLibrary lib;
 	if (!lib.load(path)) {
-		return std::unexpected(String::format("Failed to load library: {}", SharedLibrary::get_last_error()));
+		std::cerr << "ExtensionFormatLoader: Failed to load library: " << path << ": "
+				  << SharedLibrary::get_last_error() << std::endl;
+		return nullptr;
 	}
 
 	using LoadExtensionFn = Extension* (*)();
 	auto load_fn = lib.get_typed_symbol<LoadExtensionFn>("_load_extension");
 	if (!load_fn) {
-		// A library that isn't a Feather extension.
+		// Not a feather extension — silently ignore
 		return nullptr;
 	}
 
 	Ref<Extension> ext { load_fn() };
 	if (!ext.is_valid()) {
-		return std::unexpected(String("_load_extension returned no extension"));
+		std::println(std::cerr, "ExtensionFormatLoader: _load_extension returned no extension: {}", path);
+		return nullptr;
 	}
 
 	ext->_library_handle = std::move(lib);
@@ -31,15 +34,18 @@ std::expected<Ref<Resource>, String> ExtensionFormatLoader::instantiate(const St
 	return ext;
 }
 
-std::expected<void, String> ExtensionFormatLoader::load(const Ref<Resource>& resource, const String& path) {
+bool ExtensionFormatLoader::load(const Ref<Resource>& resource, const String& path) {
 	auto ext = resource.ref_cast<Extension>();
 	Callable entry_fn = ext->_library_handle->get_symbol(ext->get_entry_point());
-	if (!entry_fn.is_valid())
-		return std::unexpected(String::format("Entry point '{}' not found in the extension", ext->get_entry_point()));
+	if (!entry_fn.is_valid()) {
+		std::cerr << "ExtensionFormatLoader: Entry point '" << ext->get_entry_point()
+				  << "' not found in extension: " << path << std::endl;
+		return false;
+	}
 
 	entry_fn.call();
 	std::println(std::cout, "ExtensionFormatLoader: Loaded extension '{}' from {}", ext->get_name(), path);
-	return {};
+	return true;
 }
 
 } // namespace feather
