@@ -21,17 +21,26 @@ It announces what happens to resources through four `ThreadSafeDelegate`s:
 | Delegate | Fires | Receives |
 |---|---|---|
 | `on_preload` | when `ResourceLoader` has created the resource, before it is filled | the resource, with its path and RID but no data |
-| `on_load` | when the format loader has run and later loads of the file return the resource, or when a primitive mesh such as `BoxMesh` gets its first `Ref` | the resource |
+| `on_load` | when the format loader has filled the resource and later loads of the file return the resource, or when a primitive mesh such as `BoxMesh` gets its first `Ref` | the resource |
 | `on_unload` | when a resource with a valid SID is about to be deleted | the SID |
 | `on_unload_rid` | when no live resource has the RID any more, including one made in code | the RID |
 
-A callback runs on the thread that caused the event. For `on_unload` and `on_unload_rid` that is whichever thread dropped the last `Ref`, and the resource can no longer be looked up. Two resources can share a RID when a file is moved and loaded again while the first is held: each reports its own SID, but the RID is reported only when the one that kept it is freed. A format loader can't report failure, so `on_load` means that it ran, not that the data is there. Subscribers remove themselves before they are destroyed, as `RenderingServer` does.
+A callback runs on the thread that caused the event. For `on_unload` and `on_unload_rid` that is whichever thread dropped the last `Ref`, and the resource can no longer be looked up. Two resources can share a RID when a file is moved and loaded again while the first is held: each reports its own SID, but the RID is reported only when the one that kept it is freed. A resource that can't be filled fires `on_preload` and then `on_unload_rid` once it is freed, never `on_load`. Subscribers remove themselves before they are destroyed, as `RenderingServer` does.
 
 ## Loading
 
 `ResourceLoader::load` takes a path or a `RID`. A `RID` is known once `index_project()` has run or its file has been loaded; a resource made in code is found only while something holds it. The loader finds the format loader for a file by its extension. A resource is loaded the first time it is requested, and later requests return the same one without running the format loader again, for as long as something references it. Once nothing does, it is freed, and the next request reads it from disk again. When the project starts, `index_project()` walks `res://`, gives every resource file its RID, and loads the files whose loader asks for immediate loading, which is how extensions get in before anything else runs; the loader keeps those alive for the whole run. Files are told apart by their path from `FileSystem::to_engine_path`, so every spelling of a file finds the same resource.
 
 Loaders are reflected classes derived from `ResourceFormatLoader`. The loader creates one of each as it is registered, so adding a loader, from the engine or from a project library, is just registering the class.
+
+A format loader works in two steps, and either can return an error message:
+
+| Function | Does | Returns |
+|---|---|---|
+| `instantiate` | creates the resource with its path set | the resource, null when the file isn't one, or an error |
+| `load` | fills the resource from the file | nothing, or an error |
+
+On an error, `ResourceLoader` logs the path and the message, drops the resource and returns null. A null from `instantiate` is not logged: that is how a shared library that isn't a Feather extension is skipped. Failures aren't remembered, so requesting the file again tries again. Images can't be loaded yet: the texture loader always returns an error.
 
 ## Project extensions
 

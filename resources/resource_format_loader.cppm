@@ -22,11 +22,11 @@ class FEATHER_RESOURCES_API ResourceFormatLoader : public Reflected {
 	friend ResourceLoader;
 
 protected:
-	// Create a resource instance with path set but data not loaded
-	virtual Ref<Resource> instantiate(const String& path) = 0;
+	// The resource with its path set but no data. Null when the file isn't a resource, which is not an error.
+	virtual std::expected<Ref<Resource>, String> instantiate(const String& path) = 0;
 
-	// Fill data into an existing resource instance (called after instantiate, or for reload)
-	virtual void load(const Ref<Resource>& resource, const String& path) = 0;
+	// Fills the resource made by instantiate(). ResourceLoader logs an error and drops the resource.
+	virtual std::expected<void, String> load(const Ref<Resource>& resource, const String& path) = 0;
 
 	// If true, index_project calls load() immediately after instantiate
 	inline virtual bool requires_immediate_load() const { return false; }

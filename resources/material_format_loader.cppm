@@ -18,8 +18,8 @@ class FEATHER_RESOURCES_API MaterialFormatLoader : public ResourceFormatLoader {
 	FCLASS();
 
 protected:
-	Ref<Resource> instantiate(const String& path) override;
-	void load(const Ref<Resource>& resource, const String& path) override;
+	std::expected<Ref<Resource>, String> instantiate(const String& path) override;
+	std::expected<void, String> load(const Ref<Resource>& resource, const String& path) override;
 
 public:
 	bool recognize_extension(std::string_view extension) const override;

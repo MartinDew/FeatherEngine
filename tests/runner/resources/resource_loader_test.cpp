@@ -42,15 +42,64 @@ public:
 	bool recognize_extension(std::string_view extension) const override { return extension == "freg"; }
 
 protected:
-	Ref<Resource> instantiate(const String& path) override { return make_ref<TestResource>(); }
-	void load(const Ref<Resource>& resource, const String& path) override {
+	std::expected<Ref<Resource>, String> instantiate(const String& path) override { return make_ref<TestResource>(); }
+	std::expected<void, String> load(const Ref<Resource>& resource, const String& path) override {
 		// Enough to make the loader list reallocate.
 		for (int i = 0; i < 64; ++i) {
 			registered.push_back(std::make_shared<TestManualFormatLoader>(i));
 			loader().add_resource_format_loader(registered.back());
 		}
+		return {};
 	}
 };
+
+// Loads `.ffail` files, and fails at the step a file names as its text.
+class FailingFormatLoader : public ResourceFormatLoader {
+	bool _is_immediate;
+
+public:
+	explicit FailingFormatLoader(bool is_immediate = false) : _is_immediate(is_immediate) {}
+
+	bool recognize_extension(std::string_view extension) const override { return extension == "ffail"; }
+
+protected:
+	bool requires_immediate_load() const override { return _is_immediate; }
+	std::expected<Ref<Resource>, String> instantiate(const String& path) override {
+		if (FileSystem::get()->read_text(path) == String("instantiate"))
+			return std::unexpected(String("instantiate failed"));
+		auto resource = make_ref<TestResource>();
+		resource->set_path(path);
+		return resource;
+	}
+	std::expected<void, String> load(const Ref<Resource>& resource, const String& path) override {
+		auto text = FileSystem::get()->read_text(path);
+		if (!text || *text == String("load"))
+			return std::unexpected(String("load failed"));
+		static_cast<TestResource&>(*resource).set_text(*text);
+		return {};
+	}
+};
+
+// Keeps a format loader registered until the scope ends, including when an assertion returns early.
+class FormatLoaderScope {
+	std::shared_ptr<ResourceFormatLoader> _format_loader;
+
+public:
+	explicit FormatLoaderScope(std::shared_ptr<ResourceFormatLoader> format_loader)
+			: _format_loader(std::move(format_loader)) {
+		loader().add_resource_format_loader(_format_loader);
+	}
+	~FormatLoaderScope() { loader().remove_resource_format_loader(_format_loader); }
+	FormatLoaderScope(const FormatLoaderScope&) = delete;
+	FormatLoaderScope& operator=(const FormatLoaderScope&) = delete;
+};
+
+// Loads a file that is expected to fail and returns what was logged.
+std::string capture_load_failure(const String& path) {
+	testing::internal::CaptureStderr();
+	EXPECT_EQ(loader().load(path), nullptr) << path.view();
+	return testing::internal::GetCapturedStderr();
+}
 
 } // namespace
 
@@ -438,4 +487,62 @@ TEST(Resources_ResourceLoader, LoaderRecognizesExtensions) {
 	EXPECT_FALSE(find_registered("TextureFormatLoader")->recognize_extension("mat"));
 	EXPECT_TRUE(find_registered("MeshFormatLoader")->recognize_extension("obj"));
 	EXPECT_FALSE(find_registered("MeshFormatLoader")->recognize_extension("ftest"));
+}
+
+TEST(Resources_ResourceLoader, AFailedLoadReturnsNullAndLogsTheReason) {
+	ProjectScope project;
+	FormatLoaderScope scope(std::make_shared<FailingFormatLoader>());
+	write("res://first.ffail", "instantiate");
+	write("res://second.ffail", "load");
+	EXPECT_EQ(
+			capture_load_failure("res://first.ffail"),
+			"ResourceLoader: Failed to load 'res://first.ffail': instantiate failed\n"
+	);
+	EXPECT_EQ(
+			capture_load_failure("res://second.ffail"),
+			"ResourceLoader: Failed to load 'res://second.ffail': load failed\n"
+	);
+}
+
+TEST(Resources_ResourceLoader, ARepairedFileLoadsWithTheSameRid) {
+	ProjectScope project;
+	FormatLoaderScope scope(std::make_shared<FailingFormatLoader>());
+	write("res://repaired.ffail", "load");
+	capture_load_failure("res://repaired.ffail");
+	const size_t saved = read_saved_rid("res://repaired.ffail");
+	EXPECT_NE(saved, 0u);
+
+	write("res://repaired.ffail", "good");
+	const auto resource = loader().load<TestResource>("res://repaired.ffail");
+	ASSERT_NE(resource, nullptr);
+	EXPECT_EQ(resource->get_text(), "good");
+	EXPECT_EQ(resource->get_rid().id, saved);
+}
+
+TEST(Resources_ResourceLoader, IndexProjectContinuesPastAFailedImmediateLoad) {
+	ProjectScope project;
+	FormatLoaderScope scope(std::make_shared<FailingFormatLoader>(true));
+	write("res://a.ffail", "load");
+	write("res://b.ftest", "b");
+	write("res://c.ffail", "instantiate");
+	testing::internal::CaptureStderr();
+	loader().index_project();
+	const std::string log = testing::internal::GetCapturedStderr();
+	EXPECT_NE(log.find("load failed"), std::string::npos);
+	EXPECT_NE(log.find("instantiate failed"), std::string::npos);
+	EXPECT_NE(read_saved_rid("res://b.ftest"), 0u);
+	// Nothing keeps the failed resource alive.
+	const RID failed { read_saved_rid("res://a.ffail") };
+	ASSERT_TRUE(failed.is_valid());
+	EXPECT_EQ(ResourceRegistry::get()->get_by_rid(failed), nullptr);
+}
+
+TEST(Resources_ResourceLoader, BuiltInFormatLoadersReportFailure) {
+	ProjectScope project;
+	write("res://corrupt.glb", "not a mesh");
+	write("res://picture.png", "not an image");
+	EXPECT_NE(capture_load_failure("res://corrupt.glb").find("Assimp error"), std::string::npos);
+	EXPECT_NE(capture_load_failure("res://missing.obj").find("Assimp error"), std::string::npos);
+	EXPECT_NE(capture_load_failure("res://picture.png").find("not implemented"), std::string::npos);
+	EXPECT_NE(capture_load_failure("res://missing.mat").find("does not exist"), std::string::npos);
 }

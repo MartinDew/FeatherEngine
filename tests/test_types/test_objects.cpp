@@ -6,17 +6,20 @@ import std;
 
 namespace feather {
 
-Ref<Resource> TestFormatLoader::instantiate(const String& path) {
+std::expected<Ref<Resource>, String> TestFormatLoader::instantiate(const String& path) {
 	++instantiate_count();
 	auto resource = make_ref<TestResource>();
 	resource->set_path(path);
 	return resource;
 }
 
-void TestFormatLoader::load(const Ref<Resource>& resource, const String& path) {
+std::expected<void, String> TestFormatLoader::load(const Ref<Resource>& resource, const String& path) {
 	++load_count();
 	auto text = FileSystem::get()->read_text(path);
-	static_cast<TestResource&>(*resource).set_text(text.value_or(String()));
+	if (!text)
+		return std::unexpected(String("The file can't be read"));
+	static_cast<TestResource&>(*resource).set_text(*std::move(text));
+	return {};
 }
 
 std::atomic<int>& TestCounted::destroyed_count() {

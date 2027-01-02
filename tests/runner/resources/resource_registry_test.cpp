@@ -279,7 +279,16 @@ TEST(Resources_ResourceRegistry, APrimitiveMeshFiresLoadOnItsFirstRefOnly) {
 	EXPECT_EQ(log.events, (Events { "load", "unload" }));
 }
 
-TEST(Resources_ResourceRegistry, AFailedLoadFiresNothing) {
+TEST(Resources_ResourceRegistry, AResourceThatCantBeFilledIsNeverAnnouncedAsLoaded) {
+	ProjectScope project;
+	EventLog log;
+	testing::internal::CaptureStderr();
+	EXPECT_EQ(ResourceLoader::get()->load("res://missing.ftest"), nullptr);
+	testing::internal::GetCapturedStderr();
+	EXPECT_EQ(log.events, (Events { "preload", "unload" }));
+}
+
+TEST(Resources_ResourceRegistry, AFailureToCreateTheResourceFiresNothing) {
 	ProjectScope project;
 	ASSERT_TRUE(FileSystem::get()->write_text("res://broken_events.so", "not a library"));
 	EventLog log;
