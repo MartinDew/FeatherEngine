@@ -25,7 +25,7 @@ class FEATHER_RESOURCES_API MeshFormatLoader : public ResourceFormatLoader {
 
 protected:
 	Ref<Resource> instantiate(const String& path) override;
-	void load(const Ref<Resource>& resource, const String& path) override;
+	bool load(const Ref<Resource>& resource, const String& path) override;
 
 public:
 	MeshFormatLoader();

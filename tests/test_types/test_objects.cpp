@@ -13,10 +13,13 @@ Ref<Resource> TestFormatLoader::instantiate(const String& path) {
 	return resource;
 }
 
-void TestFormatLoader::load(const Ref<Resource>& resource, const String& path) {
+bool TestFormatLoader::load(const Ref<Resource>& resource, const String& path) {
 	++load_count();
 	auto text = FileSystem::get()->read_text(path);
-	static_cast<TestResource&>(*resource).set_text(text.value_or(String()));
+	if (!text)
+		return false;
+	static_cast<TestResource&>(*resource).set_text(*std::move(text));
+	return true;
 }
 
 std::atomic<int>& TestCounted::destroyed_count() {

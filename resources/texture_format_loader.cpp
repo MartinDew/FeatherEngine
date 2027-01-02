@@ -14,8 +14,9 @@ Ref<Resource> TextureFormatLoader::instantiate(const String& path) {
 	return texture;
 }
 
-void TextureFormatLoader::load(const Ref<Resource>& resource, const String& path) {
-	resource.ref_cast<Texture>()->load_from_file();
+bool TextureFormatLoader::load(const Ref<Resource>& resource, const String& path) {
+	std::println(std::cerr, "TextureFormatLoader: Image loading is not implemented: {}", path);
+	return false;
 }
 
 } // namespace feather

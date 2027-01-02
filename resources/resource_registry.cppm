@@ -52,8 +52,8 @@ class FEATHER_RESOURCES_API ResourceRegistry {
 public:
 	// ResourceLoader is about to fill the resource: it has its path and RID but no data.
 	ThreadSafeDelegate<Ref<Resource>> on_preload;
-	// ResourceLoader ran the format loader on the resource, or a primitive mesh got its first Ref. A format loader
-	// can't report failure, so the data may still be missing.
+	// ResourceLoader filled the resource, or a primitive mesh got its first Ref. Never fires for a resource whose
+	// format loader reported a failure.
 	ThreadSafeDelegate<Ref<Resource>> on_load;
 	// A resource with a valid SID is about to be deleted. Each resource has its own SID, even when it shares its RID.
 	ThreadSafeDelegate<SID> on_unload;

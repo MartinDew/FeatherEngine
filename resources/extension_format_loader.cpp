@@ -25,6 +25,7 @@ Ref<Resource> ExtensionFormatLoader::instantiate(const String& path) {
 
 	Ref<Extension> ext { load_fn() };
 	if (!ext.is_valid()) {
+		std::println(std::cerr, "ExtensionFormatLoader: _load_extension returned no extension: {}", path);
 		return nullptr;
 	}
 
@@ -33,17 +34,18 @@ Ref<Resource> ExtensionFormatLoader::instantiate(const String& path) {
 	return ext;
 }
 
-void ExtensionFormatLoader::load(const Ref<Resource>& resource, const String& path) {
+bool ExtensionFormatLoader::load(const Ref<Resource>& resource, const String& path) {
 	auto ext = resource.ref_cast<Extension>();
 	Callable entry_fn = ext->_library_handle->get_symbol(ext->get_entry_point());
-	if (entry_fn.is_valid()) {
-		entry_fn.call();
-		std::println(std::cout, "ExtensionFormatLoader: Loaded extension '{}' from {}", ext->get_name(), path);
-	}
-	else {
+	if (!entry_fn.is_valid()) {
 		std::cerr << "ExtensionFormatLoader: Entry point '" << ext->get_entry_point()
 				  << "' not found in extension: " << path << std::endl;
+		return false;
 	}
+
+	entry_fn.call();
+	std::println(std::cout, "ExtensionFormatLoader: Loaded extension '{}' from {}", ext->get_name(), path);
+	return true;
 }
 
 } // namespace feather

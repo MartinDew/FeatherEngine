@@ -14,9 +14,15 @@ Ref<Resource> MaterialFormatLoader::instantiate(const String& path) {
 	return material;
 }
 
-void MaterialFormatLoader::load(const Ref<Resource>& resource, const String& path) {
+bool MaterialFormatLoader::load(const Ref<Resource>& resource, const String& path) {
+	if (!FileSystem::get()->is_file(path)) {
+		std::println(std::cerr, "MaterialFormatLoader: The file does not exist: {}", path);
+		return false;
+	}
+
 	// Basic implementation since we lack a JSON/parsing library right now
 	// Ideally, this parses the file at `path` and configures the material
+	return true;
 }
 
 } // namespace feather

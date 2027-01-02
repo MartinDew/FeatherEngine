@@ -146,7 +146,10 @@ Ref<Resource> ResourceLoader::load(const String& path) {
 			{
 				LoadingScope scope(engine_path, *res);
 				registry.on_preload.execute(res);
-				loader->load(res, disk_path);
+				if (!loader->load(res, disk_path)) {
+					std::println(std::cerr, "ResourceLoader: Failed to load '{}'", path);
+					return nullptr;
+				}
 			}
 			// Registered only once loaded, so a concurrent load never finds a half-filled resource.
 			Ref<Resource> registered = registry._register_loaded_resource(*res);

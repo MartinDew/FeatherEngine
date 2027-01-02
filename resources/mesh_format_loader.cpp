@@ -24,7 +24,7 @@ Ref<Resource> MeshFormatLoader::instantiate(const String& path) {
 	return mesh;
 }
 
-void MeshFormatLoader::load(const Ref<Resource>& resource, const String& path) {
+bool MeshFormatLoader::load(const Ref<Resource>& resource, const String& path) {
 	const aiScene* scene = _importer->ReadFile(
 			path.c_str(),
 			aiProcess_Triangulate | aiProcess_GenSmoothNormals | aiProcess_FlipUVs | aiProcess_CalcTangentSpace
@@ -32,7 +32,7 @@ void MeshFormatLoader::load(const Ref<Resource>& resource, const String& path) {
 
 	if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode) {
 		std::cerr << "Assimp error: " << _importer->GetErrorString() << std::endl;
-		return;
+		return false;
 	}
 
 	std::vector<Vertex> vertices;
@@ -66,6 +66,7 @@ void MeshFormatLoader::load(const Ref<Resource>& resource, const String& path) {
 	}
 
 	resource.ref_cast<ComplexMesh>()->set_mesh_data(vertices, indices);
+	return true;
 }
 
 } // namespace feather
