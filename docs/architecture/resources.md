@@ -29,20 +29,45 @@ A callback runs on the thread that caused the event. For `on_unload` and `on_unl
 
 ## Loading
 
-`ResourceLoader::load` takes a path or a `RID`. A `RID` is known once `index_project()` has run or its file has been loaded; a resource made in code is found only while something holds it. The loader finds the format loader for a file by its extension. A resource is loaded the first time it is requested, and later requests return the same one without running the format loader again, for as long as something references it. Once nothing does, it is freed, and the next request reads it from disk again. When the project starts, `index_project()` walks `res://`, gives every resource file its RID, and loads the files whose loader asks for immediate loading, which is how extensions get in before anything else runs; the loader keeps those alive for the whole run. Files are told apart by their path from `FileSystem::to_engine_path`, so every spelling of a file finds the same resource.
+`ResourceLoader::load` takes a path or a `RID`. A `RID` is known once `index_project()` has run or its file has been loaded; a resource made in code is found only while something holds it. The loader finds the format loader for a file by its extension. A resource is loaded the first time it is requested, and later requests return the same one without running the format loader again, for as long as something references it. Once nothing does, it is freed, and the next request reads it from disk again. When the project starts, `index_project()` walks `res://`, skipping hidden files and directories, gives every resource file its RID, and loads the files whose loader asks for immediate loading, which is how extensions get in before anything else runs; the loader keeps those alive for the whole run. Files are told apart by their path from `FileSystem::to_engine_path`, so every spelling of a file finds the same resource.
 
 Loaders are reflected classes derived from `ResourceFormatLoader`. The loader creates one of each as it is registered, so adding a loader, from the engine or from a project library, is just registering the class.
 
 ## Project extensions
 
-A project can ship a shared library that adds classes to the running engine: renderers, loaders, ECS modules and components. The library exports one C function:
+A project can ship a shared library that adds classes to the running engine: renderers, loaders, ECS modules and components. A `.fextension` file, written in TOML, describes it. `index_project()` loads every one it finds, and libraries without one are never opened. [Building a project](../build.md#building-a-project) shows how to compile the library.
 
-```cpp
-extern "C" Extension* _load_extension();    // allocate and return the Extension
+```toml
+[extension]
+name = "my_game"
+type = "native"
+entry = "register_my_game"
+
+[libraries]
+linux.x86_64 = "bin/libmy_game.so"
+windows.x86_64 = "bin/my_game.dll"
 ```
 
-A library without `_load_extension` is not a Feather extension and is ignored. The `Extension` names an entry point that the engine calls, and the entry point registers the library's classes with `ClassDB`.
+| Key | Meaning |
+|---|---|
+| `extension/name` | The name shown in the log. |
+| `extension/type` | `native` (the default) or `extension`, see below. |
+| `extension/entry` | The function the engine calls once the library is open. |
+| `libraries/<platform>/<arch>` | The library for one platform, relative to the `.fextension` file. Platforms are `linux`, `windows` and `macos`; architectures are `x86_64` and `arm64`. |
+
+`ExtensionType` has two values:
+
+- `Native` uses the engine's C++ ABI. The library has to be built with the same compiler, build mode and options as the engine.
+- `Extension` is for libraries that use a C ABI. The engine has no C API yet, so loading one reports an error.
+
+The entry function takes no arguments and registers the library's classes with `ClassDB`:
+
+```cpp
+extern "C" FEATHER_MY_GAME_API void register_my_game() {
+	register_my_game_types();
+}
+```
 
 Everything else follows from that registration. The settings registry, the world and the resource loader are subscribed to `ClassDB`, so the new classes' settings are registered, their ECS modules imported and their loaders created.
 
-The library only creates the `Extension`; the engine deletes it when the last reference goes. With the [global allocator](framework.md#global-allocator) the library and the engine share one heap, so that is safe across binaries. The `Extension`'s destructor is the engine's, and the library is unmapped only after it has run. The loader keeps the library mapped until after `ClassDB` is cleared at shutdown ([Overview](overview.md#shutdown)).
+The engine creates the `Extension` and holds it for the whole run. The library stays mapped until after `ClassDB` is cleared at shutdown ([Overview](overview.md#shutdown)).

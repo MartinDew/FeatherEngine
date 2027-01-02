@@ -1,9 +1,34 @@
 -- os.scriptdir(): the project root is this file's parent.
 local FEATHER_ROOT = path.directory(os.scriptdir())
 
--- Shared compile flags, applied to every feather target.
+-- Settings and compile flags of every feather target. They live in a rule because a project that
+-- includes the engine doesn't inherit its root scope, and BMIs need identical values everywhere.
 rule("feather.base")
     add_deps("xwin.std_modules")
+    on_load(function (target)
+        target:set("languages", "cxx23", "clatest")
+        target:set("policy", "build.c++.modules.std", true)
+        if has_config("production") or has_config("use_lto") then
+            target:set("policy", "build.optimization.lto", true)
+        end
+        if has_config("production") or has_config("static_cpp") then
+            target:set("runtimes", is_mode("debug") and "MTd" or "MT")
+        end
+
+        target:add("defines", "EDITOR_BUILD=" .. (has_config("editor_build") and "1" or "0"))
+        target:add("defines", is_mode("release") and "PRODUCTION" or "BETA")
+        if has_config("double_precision") then
+            target:add("defines", "FEATHER_DOUBLE_PRECISION")
+        end
+        if target:is_plat("windows") then
+            target:add("defines", "NOMINMAX", "WIN32_LEAN_AND_MEAN")
+        end
+        if target:is_plat("macosx") then
+            target:add("cxflags", "-fexperimental-library", {force = true})
+        end
+        -- Sources include module headers as <module/header.h>.
+        target:add("includedirs", FEATHER_ROOT)
+    end)
     -- Same flags on every target, so xmake reuses module BMIs instead of
     -- rebuilding them per target (GCC rejects mixing the two: CRC mismatch).
     on_config(function (target)
@@ -23,12 +48,27 @@ rule("feather.module")
 
     on_config(function (target)
         import("feather_codegen")
-        feather_codegen.run(target)
+        feather_codegen.run(target, target:scriptdir())
     end)
 
     before_link(function (target)
         import("feather_module")
         feather_module.strip_std_objects(target)
+    end)
+rule_end()
+
+-- A project library the engine loads through a .fextension file: sources in src/, output in bin/,
+-- both beside the xmake.lua that declares the target.
+rule("feather.extension")
+    add_deps("feather.base", "mode.debug", "mode.releasedbg", "mode.release")
+    on_load(function (target)
+        import("feather_module")
+        feather_module.load_extension(target)
+    end)
+
+    on_config(function (target)
+        import("feather_codegen")
+        feather_codegen.run(target, path.join(target:scriptdir(), "src"))
     end)
 rule_end()
 

@@ -89,7 +89,7 @@ Useful flags:
 | `--dump-db` | Print every registered class and exit |
 | `--demo` | Build a small demo scene |
 
-Feather looks for a TOML `.fproj` project file. The sibling [feather-example-project](https://github.com/MartinDew/feather-example-project) shows the expected layout.
+Feather looks for a TOML `.fproj` project file in the current directory. A project can add its own C++ classes: see [Building a project](docs/build.md#building-a-project).
 
 ### Build options
 

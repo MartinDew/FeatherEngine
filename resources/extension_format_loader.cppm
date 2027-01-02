@@ -14,6 +14,7 @@ import feather.reflection;
 
 export namespace feather {
 
+// Loads .fextension files: TOML that names an extension, its entry function and its library for each platform.
 class FEATHER_RESOURCES_API ExtensionFormatLoader : public ResourceFormatLoader {
 	FCLASS();
 

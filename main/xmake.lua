@@ -1,6 +1,8 @@
 -- The feather executable: the engine entry point and main loop, plus every enabled optional
 -- module under modules/, registered through feather.modules (modules.cpp).
 
+local MODULES_DIR = path.join(path.directory(os.scriptdir()), "modules")
+
 -- Always on and hidden: its deps are the modules the executable needs, which stay enabled
 -- through feather_module.enabled() whatever their own enable_<name> says.
 option("feather_executable")
@@ -22,7 +24,7 @@ target("feather")
     -- Every enabled module under modules/; a disabled dep would still be linked, so it is never added.
     on_load(function (target)
         import("feather_module")
-        for _, dir in ipairs(os.dirs(path.join(os.projectdir(), "modules", "*"))) do
+        for _, dir in ipairs(os.dirs(path.join(MODULES_DIR, "*"))) do
             local name = path.filename(dir)
             if os.isfile(path.join(dir, "xmake.lua")) and feather_module.enabled(name) then
                 target:add("deps", name)

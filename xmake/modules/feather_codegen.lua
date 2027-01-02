@@ -4,6 +4,9 @@
 import("core.project.depend")
 import("detect.tools.find_python3")
 
+-- Not os.projectdir(): that is the project's directory when a project includes the engine.
+local FEATHER_ROOT = path.directory(path.directory(os.scriptdir()))
+
 local function _codegen_scripts(root)
     return os.files(path.join(root, "tools", "codegen", "**.py"))
 end
@@ -35,21 +38,21 @@ local function _run_if_changed(target, name, argv, inputs, outputs_dir)
     end
     depend.on_changed(function ()
         cprint("${cyan}[codegen]${reset} %s", name)
-        os.vrunv(assert(find_python3(), "Python 3 not found, install it and put it on PATH"), argv, {curdir = os.projectdir()})
+        os.vrunv(assert(find_python3(), "Python 3 not found, install it and put it on PATH"), argv, {curdir = FEATHER_ROOT})
         return {outputs = os.files(path.join(outputs_dir, "**.gen.*"))}
     end, {dependfile = dependfile, files = inputs, values = argv, changed = outputs_missing})
 end
 
 -- Runs from the module's on_config, before module dependency scanning reads the generated files.
 -- A module below reflection sets feather.external_bind; reflection lists it in feather.bind_dirs.
-function run(target)
-    local root = os.projectdir()
+function run(target, sourcedir)
+    local root = FEATHER_ROOT
     local argv = {
         path.join(root, "tools", "codegen", "generate_reflection.py"),
         "--project-root", root,
-        "--module-path", target:name() .. "=" .. target:scriptdir(),
+        "--module-path", target:name() .. "=" .. sourcedir,
     }
-    local inputs = table.join(_sources(target:scriptdir()), _codegen_scripts(root))
+    local inputs = table.join(_sources(sourcedir), _codegen_scripts(root))
     if target:values("feather.external_bind") then
         table.insert(argv, "--external-bind")
     end
@@ -59,12 +62,12 @@ function run(target)
         table.insert(argv, bind_dir)
         table.join2(inputs, _sources(bind_dir))
     end
-    _run_if_changed(target, target:name(), argv, inputs, target:scriptdir())
+    _run_if_changed(target, target:name(), argv, inputs, sourcedir)
 end
 
 -- Embeds every file under raw_resources/ (tools/codegen/generate_embedded_resources.py).
 function run_embedded_resources(target)
-    local root = os.projectdir()
+    local root = FEATHER_ROOT
     local resources_dir = path.join(root, "raw_resources")
     local script = path.join(root, "tools", "codegen", "generate_embedded_resources.py")
     local inputs = {script}
