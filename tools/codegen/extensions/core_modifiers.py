@@ -55,4 +55,12 @@ class BuiltinModifier(Modifier):
         return []
 
 
-MODIFIERS = [AbstractModifier(), NovtableModifier(), BuiltinModifier()]
+class EmbeddableModifier(Modifier):
+    """FCLASS(embeddable): a resource class whose reflected properties describe an instance completely, so a scene
+    file can hold one that has no file of its own. It only records the name in ClassInfo::modifiers."""
+    name = "embeddable"
+    targets = frozenset({"class"})
+    value_type = False
+
+
+MODIFIERS = [AbstractModifier(), NovtableModifier(), BuiltinModifier(), EmbeddableModifier()]

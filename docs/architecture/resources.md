@@ -33,6 +33,62 @@ A callback runs on the thread that caused the event. For `on_unload` and `on_unl
 
 Loaders are reflected classes derived from `ResourceFormatLoader`. The loader creates one of each as it is registered, so adding a loader, from the engine or from a project library, is just registering the class.
 
+## Scene files
+
+A scene is saved as JSON in a `.fscene` file and loaded as a `SceneResource`, which holds the file's contents as plain records. Loading one does not touch the ECS world; [`WorldSim`](world.md#scene-files) creates the entities.
+
+```json
+{
+	"version": 1,
+	"name": "Level1",
+	"resources": [
+		{ "class": "BoxMesh" },
+		{ "class": "PBRMaterial", "properties": { "metallic_factor": 0.5 } }
+	],
+	"entities": [
+		{
+			"name": "Box1",
+			"components": {
+				"MaterialInstance": { "material": { "embedded": 1 } },
+				"MeshInstance": { "mesh": { "rid": 81234, "path": "res://meshes/box.obj" } },
+				"Transform": { "position": [0.0, -1.0, -3.0] }
+			},
+			"children": [{ "name": "Handle" }]
+		},
+		{
+			"name": "Lamp1",
+			"scene": { "rid": 99812, "path": "res://scenes/lamp.fscene" },
+			"components": { "Transform": { "position": [2.0, 0.0, 0.0] } }
+		}
+	]
+}
+```
+
+| Field | Contents |
+| --- | --- |
+| `name`, `components` | The scene entity's own name and components. |
+| `entities`, `children` | Entities in name order. Names are unique among siblings; an entity can have none. |
+| `components` | The properties that differ from a new component. A tag is `{}`. |
+| `scene` | The entity is an instance of another scene. Its `components` hold the differences from that scene's root. |
+| `resources` | Resources that have no file of their own. |
+
+Vectors, colors, quaternions and matrices are arrays of numbers, and enums are written by name. Inside an array property, where nothing else says what an element is, such a value carries its type: `{ "type": "Vector3", "value": [0.0, 1.0, 0.0] }`.
+
+A property that refers to a resource is written in one of two ways:
+
+- **With a file:** `rid` and `path`. The RID is what counts, so the reference survives moving the file. The path is used, with a warning, only when no file has the RID, for example because its `.import` was deleted.
+- **Made in code:** `embedded`, an index into `resources`. Entities that share a resource still share it after loading. The class must have the `embeddable` [modifier](reflection.md#modifiers), as `BoxMesh` and `PBRMaterial` do.
+
+Any other resource is an error when saving. This covers a `ComplexMesh` built in code and a file outside the project. Loading skips what it can't use and prints a message for each:
+
+- A component or property that the engine doesn't have, because an extension is missing or a name changed.
+- A property whose value has the wrong type. It keeps its default.
+- A resource whose file is missing. The property is left empty.
+
+Saving the scene again over its file then loses these. An instance of a missing scene is the exception: it stays in the scene without children, and keeps its reference and its changes.
+
+`JsonSerializer` does the conversion. It also converts a single `Variant` to and from JSON.
+
 ## Project extensions
 
 A project can ship a shared library that adds classes to the running engine: renderers, loaders, ECS modules and components. The library exports one C function:

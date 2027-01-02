@@ -15,6 +15,10 @@ inline void _begin_render_scene(const flecs::iter& it) {
 }
 
 inline void _update_meshes(Entity e, Transform transform, MeshInstance& mesh, MaterialInstance* mat) {
+	// A mesh is null when its file is missing, and has no data when its file can't be read.
+	if (!mesh.mesh || !mesh.mesh->get_mesh_data()) {
+		return;
+	}
 	RenderingServer::get()->add_entity({ transform, mesh.mesh->get_mesh_data(), mat ? mat->material : nullptr });
 }
 

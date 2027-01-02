@@ -18,6 +18,29 @@ Engine code uses the `Entity` alias and `EcsTimer` instead of the raw flecs type
 
 `WorldSim` owns the world and drives it. It runs the fixed-rate and per-frame updates, and manages scenes. A scene is an entity, and a query can be limited to the active one, which is how only the active scene is rendered.
 
+### Scene files
+
+| Method | Effect |
+| --- | --- |
+| `save_scene(scene, path)` | Writes the scene to a [`.fscene` file](resources.md#scene-files). If something can't be saved, it prints an error and leaves the file as it was. |
+| `open_scene(path)` | Creates the scene a file describes. Use `set_active_scene` to show it. |
+| `instantiate_scene(path, parent, name)` | Adds a scene file to another scene as an instance. |
+
+None of them can be called from a system, where the world is read-only.
+
+An instance is a flecs prefab instance, and gets its own copy of the scene's entities. It is saved as a reference to its file plus the changes to its root, so a change made with `save_scene` reaches every scene that uses it the next time they are opened. A change made by another program is picked up after a restart. Changes to the entities inside an instance are not saved, and saving warns about them. Components that are not reflected and relationships other than the parent are not saved either.
+
+The resources embedded in a scene file are shared by all its instances. A scene opened with `open_scene` has its own.
+
+A `Transform` is relative to the world, not to the parent, so moving the root of an instance does not move the entities under it.
+
+The `application/startup_scene` setting names a scene file to open when the engine starts, for example in the project's `.fproj`:
+
+```toml
+[application]
+startup_scene = "res://scenes/main.fscene"
+```
+
 ### Initialization order
 
 `WorldSim::init` runs after the project's extensions are loaded and does these steps in order:
@@ -26,6 +49,7 @@ Engine code uses the `Entity` alias and `EcsTimer` instead of the raw flecs type
 2. Subscribe to `ClassDB` so value types registered later are registered too.
 3. Create the first scene and make it active.
 4. Subscribe to new `EcsModule` classes, then import the ones already registered.
+5. Open the startup scene, if there is one, in place of the first scene. Modules register the built-in math components it uses, so it can't be opened earlier.
 
 The subscription in step 4 fires immediately on every registration. It must come after step 3, otherwise a module from a project library would import into a world that has no scene yet.
 

@@ -10,3 +10,4 @@ target("resources")
     add_rules("feather.module")
     add_deps("core")
     add_packages("assimp", {public = true}) -- its Importer is part of a public partition
+    add_packages("nlohmann_json", "simdjson")
