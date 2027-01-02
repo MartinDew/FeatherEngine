@@ -22,7 +22,7 @@ Feather needs a compiler with `import std;` support. GCC before 16 and clang-cl 
 
 `debug` is `-O0` with symbols. `releasedbg` is `-O2` with symbols. `release` is `-O3` with `NDEBUG` and `PRODUCTION`, and removes symbols globally so `-rdynamic` keeps working for loaded project libraries.
 
-`EDITOR_BUILD`, `BETA`/`PRODUCTION` and `FEATHER_DOUBLE_PRECISION` are defined identically for every target. Module BMIs are shared between targets, so a mismatch would be an ODR bug.
+The `feather.base` rule defines `EDITOR_BUILD`, `BETA`/`PRODUCTION` and `FEATHER_DOUBLE_PRECISION` identically for every target, including project libraries. Module BMIs are shared between targets, so a mismatch would be an ODR bug.
 
 ## Modules
 
@@ -34,6 +34,47 @@ Each directory declares an `enable_<name>` option and a target using the `feathe
 - applies the same compile flags as every other target so BMIs are reused.
 
 The `feather` executable uses the `feather.binary` rule. It defines `FEATHER_<NAME>_ENABLED` for each enabled module, which `main/modules.cpp` uses to register the optional ones, and links static module archives whole-archive so no registration is dropped. On Linux it links with `-rdynamic` and sets rpaths so project libraries find the engine's symbols. The static C++ runtime is left out of those exports: a shared library that throws, as Slang does on a shader error, has to use one runtime throughout.
+
+## Building a project
+
+A project's code is compiled together with the engine, from the project's own directory. Its `xmake.lua` includes a Feather checkout and declares a target with the `feather.extension` rule:
+
+```lua
+set_project("my_game")
+includes("../FeatherEngine")
+
+target("my_game")
+    add_rules("feather.extension")
+```
+
+```
+my_game/
+├── my_game.fproj
+├── my_game.fextension
+├── xmake.lua
+└── src/
+    ├── my_game.cppm      # export module my_game;
+    └── my_game.cpp
+```
+
+The sources in `src/` form one C++ module, which re-exports the partition the codegen writes:
+
+```cpp
+export module my_game;
+export import :register_my_game_types;
+```
+
+Then, from the project directory:
+
+```sh
+xmake f -m debug --toolchain=gcc
+xmake
+xmake run -w . feather
+```
+
+The library is written to `bin/`, where the [`.fextension` file](architecture/resources.md#project-extensions) points to it. The engine is built into the project's `build/` directory with the same compiler, mode and options, and every engine option works from there. Headers and API macros follow the engine's modules: reflected classes use `FEATHER_MY_GAME_API`, and the codegen runs during configure.
+
+On Windows, configure with `--link_mode=shared`. A static engine executable exports no symbols for the library to link against.
 
 ## Static and shared modules
 

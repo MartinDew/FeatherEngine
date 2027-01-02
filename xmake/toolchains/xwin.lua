@@ -1,6 +1,8 @@
 -- Cross toolchain for Windows targets from Linux/macOS: clang-cl + lld-link over an xwin sysroot.
 -- The sysroot is <xwin_dir>/sysroot; xwin_dir defaults to ~/xwin, where tools/cross/install_xwin.py installs.
 
+local INSTALL_SCRIPT = path.join(path.directory(path.directory(os.scriptdir())), "tools", "cross", "install_xwin.py")
+
 option("xwin_dir")
     set_default(path.join(os.getenv("HOME") or os.getenv("USERPROFILE") or "", "xwin"))
     set_showmenu(true)
@@ -27,7 +29,7 @@ toolchain("xwin")
         local sysroot = path.join(xwin_dir, "sysroot")
         if not os.isdir(path.join(sysroot, "VC", "Tools", "MSVC")) then
             raise("xwin sysroot not found at %s, please install xwin using: python %s --root %s",
-                sysroot, path.join(os.projectdir(), "tools", "cross", "install_xwin.py"), xwin_dir)
+                sysroot, INSTALL_SCRIPT, xwin_dir)
         end
         toolchain:config_set("sysroot", sysroot)
 
@@ -41,7 +43,7 @@ toolchain("xwin")
         local wrapperdir = path.join(sysroot, "bin", toolchain:arch())
         if not os.isfile(path.join(wrapperdir, "clang-cl")) then
             raise("msvc wrappers not found in %s, please re-run: python %s --root %s",
-                wrapperdir, path.join(os.projectdir(), "tools", "cross", "install_xwin.py"), xwin_dir)
+                wrapperdir, INSTALL_SCRIPT, xwin_dir)
         end
         toolchain:config_set("wrapperdir", wrapperdir)
 
@@ -56,7 +58,7 @@ toolchain("xwin")
         local flatlib = path.join(sysroot, "lib", toolchain:arch())
         if not os.isdir(flatlib) then
             raise("%s not found, please re-run: python %s --root %s",
-                flatlib, path.join(os.projectdir(), "tools", "cross", "install_xwin.py"), xwin_dir)
+                flatlib, INSTALL_SCRIPT, xwin_dir)
         end
         local vcvars = msvc:config("vcvars")
         vcvars.LIB = flatlib

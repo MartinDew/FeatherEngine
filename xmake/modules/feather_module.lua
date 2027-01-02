@@ -5,6 +5,8 @@
 import("core.project.config")
 import("core.project.project")
 
+-- Not os.projectdir(): that is the project's directory when a project includes the engine.
+local FEATHER_ROOT = path.directory(path.directory(os.scriptdir()))
 local CATEGORY = "feather_modules"
 
 function macro_prefix(name)
@@ -67,25 +69,17 @@ local function _api_defines(target, shared)
     return visible, visible
 end
 
-function load(target)
+local function _add_sources(target, dir)
+    target:add("files", path.join(dir, "**.cppm|**.gen.cppm"), {public = true})
+    target:add("files", path.join(dir, "**.cpp|**.gen.cpp"))
+    -- Codegen output only exists after the first configure.
+    local register = path.join(dir, "register_" .. target:name() .. "_types.gen")
+    target:add("files", register .. ".cppm", {always_added = true, public = true})
+    target:add("files", register .. ".cpp", {always_added = true})
+end
+
+local function _add_defines(target, shared)
     local name = target:name()
-    local dir = target:scriptdir()
-    target:set("enabled", enabled(name))
-
-    local shared = not has_config("static_modules")
-    target:set("kind", shared and "shared" or "static")
-    target:set("group", "modules")
-    if shared then
-        target:set("targetdir", path.join(config.builddir(), "bin"))
-        if target:is_plat("linux") then
-            target:add("rpathdirs", "$ORIGIN")
-        end
-        -- Each binary needs its own copy of the allocator overrides; framework already globs it.
-        if name ~= "framework" then
-            target:add("files", path.join(os.projectdir(), "framework", "alloc_overrides.cpp"))
-        end
-    end
-
     local prefix = macro_prefix(name)
     local export_api, import_api = _api_defines(target, shared)
     -- Identical values must be added once: xmake would keep only the interface entry.
@@ -98,13 +92,56 @@ function load(target)
 
     -- Private: a dependent compiles with its own module's name.
     target:add("defines", "FMODULE_NAME=\"" .. name .. "\"")
+end
 
-    target:add("files", path.join(dir, "**.cppm|**.gen.cppm"), {public = true})
-    target:add("files", path.join(dir, "**.cpp|**.gen.cpp"))
-    -- Codegen output only exists after the first configure.
-    local register = path.join(dir, "register_" .. name .. "_types.gen")
-    target:add("files", register .. ".cppm", {always_added = true, public = true})
-    target:add("files", register .. ".cpp", {always_added = true})
+-- Each binary of a shared build needs its own copy of the allocator overrides.
+local function _add_allocator(target)
+    target:add("files", path.join(FEATHER_ROOT, "framework", "alloc_overrides.cpp"))
+end
+
+function load(target)
+    local name = target:name()
+    target:set("enabled", enabled(name))
+
+    local shared = not has_config("static_modules")
+    target:set("kind", shared and "shared" or "static")
+    target:set("group", "modules")
+    if shared then
+        target:set("targetdir", path.join(config.builddir(), "bin"))
+        if target:is_plat("linux") then
+            target:add("rpathdirs", "$ORIGIN")
+        end
+        -- framework already globs it.
+        if name ~= "framework" then
+            _add_allocator(target)
+        end
+    end
+
+    _add_defines(target, shared)
+    _add_sources(target, target:scriptdir())
+end
+
+function load_extension(target)
+    target:set("kind", "shared")
+    target:set("targetdir", path.join(target:scriptdir(), "bin"))
+
+    if not has_config("static_modules") then
+        target:add("deps", "world")
+        _add_allocator(target)
+    elseif target:is_plat("windows", "mingw") then
+        raise("%s: a project library can't link against a static engine on Windows, configure with --link_mode=shared",
+            target:name())
+    else
+        -- The library resolves engine symbols in the executable; linking the archives would duplicate the engine.
+        target:add("deps", "world", {inherit = false})
+        target:add("packages", "flecs", {links = {}})
+        if target:is_plat("macosx") then
+            target:add("shflags", "-undefined", "dynamic_lookup", {force = true})
+        end
+    end
+
+    _add_defines(target, true)
+    _add_sources(target, path.join(target:scriptdir(), "src"))
 end
 
 -- Every target archives its own copy of the std module objects; whole-archive linking
