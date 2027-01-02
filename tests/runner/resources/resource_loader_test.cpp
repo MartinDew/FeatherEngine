@@ -536,6 +536,6 @@ TEST(Resources_ResourceLoader, BuiltInFormatLoadersReportFailure) {
 	write("res://picture.png", "not an image");
 	EXPECT_NE(capture_load_failure("res://corrupt.glb").find("Assimp error"), std::string::npos);
 	EXPECT_NE(capture_load_failure("res://missing.obj").find("Assimp error"), std::string::npos);
-	EXPECT_NE(capture_load_failure("res://picture.png").find("not implemented"), std::string::npos);
+	EXPECT_NE(capture_load_failure("res://picture.png").find("can't be decoded"), std::string::npos);
 	EXPECT_NE(capture_load_failure("res://missing.mat").find("does not exist"), std::string::npos);
 }

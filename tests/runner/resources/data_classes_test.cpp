@@ -160,7 +160,10 @@ TEST(Resources_Texture, DefaultsAndSetData) {
 
 TEST(Resources_Texture, LoadFromFileNeedsAPath) {
 	Texture texture;
+	testing::internal::CaptureStderr();
 	EXPECT_FALSE(texture.load_from_file());
+	EXPECT_NE(testing::internal::GetCapturedStderr(), "");
+	EXPECT_FALSE(texture.is_loaded());
 }
 
 TEST(Resources_Texture, BytesPerPixel) {

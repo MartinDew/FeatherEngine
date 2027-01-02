@@ -44,7 +44,8 @@ protected:
 public:
 	Texture() = default;
 
-	// File loading
+	// Decodes the image at get_path() to RGBA8_UNORM, top row first. On false the reason is logged and the texture is
+	// empty.
 	bool load_from_file();
 
 	// Direct data setting (for procedural textures)
