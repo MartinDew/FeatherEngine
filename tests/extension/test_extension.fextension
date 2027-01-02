@@ -1,0 +1,8 @@
+[extension]
+name = "test_extension"
+type = "native"
+entry = "register_test_extension"
+
+[libraries]
+linux.x86_64 = "bin/libtest_extension.so"
+linux.arm64 = "bin/libtest_extension.so"

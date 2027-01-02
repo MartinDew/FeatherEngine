@@ -439,3 +439,15 @@ TEST(Resources_ResourceLoader, LoaderRecognizesExtensions) {
 	EXPECT_TRUE(find_registered("MeshFormatLoader")->recognize_extension("obj"));
 	EXPECT_FALSE(find_registered("MeshFormatLoader")->recognize_extension("ftest"));
 }
+
+TEST(Resources_ResourceLoader, IndexingSkipsHiddenDirectories) {
+	ProjectScope project;
+	auto& fs = *FileSystem::get();
+	ASSERT_TRUE(fs.create_directories("res://.cache/nested"));
+	ASSERT_TRUE(fs.create_directories("res://models"));
+	ASSERT_TRUE(fs.write_text("res://.cache/nested/box.obj", ""));
+	ASSERT_TRUE(fs.write_text("res://models/box.obj", ""));
+	ResourceLoader::get()->index_project();
+	EXPECT_FALSE(fs.exists("res://.cache/nested/box.obj.import"));
+	EXPECT_TRUE(fs.exists("res://models/box.obj.import"));
+}

@@ -195,11 +195,15 @@ void ResourceLoader::index_project() {
 	if (!fs.is_directory(project_root))
 		return;
 
+	// Keeps its trailing separator, so the rest of a listed path starts right after it.
+	const String disk_root = fs.to_disk_path(project_root);
+
 	size_t indexed = 0;
 	size_t loaded = 0;
 
 	for (const String& path : fs.list_directory(project_root, true)) {
-		if (!fs.is_file(path))
+		// Hidden directories hold tool data, such as the packages xmake keeps in .xmake.
+		if (path.view().substr(disk_root.size() - 1).contains("/.") || !fs.is_file(path))
 			continue;
 
 		const auto extension = path.get_extension();

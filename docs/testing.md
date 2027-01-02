@@ -21,7 +21,7 @@ CI configures every job except the Windows shared one with `--tests=y` and runs 
 | `tests/runner/` | The `feather_tests` binary, with a directory of `*_test.cpp` files per area. |
 | `tests/test_types/` | The `test_types` module: reflected classes that exist only for tests. It goes through the normal codegen. |
 | `tests/codegen/` | Standard-library `unittest` tests for the code generator. |
-| `tests/smoke/`, `tests/extension/` | `add_tests` entries on the `feather` target that run the executable against the projects in `tests/projects/`. |
+| `tests/smoke/`, `tests/extension/` | `add_tests` entries on the `feather` target that run the executable against `tests/projects/` and a project with an extension library. |
 
 ## One engine per process
 

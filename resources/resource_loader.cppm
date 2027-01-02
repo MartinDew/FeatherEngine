@@ -52,6 +52,7 @@ public:
 	void remove_resource_format_loader(std::shared_ptr<ResourceFormatLoader> loader);
 
 	// Gives every resource file in the project its RID, and loads the ones that must be there before anything else.
+	// Hidden files and directories are skipped.
 	void index_project();
 };
 
