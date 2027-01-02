@@ -1,5 +1,6 @@
-// TODO: Add image loading
-// For now, basic implementation without actual file loading
+module;
+
+#include "stb_image_implementation.h"
 
 module feather.resources;
 
@@ -8,12 +9,52 @@ import std.compat;
 namespace feather {
 
 bool Texture::load_from_file() {
+	_pixel_data.clear();
+	_width = 0;
+	_height = 0;
+	_format = TextureFormat::RGBA8_UNORM;
+	_is_loaded = false;
+
 	if (get_path().empty()) {
+		std::println(std::cerr, "Texture: Can't load a texture that has no path");
 		return false;
 	}
 
-	_is_loaded = false;
-	return false;
+	const auto file = FileSystem::get()->read_bytes(get_path());
+	if (!file) {
+		std::println(std::cerr, "Texture: The file can't be read: {}", get_path());
+		return false;
+	}
+	// stb_image takes the length as an int.
+	if (!std::in_range<int>(file->size())) {
+		std::println(std::cerr, "Texture: The file is too large: {}", get_path());
+		return false;
+	}
+
+	int width = 0;
+	int height = 0;
+	int file_channels = 0;
+	stbi_uc* pixels = stbi_load_from_memory(
+			reinterpret_cast<const stbi_uc*>(file->data()),
+			static_cast<int>(file->size()),
+			&width,
+			&height,
+			&file_channels,
+			STBI_rgb_alpha
+	);
+	if (!pixels) {
+		std::println(std::cerr, "Texture: The image can't be decoded ({}): {}", stbi_failure_reason(), get_path());
+		return false;
+	}
+
+	const size_t size = static_cast<size_t>(width) * static_cast<size_t>(height) * get_bytes_per_pixel(_format);
+	_pixel_data.assign(pixels, pixels + size);
+	stbi_image_free(pixels);
+
+	_width = static_cast<uint32_t>(width);
+	_height = static_cast<uint32_t>(height);
+	_is_loaded = true;
+	return true;
 }
 
 void Texture::set_data(

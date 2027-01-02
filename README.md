@@ -129,7 +129,8 @@ Feather is an experiment in progress. Roughly:
 | Headless mode | Working |
 | Vex renderer (depth pre-pass, shadows, PBR forward) | Early, Vulkan on Linux is the most tested path |
 | Mesh loading | Working through assimp |
-| Texture and material loading | Stubs |
+| Texture loading | PNG, JPEG, TGA and BMP through stb_image |
+| Material loading | Stub |
 | Project extensions on Windows | Partial, untested on a real Windows runtime |
 | Editor | Not started |
 | Scripting, audio, physics, input mapping | Not started |

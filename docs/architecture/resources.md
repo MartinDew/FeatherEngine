@@ -31,6 +31,8 @@ A callback runs on the thread that caused the event. For `on_unload` and `on_unl
 
 `ResourceLoader::load` takes a path or a `RID`. A `RID` is known once `index_project()` has run or its file has been loaded; a resource made in code is found only while something holds it. The loader finds the format loader for a file by its extension. A resource is loaded the first time it is requested, and later requests return the same one without running the format loader again, for as long as something references it. Once nothing does, it is freed, and the next request reads it from disk again. When the project starts, `index_project()` walks `res://`, gives every resource file its RID, and loads the files whose loader asks for immediate loading, which is how extensions get in before anything else runs; the loader keeps those alive for the whole run. Files are told apart by their path from `FileSystem::to_engine_path`, so every spelling of a file finds the same resource.
 
+`Texture` reads PNG, JPEG, TGA and BMP files and decodes them to four 8-bit channels (`RGBA8_UNORM`), top row first. An image without an alpha channel becomes opaque. `Texture::load_from_file()` logs the reason and returns false when the file can't be read or decoded, and leaves the texture empty. A truncated JPEG, TGA or BMP file is not detected: it loads with the missing pixels undefined.
+
 Loaders are reflected classes derived from `ResourceFormatLoader`. The loader creates one of each as it is registered, so adding a loader, from the engine or from a project library, is just registering the class.
 
 A format loader works in two steps, and either can fail:
@@ -40,7 +42,7 @@ A format loader works in two steps, and either can fail:
 | `instantiate` | creates the resource with its path set | the resource, or null when it can't be created or the file isn't one |
 | `load` | fills the resource from the file | whether it worked |
 
-The format loader logs the reason, since only it knows why. When either step fails, `ResourceLoader::load` drops the resource and returns null. It logs the path when `load` fails, but not when `instantiate` returns null: that is how a shared library that isn't a Feather extension is skipped. Failures aren't remembered, so requesting the file again tries again. Images can't be loaded yet: the texture loader always fails.
+The format loader logs the reason, since only it knows why. When either step fails, `ResourceLoader::load` drops the resource and returns null. It logs the path when `load` fails, but not when `instantiate` returns null: that is how a shared library that isn't a Feather extension is skipped. Failures aren't remembered, so requesting the file again tries again.
 
 ## Project extensions
 
