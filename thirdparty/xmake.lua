@@ -40,6 +40,11 @@ add_requires("libsdl3 3.4.x", {system = false, alias = "sdl3", configs = {shared
 -- Header-only TOML parser and writer behind core's settings files; only a .cpp includes it.
 add_requires("toml++ v3.4.0", {system = false, alias = "tomlplusplus"})
 
+-- JSON for scene files: nlohmann writes, simdjson reads. Only one .cpp of resources includes them, so simdjson is
+-- linked statically even into shared modules. Its exceptions must match that file's SIMDJSON_EXCEPTIONS.
+add_requires("nlohmann_json v3.12.0", {system = false, alias = "nlohmann_json"})
+add_requires("simdjson v5.2.0", {system = false, alias = "simdjson", configs = {noexceptions = true, shared = false}})
+
 -- Only requested with the vex_renderer module (enable_vex_renderer, off on Apple).
 if has_config("enable_vex_renderer") and not is_plat("macosx") then
     local vex_mode = is_mode("debug") and "debug" or (is_mode("releasedbg") and "development" or "shipping")

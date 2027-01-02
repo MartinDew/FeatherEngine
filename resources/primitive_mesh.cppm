@@ -30,7 +30,7 @@ public:
 };
 
 class FEATHER_RESOURCES_API BoxMesh : public PrimitiveMesh {
-	FCLASS();
+	FCLASS(embeddable);
 
 public:
 	BoxMesh();

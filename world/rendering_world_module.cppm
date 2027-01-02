@@ -26,13 +26,13 @@ export namespace feather {
 struct FEATHER_WORLD_API MeshInstance {
 	FSTRUCT();
 
-	Ref<Mesh> mesh;
+	[[get, set]] Ref<Mesh> mesh;
 };
 
 struct FEATHER_WORLD_API MaterialInstance {
 	FSTRUCT();
 
-	Ref<Material> material; // todo: multiple materials
+	[[get, set]] Ref<Material> material; // todo: multiple materials
 };
 
 class FEATHER_WORLD_API RenderingWorldModule : public EcsModule {

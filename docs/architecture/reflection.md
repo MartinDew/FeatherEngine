@@ -59,6 +59,7 @@ Modifiers go in `FCLASS(...)` or `FSTRUCT(...)`.
 | `builtin`, `builtin(Alias)` | A type `Variant` stores natively. It gets a descriptor but no `ClassDB` entry. |
 | `EcsModule` | Generates the hook the world calls to import the module. |
 | `no_component` | A value type that is never registered as an ECS component. |
+| `embeddable` | A resource class whose properties describe an instance completely, so a [scene file](resources.md#scene-files) can hold one that has no file of its own. |
 
 More modifiers can be loaded with `--extension scope=path`; they are Python classes registered through `tools/codegen/modifier_api.py`.
 

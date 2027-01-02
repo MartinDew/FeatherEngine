@@ -44,13 +44,17 @@ public:
 };
 
 class FEATHER_RESOURCES_API PBRMaterial : public Material {
-	FCLASS();
+	FCLASS(embeddable);
 
 protected:
 	// Textures
+	[[get(public), set(public)]]
 	Ref<Texture> _base_color_texture;
+	[[get(public), set(public)]]
 	Ref<Texture> _metallic_roughness_texture;
+	[[get(public), set(public)]]
 	Ref<Texture> _normal_texture;
+	[[get(public), set(public)]]
 	Ref<Texture> _emissive_texture;
 
 	// Material factors (multiply with texture samples)

@@ -1,0 +1,28 @@
+module;
+
+#include <framework/reflection_macros.h>
+#ifndef FEATHER_REFLECTION_PARSER
+#include "scene_format_loader.gen.h"
+#endif
+
+export module feather.resources:scene_format_loader;
+
+import std;
+import feather.framework;
+import :resource_format_loader;
+import feather.reflection;
+
+export namespace feather {
+
+class FEATHER_RESOURCES_API SceneFormatLoader : public ResourceFormatLoader {
+	FCLASS();
+
+protected:
+	Ref<Resource> instantiate(const String& path) override;
+	void load(const Ref<Resource>& resource, const String& path) override;
+
+public:
+	bool recognize_extension(std::string_view extension) const override;
+};
+
+} // namespace feather

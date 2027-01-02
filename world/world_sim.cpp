@@ -31,6 +31,7 @@ void WorldSim::init() {
 
 	// Every value type is a component, registered before any EcsModule imports and uses them by type.
 	_world.register_reflected_components();
+	_world.component<ScenePrefab>().add(flecs::OnInstantiate, flecs::DontInherit);
 	_class_delegate_id = ClassDB::on_class_registered([this](std::string_view class_name) {
 		_world.register_component(StaticString(class_name));
 	});
@@ -56,6 +57,9 @@ void WorldSim::init() {
 	for (auto& child : children) {
 		ClassDB::get_static_method(child, "_import_module").call(this);
 	}
+
+	// After the modules, which register the built-in components a scene uses.
+	_open_startup_scene();
 }
 
 void WorldSim::update(double delta) {
@@ -63,8 +67,7 @@ void WorldSim::update(double delta) {
 }
 
 Entity WorldSim::create_scene(const String& name) const {
-	Scene s { { name } };
-	return _world.entity(name.c_str()).set<Scene>(s);
+	return _world.entity(name.c_str()).add<Scene>();
 }
 
 void WorldSim::add_to_scene(Entity entity) const {

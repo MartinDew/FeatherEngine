@@ -42,4 +42,18 @@ struct FEATHER_TEST_TYPES_API TestPlainValue {
 	[[get, set]] float scale = 1.0f;
 };
 
+// Its property says nothing about the type of what it holds.
+struct FEATHER_TEST_TYPES_API TestVariantValue {
+	FSTRUCT();
+
+	[[get, set]] Variant held;
+};
+
+// Can be created and moved but not copied, so no Variant can hold one.
+struct FEATHER_TEST_TYPES_API TestMoveOnlyValue {
+	FSTRUCT();
+
+	std::unique_ptr<int> owned;
+};
+
 } //namespace feather
