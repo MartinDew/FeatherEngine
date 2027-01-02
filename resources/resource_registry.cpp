@@ -34,6 +34,9 @@ RID ResourceRegistry::_add(Resource& resource) {
 
 void ResourceRegistry::_remove(Resource& resource) {
 	const RID rid = resource._rid;
+	// Resources that share a RID still have their own SID. ~Resource sees an invalid one, so each is reported once.
+	if (const SID sid = resource.get_sid(); sid.is_valid())
+		on_unload.execute(sid);
 	{
 		std::scoped_lock lock(_mutex);
 		auto it = _resources.find(rid);
@@ -43,7 +46,9 @@ void ResourceRegistry::_remove(Resource& resource) {
 			return;
 		_resources.erase(it);
 	}
-	on_unload.execute(rid);
+
+	if (rid.is_valid())
+		on_unload_rid.execute(rid);
 }
 
 void ResourceRegistry::_set_path_rid_unchecked(const String& engine_path, RID rid) {
@@ -96,7 +101,7 @@ String ResourceRegistry::get_path(RID rid) {
 	return it == _path_by_rid.end() ? String() : it->second;
 }
 
-// A resource stays in the map until ~Resource removes it, so a lookup can find one that is being destroyed;
+// A resource stays in the map until _remove() runs, so a lookup can find one that is being destroyed;
 // try_reference refuses it because its count is already 0.
 Ref<Resource> ResourceRegistry::get_by_rid(RID rid) {
 	std::scoped_lock lock(_mutex);

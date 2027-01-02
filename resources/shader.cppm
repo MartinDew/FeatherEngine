@@ -9,12 +9,12 @@ export module feather.resources:shader;
 
 import std.compat;
 import feather.framework;
-import :resource;
+import :render_resource;
 import feather.reflection;
 
 export namespace feather {
 
-class FEATHER_RESOURCES_API Shader : public Resource {
+class FEATHER_RESOURCES_API Shader : public RenderResource {
 	FCLASS();
 
 	enum class ShaderSourceType : uint8_t {

@@ -10,21 +10,22 @@ Resources are `RefCounted` and held through `Ref<T>`; a resource is freed when i
 
 A `RID` identifies an asset across runs, so a saved file can refer to a resource by RID and survive the asset being moved. A project file's RID is stored beside it as `resource/rid` in `<file>.import`, which belongs in version control and moves with the file. A symlink shares the RID and `.import` of its target. A file without one is given a random RID, so two branches that each add an asset don't pick the same one. When a copied `.import` repeats a RID, the first file to claim it keeps it and the other gets a new one. An `.import` that can't be parsed, such as one with merge conflict markers, is left alone and its file gets a temporary RID until it is fixed. Nothing is written in demo mode or outside the project; those files keep one RID for the run. A resource made in code has a random RID that is never saved.
 
-`SID`, a server id, is unrelated: it is a handle that a server gives out for its own data, valid only while the engine runs.
+`SID`, a server id, is unrelated: it is a handle that a server gives out for its own data, valid only while the engine runs. Meshes, textures, materials and shaders derive from `RenderResource`, which stores the SID the rendering server gives them. `get_sid()` is invalid until one is set, and always invalid for other resources.
 
 ## Registry
 
-`ResourceRegistry` knows every live resource by RID, and which RID belongs to which file whether or not it is loaded: `get_path(rid)` gives the path to load. It holds plain pointers and never keeps a resource alive: a lookup takes a reference with `try_reference`, which fails for a resource already being destroyed, and `~Resource` removes its own entry. The registry is created on first use and never destroyed, because resources held by statics are freed after the engine's services are gone.
+`ResourceRegistry` knows every live resource by RID, and which RID belongs to which file whether or not it is loaded: `get_path(rid)` gives the path to load. It holds plain pointers and never keeps a resource alive: a lookup takes a reference with `try_reference`, which fails for a resource already being destroyed, and a resource removes its own entry just before it is deleted. The registry is created on first use and never destroyed, because resources held by statics are freed after the engine's services are gone.
 
-It announces what happens to resources through three `ThreadSafeDelegate`s:
+It announces what happens to resources through four `ThreadSafeDelegate`s:
 
 | Delegate | Fires | Receives |
 |---|---|---|
 | `on_preload` | when `ResourceLoader` has created the resource, before it is filled | the resource, with its path and RID but no data |
-| `on_load` | when the format loader has run and later loads of the file return the resource | the resource |
-| `on_unload` | when no resource has the RID any more, including one made in code | the RID; the resource is gone |
+| `on_load` | when the format loader has run and later loads of the file return the resource, or when a primitive mesh such as `BoxMesh` gets its first `Ref` | the resource |
+| `on_unload` | when a resource with a valid SID is about to be deleted | the SID |
+| `on_unload_rid` | when no live resource has the RID any more, including one made in code | the RID |
 
-A callback runs on the thread that caused the event. For `on_unload` that is whichever thread dropped the last `Ref`. A format loader can't report failure, so `on_load` means that it ran, not that the data is there. Subscribers remove themselves before they are destroyed, as `RenderingServer` does.
+A callback runs on the thread that caused the event. For `on_unload` and `on_unload_rid` that is whichever thread dropped the last `Ref`, and the resource can no longer be looked up. Two resources can share a RID when a file is moved and loaded again while the first is held: each reports its own SID, but the RID is reported only when the one that kept it is freed. A format loader can't report failure, so `on_load` means that it ran, not that the data is there. Subscribers remove themselves before they are destroyed, as `RenderingServer` does.
 
 ## Loading
 

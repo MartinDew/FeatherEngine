@@ -5,7 +5,8 @@ import std;
 namespace feather {
 
 void RefCounted::reference() noexcept {
-	_refs.fetch_add(1, std::memory_order_relaxed);
+	if (_refs.fetch_add(1, std::memory_order_relaxed) == 0)
+		_post_create();
 }
 
 bool RefCounted::try_reference() noexcept {
@@ -18,8 +19,10 @@ bool RefCounted::try_reference() noexcept {
 }
 
 void RefCounted::unreference() noexcept {
-	if (_refs.fetch_sub(1, std::memory_order_acq_rel) == 1)
+	if (_refs.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+		_before_destroy();
 		delete this;
+	}
 }
 
 } // namespace feather

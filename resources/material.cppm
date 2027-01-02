@@ -9,7 +9,7 @@ export module feather.resources:material;
 
 import std;
 import feather.framework;
-import :resource;
+import :render_resource;
 import :shader;
 import :texture;
 import feather.math;
@@ -17,7 +17,7 @@ import feather.reflection;
 
 export namespace feather {
 
-class FEATHER_RESOURCES_API Material : public Resource {
+class FEATHER_RESOURCES_API Material : public RenderResource {
 	FCLASS();
 
 protected:

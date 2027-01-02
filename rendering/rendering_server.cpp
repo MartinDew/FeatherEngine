@@ -41,20 +41,17 @@ void RenderingServer::_render_function() {
 }
 
 RenderingServer::RenderingServer() {
-	_load_listener = ResourceRegistry::get()->on_load.subscribe([this](const Ref<Resource>& resource) {
-		_on_resource_loaded(resource);
-	});
-	_unload_listener = ResourceRegistry::get()->on_unload.subscribe([this](RID rid) {
-		// The handle this server gave the resource. It doesn't give any yet, so there is never one to free.
-		const SID sid;
-		if (sid.is_valid())
-			free(sid);
-	});
+	_load_listener =
+			ResourceRegistry::get()->on_load.subscribe(bind_method(&RenderingServer::_handle_resource_loaded, this));
+	_unload_sid_listener = ResourceRegistry::get()->on_unload.subscribe(bind_method(&RenderingServer::free, this));
+	_unload_listener =
+			ResourceRegistry::get()->on_unload_rid.subscribe(bind_method(&RenderingServer::_handle_rid_unloaded, this));
 }
 
 RenderingServer::~RenderingServer() {
 	ResourceRegistry::get()->on_load.remove(_load_listener);
-	ResourceRegistry::get()->on_unload.remove(_unload_listener);
+	ResourceRegistry::get()->on_unload.remove(_unload_sid_listener);
+	ResourceRegistry::get()->on_unload_rid.remove(_unload_listener);
 	_render_thread.request_stop();
 	_wait_cv.notify_all();
 }
@@ -196,9 +193,13 @@ void RenderingServer::use_renderer(std::string_view name) {
 	fassert(_renderer.get(), std::format("Failed to create renderer of type {}", name));
 }
 
-void RenderingServer::_on_resource_loaded(const Ref<Resource>& resource) {
+void RenderingServer::_handle_resource_loaded(const Ref<Resource>& resource) {
 	// Unimplemented. This is where the server will give the resource an SID. Runs on whichever thread loaded the
 	// resource.
+}
+
+void RenderingServer::_handle_rid_unloaded(RID rid) {
+	// Unimplemented: the unload function taking the RID.
 }
 
 void RenderingServer::free(SID sid) {

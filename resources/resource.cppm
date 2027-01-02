@@ -33,6 +33,8 @@ protected:
 	Resource(const Resource&) = delete;
 	Resource& operator=(const Resource&) = delete;
 
+	void _before_destroy() override;
+
 public:
 	~Resource() override;
 
@@ -41,9 +43,11 @@ public:
 
 	// Resources may give specific ids
 	[[method]]
-	inline virtual RID get_rid() {
+	inline RID get_rid() {
 		return _rid;
 	};
+
+	virtual SID get_sid() const { return SID::invalid(); };
 
 	inline virtual bool is_loaded() { return false; };
 };

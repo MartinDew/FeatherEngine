@@ -44,7 +44,7 @@ struct EventLog {
 										  events.push_back(resource->is_loaded() ? "load" : "load without data");
 										  rids.push_back(resource->get_rid());
 									  } };
-	Subscription<RID> unload { registry().on_unload, [this](RID rid) {
+	Subscription<RID> unload { registry().on_unload_rid, [this](RID rid) {
 								  events.push_back("unload");
 								  rids.push_back(rid);
 							  } };
@@ -91,7 +91,7 @@ TEST(Resources_ResourceRegistry, VariantNeverFreesAnObjectNoRefHolds) {
 
 TEST(Resources_ResourceRegistry, OnUnloadReportsEachFreedResourceOnce) {
 	std::vector<RID> freed;
-	Subscription subscription(registry().on_unload, [&freed](RID rid) { freed.push_back(rid); });
+	Subscription subscription(registry().on_unload_rid, [&freed](RID rid) { freed.push_back(rid); });
 	RID first;
 	{
 		auto texture = make_ref<Texture>();
@@ -107,14 +107,55 @@ TEST(Resources_ResourceRegistry, OnUnloadReportsEachFreedResourceOnce) {
 	EXPECT_EQ(freed.size(), 1u);
 }
 
+TEST(Resources_ResourceRegistry, OnUnloadReportsEachValidSidOnce) {
+	std::vector<SID> freed;
+	Subscription subscription(registry().on_unload, [&freed](SID sid) { freed.push_back(sid); });
+	{
+		auto texture = make_ref<Texture>();
+		EXPECT_FALSE(texture->get_sid().is_valid());
+		texture->set_sid(SID { 41 });
+		EXPECT_EQ(texture->get_sid(), SID { 41 });
+		auto without_sid = make_ref<Texture>();
+		EXPECT_TRUE(freed.empty());
+	}
+	EXPECT_EQ(freed, (std::vector<SID> { SID { 41 } }));
+}
+
+TEST(Resources_ResourceRegistry, ResourcesSharingARidEachReportTheirSid) {
+	ProjectScope project;
+	ASSERT_TRUE(FileSystem::get()->write_text("res://sid_from.mat", "{}"));
+	auto held = ResourceLoader::get()->load<Material>("res://sid_from.mat");
+	ASSERT_NE(held, nullptr);
+	ASSERT_TRUE(FileSystem::get()->rename("res://sid_from.mat", "res://sid_to.mat"));
+	ASSERT_TRUE(FileSystem::get()->rename("res://sid_from.mat.import", "res://sid_to.mat.import"));
+	auto moved = ResourceLoader::get()->load<Material>("res://sid_to.mat");
+	ASSERT_NE(moved, nullptr);
+	ASSERT_NE(moved, held);
+	const RID rid = held->get_rid();
+	ASSERT_EQ(moved->get_rid(), rid);
+	held->set_sid(SID { 51 });
+	moved->set_sid(SID { 52 });
+
+	std::vector<SID> sids;
+	std::vector<RID> rids;
+	Subscription sid_subscription(registry().on_unload, [&sids](SID sid) { sids.push_back(sid); });
+	Subscription rid_subscription(registry().on_unload_rid, [&rids](RID freed) { rids.push_back(freed); });
+	held.reset();
+	EXPECT_EQ(sids, (std::vector<SID> { SID { 51 } }));
+	EXPECT_TRUE(rids.empty());
+	moved.reset();
+	EXPECT_EQ(sids, (std::vector<SID> { SID { 51 }, SID { 52 } }));
+	EXPECT_EQ(rids, (std::vector<RID> { rid }));
+}
+
 TEST(Resources_ResourceRegistry, OnUnloadCallbackMayUseTheRegistryAndUnsubscribe) {
 	int calls = 0;
 	bool found_after_free = true;
 	ThreadSafeDelegate<RID>::id_t id = -1;
-	id = registry().on_unload.subscribe([&](RID rid) {
+	id = registry().on_unload_rid.subscribe([&](RID rid) {
 		++calls;
 		found_after_free = registry().get_by_rid(rid) != nullptr;
-		registry().on_unload.remove(id);
+		registry().on_unload_rid.remove(id);
 	});
 	{
 		auto texture = make_ref<Texture>();
@@ -128,7 +169,7 @@ TEST(Resources_ResourceRegistry, OnUnloadCallbackMayUseTheRegistryAndUnsubscribe
 
 TEST(Resources_ResourceRegistry, OnUnloadIsNotifiedForResourcesFreedOnOtherThreads) {
 	std::atomic<int> freed { 0 };
-	Subscription subscription(registry().on_unload, [&freed](RID) { ++freed; });
+	Subscription subscription(registry().on_unload_rid, [&freed](RID) { ++freed; });
 	{
 		std::vector<std::jthread> threads;
 		for (int i = 0; i < 4; ++i)
@@ -144,7 +185,7 @@ TEST(Resources_ResourceRegistry, UnregisteringWaitsForACallbackAlreadyRunning) {
 	std::atomic<bool> in_callback { false };
 	std::atomic<bool> release { false };
 	std::atomic<bool> finished { false };
-	auto subscription = std::make_unique<Subscription<RID>>(registry().on_unload, [&](RID) {
+	auto subscription = std::make_unique<Subscription<RID>>(registry().on_unload_rid, [&](RID) {
 		in_callback = true;
 		while (!release)
 			std::this_thread::yield();
@@ -225,6 +266,17 @@ TEST(Resources_ResourceRegistry, AResourceMadeInCodeOnlyFiresUnload) {
 		auto texture = make_ref<Texture>();
 	}
 	EXPECT_EQ(log.events, (Events { "unload" }));
+}
+
+TEST(Resources_ResourceRegistry, APrimitiveMeshFiresLoadOnItsFirstRefOnly) {
+	EventLog log;
+	auto box = make_ref<BoxMesh>();
+	EXPECT_EQ(log.events, (Events { "load" }));
+	Ref<Mesh> copy = box;
+	EXPECT_EQ(log.events, (Events { "load" }));
+	box.reset();
+	copy.reset();
+	EXPECT_EQ(log.events, (Events { "load", "unload" }));
 }
 
 TEST(Resources_ResourceRegistry, AFailedLoadFiresNothing) {

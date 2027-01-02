@@ -12,11 +12,11 @@ import std.compat;
 import feather.framework;
 import feather.reflection;
 import feather.math;
-import :resource;
+import :render_resource;
 
 export namespace feather {
 
-class FEATHER_RESOURCES_API Mesh : public Resource {
+class FEATHER_RESOURCES_API Mesh : public RenderResource {
 	FCLASS();
 
 protected:
@@ -51,13 +51,6 @@ public:
 	VariantArray get_indices() const;
 
 	void set_mesh_data(const std::vector<Vertex>& vertices, const std::vector<uint32_t>& indices);
-};
-
-class FEATHER_RESOURCES_API BoxMesh : public Mesh {
-	FCLASS();
-
-public:
-	BoxMesh();
 };
 
 } // namespace feather
